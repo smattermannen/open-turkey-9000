@@ -109,9 +109,10 @@ var commandAreas = map[string][]string{
 // accessExempt are the commands that never ask: the daemon, a hotkey press
 // (its password was asked when the hotkey was made), the interface's state
 // (it filters what it prints itself) and uninstalling (root's business,
-// guarded by the settings password).
+// guarded by the settings password); the escape hatch (testing builds: one
+// click, nothing asked).
 var accessExempt = []string{"daemon", "hotkey run", "gui-state", "prepare-uninstall", "prepare-install", "help", "completion", "recover",
-	"wallpaper before-sleep"}
+	"wallpaper before-sleep", "escape-hatch"}
 
 // accessGiven are the access passwords given so far in this command.
 var (

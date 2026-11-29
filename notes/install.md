@@ -1,6 +1,6 @@
 # Install, packaging, uninstall, devmaster
 
-- Covers: `Makefile`, `install.sh`, `packaging/`, `systemd/`, `cli/uninstall.go`, `cli/installguard.go`, `cli/master.go`, `cli/recover.go`, `blocker/remotecontrol_*.go`, `blocker/librewolfauto.go`, `.github/workflows/linux-release.yml`, `ci/deb_install_check.sh`
+- Covers: `Makefile`, `cli/escapehatch*.go`, `install.sh`, `packaging/`, `systemd/`, `cli/uninstall.go`, `cli/installguard.go`, `cli/master.go`, `cli/recover.go`, `blocker/remotecontrol_*.go`, `blocker/librewolfauto.go`, `.github/workflows/linux-release.yml`, `ci/deb_install_check.sh`
 - SPEC: §4.11, R-LOCK-9, R-ESCAPE-1
 - Connects to: [device](device.md), [browsers](browsers.md), [locks](locks.md), [enforce-daemon](enforce-daemon.md), [testing](testing.md)
 
@@ -39,8 +39,14 @@
   permission, no-escape boot lock, leftover strict lockdown
   (`LockdownInstalled`: sudoers, polkit, PAM guard), sleep hook; leaves a
   policy telling browsers to remove the extension. LibreWolf stays.
-- `TAGS=devmaster`: `kc9k master-set` / `kc9k master` (stdin) lift every
-  lock, freeze, strict mode, no-escape. Root-owned
+- `TAGS=devmaster`: `kc9k escape-hatch` (`cli/escapehatch.go`, Linux and
+  Windows; `liftEverything`): every block inactive (their locks go with
+  them), allowances, setting locks, freeze and its schedules, monk mode,
+  strict mode, no-escape lifted; nothing asked (access-exempt); settings
+  password kept. gui-state `escape_hatch` → GUI Overview/dashboard button
+  "Escape hatch". `kc9k master-set` / `kc9k master` (stdin, Linux only)
+  lift the same plus the settings password. Release builds have neither
+  (`TestReleaseBuildHasNoEscapeHatch`, `!devmaster`). Root-owned
   `/var/lib/kc9k/allow-remote-control`: remote-controlled browsers not
   closed, devtools policy dropped (Marionette needs it).
 - Installer guard (tamper `installer`, §4.10): hidden `prepare-install`

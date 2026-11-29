@@ -100,6 +100,24 @@ jobs:
         with:
           name: kc9k-windows-${{ steps.v.outputs.version }}
           path: ${{ runner.temp }}/out/
+      # Testers' MSI: the same build with TAGS=devmaster (the escape hatch). Its
+      # own folder and artifact, never attached to the release.
+      - name: Build the testers' MSI (devmaster, escape hatch)
+        run: |
+          $env:CGO_ENABLED = "0"
+          go build -tags devmaster -ldflags "-X github.com/smattermannen/kc9k/internal/cli.Version=${{ steps.v.outputs.version }}-devmaster" -o "$env:RUNNER_TEMP\kc9k-dev\kc9k.exe" ./cmd/kc9k
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $ca = (Get-ChildItem "$env:RUNNER_TEMP\actions" -Filter *.CA.dll | Select-Object -First 1).FullName
+          Remove-Item -Recurse -Force windows/installer/bin -ErrorAction SilentlyContinue
+          dotnet build windows/installer -c Release --no-incremental -p:GuiDir="$env:RUNNER_TEMP\gui" -p:Kc9kExe="$env:RUNNER_TEMP\kc9k-dev\kc9k.exe" -p:ActionsDll="$ca" -p:Version=${{ steps.v.outputs.msi }}
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $msi = Get-ChildItem windows/installer/bin -Recurse -Filter *.msi | Select-Object -First 1
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\out-devmaster" | Out-Null
+          Copy-Item $msi.FullName "$env:RUNNER_TEMP\out-devmaster\KillerChicken9000-${{ steps.v.outputs.version }}-devmaster.msi"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kc9k-windows-${{ steps.v.outputs.version }}-devmaster
+          path: ${{ runner.temp }}/out-devmaster/
       - name: Publish the release
         if: github.ref_type == 'tag'
         env:

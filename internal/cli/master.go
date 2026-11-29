@@ -1,16 +1,15 @@
-//go:build devmaster
+//go:build devmaster && linux
 
 // master.go — a master password for testing. It only exists in builds made with
-// TAGS=devmaster, so a normal build has no such command at all.
+// TAGS=devmaster, so a normal build has no such command at all. It lifts what
+// the escape hatch lifts (escapehatch.go), and the settings password.
 package cli
 
 import (
 	"fmt"
 	"os"
 
-	"github.com/smattermannen/kc9k/internal/blocker"
 	"github.com/smattermannen/kc9k/internal/db"
-	"github.com/smattermannen/kc9k/internal/enforce"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/unix"
 )
@@ -34,68 +33,10 @@ var masterCmd = &cobra.Command{
 			return fmt.Errorf("wrong master password")
 		}
 
-		quotas, err := database.QuotaBlocks()
-		if err != nil {
-			return err
-		}
-		for _, name := range quotas {
-			if err := database.DeleteQuota(name); err != nil {
-				return err
-			}
-		}
-		active, err := database.GetActiveBlocks()
-		if err != nil {
-			return err
-		}
-		for _, b := range active {
-			if err := database.DeactivateBlock(b.BlockName); err != nil {
-				return err
-			}
-		}
-		locks, err := database.SettingLocks()
-		if err != nil {
-			return err
-		}
-		for _, l := range locks {
-			if err := database.ClearSettingLock(l.Name); err != nil {
-				return err
-			}
-		}
-		freezeSchedules, err := database.ListFreezeSchedules()
-		if err != nil {
-			return err
-		}
-		for _, s := range freezeSchedules {
-			if err := database.RemoveFreezeSchedule(s.ID); err != nil {
-				return err
-			}
-		}
-		if err := database.SetFreeze(0, "lock"); err != nil {
-			return err
-		}
-		// Monk mode too; the daemon's next cycle restores the network.
-		if err := database.SetMonkUntil(0); err != nil {
+		if err := liftEverything(database); err != nil {
 			return err
 		}
 		if err := database.SetSetting(SettingSettingsPassword, ""); err != nil {
-			return err
-		}
-		if err := database.SetSetting(enforce.SettingStrict, "off"); err != nil {
-			return err
-		}
-		if err := database.SetSetting(enforce.SettingNoEscape, "off"); err != nil {
-			return err
-		}
-		if err := blocker.RemoveLockdown(); err != nil {
-			return err
-		}
-		if err := blocker.RemoveNoexec(enforce.ExemptFolders(database)...); err != nil {
-			return err
-		}
-		if err := blocker.RemoveBootLock(); err != nil {
-			fmt.Fprintf(os.Stderr, "warning: boot lock: %v\n", err)
-		}
-		if err := enforce.ApplyFromDB(database); err != nil {
 			return err
 		}
 		fmt.Println("All locks lifted.")

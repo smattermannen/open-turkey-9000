@@ -381,6 +381,9 @@ is built.
 
 - [ ] `C1` Build for the brothers' computers with `TAGS=devmaster` (the
   master password stays with the owner).
+  Escape hatch built (owner 2026-11-29): `kc9k escape-hatch` and the GUI's
+  "Escape hatch" button in `TAGS=devmaster` builds, Windows included;
+  `windows-release.yml` makes the testers' `-devmaster.msi` artifact.
 - [ ] `C2` Remove `ci/vm.sh`; on the laptop remove `/etc/sudoers.d/99-claude-test`.
 - [ ] `C3` **Android app like the computer's GUI** (R-GUI-3): every tap
   scrolls the page back to the top; it must stay. Beyond that the app

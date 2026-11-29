@@ -29,6 +29,8 @@ public sealed class GuiState
     public List<string> FreezeApps { get; set; } = [];
     public bool Strict { get; set; }
     public bool NoEscape { get; set; }
+    /// <summary>Testing builds (TAGS=devmaster) only: kc9k has escape-hatch.</summary>
+    public bool EscapeHatch { get; set; }
     public bool ResetGuard { get; set; }
     public bool Stats { get; set; }
     public bool StatsSkipPrivate { get; set; }

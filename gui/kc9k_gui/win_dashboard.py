@@ -67,6 +67,12 @@ class _DashboardPage:
         actions.pack_start(new_block, False, False, 0)
         actions.pack_start(monk, False, False, 0)
         actions.pack_start(freeze, False, False, 0)
+        # Testing builds only (kc9k escape-hatch): every block inactive, every
+        # lock lifted. Shown only when gui-state says kc9k has it.
+        self.dash_escape_hatch = Gtk.Button(label="Escape hatch")
+        self.dash_escape_hatch.connect("clicked", lambda _b: self.run(["escape-hatch"]))
+        self.dash_escape_hatch.set_no_show_all(True)
+        actions.pack_start(self.dash_escape_hatch, False, False, 0)
         box.pack_start(section("Quick actions", actions, plain=True), False, False, 0)
         return scroll
 
@@ -78,6 +84,7 @@ class _DashboardPage:
         warning = self.state.get("desktop_warning") or ""
         self.dash_desktop.set_text(warning)
         self.dash_desktop.set_visible(bool(warning))
+        self.dash_escape_hatch.set_visible(bool(self.state.get("escape_hatch")))
         blocks = self.state["blocks"]
         active = [b for b in blocks if b["active"]]
         locked = [b for b in active if b.get("locked") or b.get("lock_seconds") or b.get("char_locked")

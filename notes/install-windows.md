@@ -40,6 +40,9 @@
 - Release (`windows-release.yml`): tag `v1.2.3` builds, signs, test-installs,
   publishes MSI + `.sha256`
   (ProductVersion: numbers before `-`/`+`). `workflow_dispatch`: no publish.
+  Testers' MSI: same run builds `kc9k.exe` with `-tags devmaster`
+  (version `…-devmaster`) into `KillerChicken9000-<v>-devmaster.msi`,
+  its own artifact, never attached to the release.
 - CI (`installer` job, `test-msi.ps1 -A -B -Older -Newer`; builds 0.1.0
   ×2, 0.0.9, 0.2.0): full-UI install/removal via `MsiUi/` (presses
   Install/Yes/Next/Finish/OK, never Close); removal refused while locked;

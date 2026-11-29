@@ -12,6 +12,7 @@ public sealed class OverviewPage : IPage
     readonly TextBlock headline, detail, desktop, deviceLine, topEmpty;
     readonly WrapPanel devicePills;
     readonly DropDownButton start;
+    readonly Button escapeHatch;
     readonly MenuFlyout startMenu = new();
     readonly StatTile tileActive, tileSites, tileApps;
     readonly StackPanel onNow = Ui.Column(0);
@@ -50,10 +51,15 @@ public sealed class OverviewPage : IPage
         deviceLine = Ui.Dim("").Id("DeviceLine");
         topEmpty = Ui.Dim("Nothing recorded today yet.");
 
+        // Testing builds only (kc9k escape-hatch): one click makes every block
+        // inactive and lifts every lock. Hidden unless gui-state says kc9k has it.
+        escapeHatch = Ui.Button("Escape hatch", () => _ = window.Controller.Run(["escape-hatch"]), "EscapeHatch", glyph: Glyphs.Unlock);
+        escapeHatch.Visibility = Visibility.Collapsed;
         var quick = Ui.Wrap(8,
             Ui.Button("New block…", () => _ = Actions.CreateBlock(window), "QuickNewBlock", glyph: Glyphs.Add),
             Ui.Button("Monk mode…", () => _ = Actions.MonkMode(window), "QuickMonk", glyph: Glyphs.Monk),
-            Ui.Button("Frozen Chicken…", () => window.OpenMode(Tables.FrozenChicken), "QuickFreeze", glyph: Glyphs.Snow));
+            Ui.Button("Frozen Chicken…", () => window.OpenMode(Tables.FrozenChicken), "QuickFreeze", glyph: Glyphs.Snow),
+            escapeHatch);
 
         View = Ui.Page(Ui.Column(20,
             Ui.PageHeader("Overview", "What is on now, and how it is locked."),
@@ -69,6 +75,7 @@ public sealed class OverviewPage : IPage
         state = s;
         desktop.Text = s.DesktopWarning;
         desktop.Visibility = s.DesktopWarning.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        escapeHatch.Visibility = s.EscapeHatch ? Visibility.Visible : Visibility.Collapsed;
         var blocks = s.RealBlocks.ToList();
         var active = blocks.Where(b => b.Active).ToList();
         var locked = active.Where(b => b.Held || b.LockSeconds > 0 || b.CharLocked || b.PasswordLocked || b.RestartLocked).ToList();

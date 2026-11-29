@@ -369,6 +369,7 @@ type guiState struct {
 	FreezeApps    []string `json:"freeze_apps"` // §3.8: allowed apps only
 	Strict        bool     `json:"strict"`
 	NoEscape      bool     `json:"no_escape"`
+	EscapeHatch   bool     `json:"escape_hatch"` // testing builds (TAGS=devmaster): the GUI shows its button
 	ResetGuard    bool     `json:"reset_guard"` // §3.8 installer media guard
 	Stats         bool     `json:"stats"`
 	StatsPrivate  bool     `json:"stats_skip_private"` // §4.9
@@ -486,6 +487,7 @@ var guiStateCmd = &cobra.Command{
 			return err
 		}
 		state.NoEscape = noEscape == "on"
+		state.EscapeHatch = escapeHatchBuilt
 		state.ResetGuard = enforce.ResetGuardOn(database)
 		state.Stats = enforce.StatsOn(database)
 		if state.FreezeApps = enforce.FreezeApps(database); state.FreezeApps == nil {

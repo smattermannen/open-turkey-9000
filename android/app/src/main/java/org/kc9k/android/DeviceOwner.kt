@@ -27,7 +27,7 @@ class DeviceOwner(private val context: Context) {
 
     private val store = Store(context)
 
-    /** Applies each option as set (and lifts the ones that are off), plus permission grants. */
+    /** Applies the device protection's plan (Store.devicePlan; restrictions not in it cleared), plus permission grants. */
     fun applyBaseline() {
         if (!isOwner) return
         for (perm in listOf(
@@ -39,18 +39,21 @@ class DeviceOwner(private val context: Context) {
             dpm.setPermissionGrantState(admin, context.packageName, perm,
                 DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
         } catch (_: Exception) {}
-        // While lifted every option counts as off (Option.effective), so all are cleared.
-        for (o in Option.entries) {
-            val on = o.effective(store)
-            o.restrictions.forEach {
-                if (on) dpm.addUserRestriction(admin, it) else dpm.clearUserRestriction(admin, it)
-            }
-        }
-        if (Option.LOCATION.effective(store) && Build.VERSION.SDK_INT >= 30)
-            dpm.setLocationEnabled(admin, true)
-        if (Option.DATE_TIME.effective(store) && Build.VERSION.SDK_INT >= 30)
+        val plan = store.devicePlan()
+        // Debug builds never block debugging, so adb can always remove Device Owner.
+        val on = if (BuildConfig.DEBUG) plan.restrictions - UserManager.DISALLOW_DEBUGGING_FEATURES else plan.restrictions
+        for (r in DeviceRules.ALL) try {
+            if (r in on) dpm.addUserRestriction(admin, r) else dpm.clearUserRestriction(admin, r)
+        } catch (_: Exception) { /* not known on this Android (clone profiles before 14) */ }
+        if (plan.location && Build.VERSION.SDK_INT >= 30) dpm.setLocationEnabled(admin, true)
+        if (plan.autoTime && Build.VERSION.SDK_INT >= 30) {
             dpm.setAutoTimeEnabled(admin, true)
-        dpm.setUninstallBlocked(admin, context.packageName, Option.UNINSTALL.effective(store))
+            dpm.setAutoTimeZoneEnabled(admin, true)
+        }
+        dpm.setUninstallBlocked(admin, context.packageName, plan.uninstallBlocked)
+        if (Build.VERSION.SDK_INT >= 30) try {
+            dpm.setUserControlDisabledPackages(admin, if (plan.appControls) listOf(context.packageName) else emptyList())
+        } catch (_: Exception) {}
     }
 
     /**
@@ -76,14 +79,15 @@ class DeviceOwner(private val context: Context) {
         check(BuildConfig.DEBUG)
         if (!isOwner) return
         DeviceOwnerEnforcer(context).sync(emptySet(), wifiOff = false)
-        Option.entries.flatMap { it.restrictions }.forEach { dpm.clearUserRestriction(admin, it) }
+        DeviceRules.ALL.forEach { try { dpm.clearUserRestriction(admin, it) } catch (_: Exception) {} }
         dpm.setUninstallBlocked(admin, context.packageName, false)
+        if (Build.VERSION.SDK_INT >= 30) try { dpm.setUserControlDisabledPackages(admin, emptyList()) } catch (_: Exception) {}
         store.clearLocks()
         @Suppress("DEPRECATION") dpm.clearDeviceOwnerApp(context.packageName)
     }
 }
 
-/** Applies policies with Device Owner APIs: package suspension and Wi-Fi. */
+/** Applies the plan with Device Owner APIs: package suspension and Wi-Fi. */
 class DeviceOwnerEnforcer(private val context: Context) : Enforcer {
     private val owner = DeviceOwner(context)
     private val dpm = context.getSystemService(DevicePolicyManager::class.java)
@@ -91,7 +95,7 @@ class DeviceOwnerEnforcer(private val context: Context) : Enforcer {
 
     /**
      * Never suspended: our app, system UI and emergency-call components. Settings isn't
-     * here: Nokia mode pauses it (Policies.NOKIA).
+     * here: a block may pause it (the Nokia mode block does).
      */
     private val essential = setOf(
         context.packageName, "com.android.systemui",
@@ -100,20 +104,27 @@ class DeviceOwnerEnforcer(private val context: Context) : Enforcer {
         "com.android.permissioncontroller",
     )
 
-    private fun resolve(entries: List<String>): Set<String> = entries.flatMap { e ->
+    override fun resolve(entries: List<String>): Set<String> = entries.flatMap { e ->
         when (e) {
-            "*.*" -> launchable()
+            "*", "*.*" -> launchable()
             // Only system apps count, so making another app the default can't unblock it.
             "role:dialer" -> listOfNotNull(context.getSystemService(TelecomManager::class.java)
                 ?.defaultDialerPackage?.takeIf(::isSystem))
             "role:sms" -> listOfNotNull(Telephony.Sms.getDefaultSmsPackage(context)?.takeIf(::isSystem))
             else -> listOf(e)
         }
-    }.toSet()
+    }.filter(::installed).toSet()
 
     private fun launchable(): List<String> {
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(i, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
+    }
+
+    override fun browsers(): Set<String> {
+        // An address no app claims for itself: only real browsers answer it.
+        val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://kc9k.invalid/")).addCategory(Intent.CATEGORY_BROWSABLE)
+        return pm.queryIntentActivities(i, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
+            .filter { it != "android" && it != context.packageName && it !in IronFox.PACKAGES }.toSet()
     }
 
     private fun defaultHome(): String? {
@@ -126,9 +137,19 @@ class DeviceOwnerEnforcer(private val context: Context) : Enforcer {
         pm.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
     } catch (_: PackageManager.NameNotFoundException) { false }
 
-    override fun targets(policy: Policy): Set<String> =
-        resolve(policy.blacklist).filter(::installed).toSet() - resolve(policy.whitelist) - essential -
-            setOfNotNull(defaultHome())
+    override fun never(): Set<String> = essential + setOfNotNull(defaultHome())
+
+    /** Launchable apps with their labels, for the app picker. */
+    fun apps(): List<Pair<String, String>> {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(i, PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .distinctBy { it.first }.filter { it.first !in essential }.sortedBy { it.second.lowercase() }
+    }
+
+    fun label(pkg: String): String? = try {
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: PackageManager.NameNotFoundException) { null }
 
     override fun sync(suspend: Set<String>, wifiOff: Boolean) {
         if (!owner.isOwner) return
@@ -137,7 +158,10 @@ class DeviceOwnerEnforcer(private val context: Context) : Enforcer {
             else dpm.setPackagesSuspended(owner.admin, suspend.toTypedArray(), true).toSet()
         // Unsuspend anything that left the set (away from home, IronFox's pause over, a new
         // default SMS app).
-        val stale = (launchable() + IronFox.PACKAGES + Policies.SETTINGS).distinct().filter { it !in suspend && isSuspended(it) }
+        val store = Store(context)
+        val stale = (launchable() + IronFox.PACKAGES + Policies.SETTINGS + store.suspended).distinct()
+            .filter { it !in suspend && isSuspended(it) }
+        store.suspended = suspend
         if (stale.isNotEmpty()) dpm.setPackagesSuspended(owner.admin, stale.toTypedArray(), false)
         if (wifiOff) {
             dpm.addUserRestriction(owner.admin, UserManager.DISALLOW_CONFIG_WIFI)

@@ -24,10 +24,18 @@ class Store(private val context: Context) {
         get() = p.getFloat("radius", 150f)
         set(v) { p.edit().putFloat("radius", v).commit() }
 
-    /** Last decided state; defaults to home so a fresh or wiped state fails closed. */
+    /** Last decided state (Area.step); not at home until a fix says so. */
     var atHome: Boolean
-        get() = p.getBoolean("atHome", true)
+        get() = p.getBoolean("atHome", false)
         set(v) { p.edit().putBoolean("atHome", v).commit() }
+    /**
+     * Before 0.3 a phone with no fix for 15 minutes counted as home and the state started at
+     * home, so it could stay "at home" forever; drop that once and decide from fixes.
+     */
+    fun migrateArea() {
+        if (p.getBoolean("areaV2", false)) return
+        p.edit().putBoolean("atHome", false).putLong("outsideSince", 0).putBoolean("areaV2", true).commit()
+    }
     var outsideSince: Long
         get() = p.getLong("outsideSince", 0)
         set(v) { p.edit().putLong("outsideSince", v).commit() }
@@ -50,17 +58,41 @@ class Store(private val context: Context) {
         get() = p.getBoolean("lifted", false)
         set(v) { p.edit().putBoolean("lifted", v).commit() }
 
-    /** Nokia mode: at home, so calls and texts only. Off while no home is set or while lifted. */
-    val nokiaMode get() = homeSet && atHome && !lifted
+    /** Why settings outside blocks can't be weakened now (Commands.whySettingsLocked), or null. */
+    fun whySettingsLocked(): String? = if (lifted) null
+        else Commands(System.currentTimeMillis(), bootCount).whySettingsLocked(Db.model(context))
 
-    fun isOn(o: Option) = p.getBoolean("opt." + o.key, o.default)
-    fun setOn(o: Option, on: Boolean) { p.edit().putBoolean("opt." + o.key, on).commit() }
-    fun lockedUntil(o: Option) = p.getLong("lock." + o.key, 0)
-    fun setLockedUntil(o: Option, t: Long) { p.edit().putLong("lock." + o.key, t).commit() }
+    /** Notification choices (Notices.Options): kinds turned off, minutes ahead. */
+    var notices: Notices.Options
+        get() = Notices.Options(p.getStringSet("notice.off", emptySet()) ?: emptySet(),
+            Notices.Options.parseAdvance(p.getString("notice.advance", "5") ?: "5") ?: listOf(5))
+        set(v) { p.edit().putStringSet("notice.off", v.off).putString("notice.advance", v.advance.joinToString(",")).commit() }
+
+    // Preferences (interface only, never locked).
+    var theme: String
+        get() = p.getString("pref.theme", Ui.SYSTEM) ?: Ui.SYSTEM
+        set(v) { p.edit().putString("pref.theme", v).commit() }
+    var darkness: Int
+        get() = p.getInt("pref.darkness", 0)
+        set(v) { p.edit().putInt("pref.darkness", v.coerceIn(0, 100)).commit() }
+    /** "24", "12" or "" (the phone's setting). */
+    var clock: String
+        get() = p.getString("pref.clock", "") ?: ""
+        set(v) { p.edit().putString("pref.clock", v).commit() }
+    var firstDay: Int
+        get() = p.getInt("pref.first_day", 0)
+        set(v) { p.edit().putInt("pref.first_day", v.coerceIn(0, 6)).commit() }
+
+    /** Lifting: the browser settings' locks and the device protection's locks go. */
     fun clearLocks() {
-        Option.entries.forEach { p.edit().remove("lock." + it.key).commit() }
         settingLockNames.forEach(::clearSettingLock)
+        Db.update(context) { it.copy(device = it.device.copy(strictLock = SettingLock(), tamperLock = SettingLock())) }
     }
+
+    /** What the last sync suspended, so a package a block named by hand is unpaused again. */
+    var suspended: Set<String>
+        get() = p.getStringSet("suspended", emptySet()) ?: emptySet()
+        set(v) { if (v != suspended) p.edit().putStringSet("suspended", v).commit() }
 
     // Browser settings (Web.kt) and their locks.
     fun isOn(b: BrowserSetting) = p.getBoolean("browser." + b.key, false)
@@ -81,7 +113,7 @@ class Store(private val context: Context) {
             .remove("slock.$name.boot").commit()
     }
     /** Every setting lock's name, for the date/time protection (time locks trust the clock). */
-    val settingLockNames get() = BrowserSetting.entries.map { it.key } + WebBlock.LOCK
+    val settingLockNames get() = BrowserSetting.entries.map { it.key }
 
     // The website block (WebBlock).
     var websitesOn: Boolean
@@ -95,9 +127,30 @@ class Store(private val context: Context) {
         set(v) { p.edit().putString("web.exceptions", v.distinct().joinToString("\n")).commit() }
     private fun lines(key: String) = (p.getString(key, "") ?: "").split("\n").filter { it.isNotEmpty() }
 
-    // While lifted the extension gets empty rules and isn't required.
-    fun rulesJson() = Rules.json(blocked, exceptions, websitesOn && !lifted,
-        isOn(BrowserSetting.SAFESEARCH) && !lifted, isOn(BrowserSetting.WEB_ONLY) && !lifted)
-    fun extensionRequired() = !lifted && Rules.extensionRequired(blocked, websitesOn,
-        isOn(BrowserSetting.SAFESEARCH), isOn(BrowserSetting.WEB_ONLY))
+    // While lifted the extension gets empty rules and isn't required. The website lists are
+    // the enabled blocks' (Enforce.plan); the old web.* keys are only read by Db's migration.
+    fun rulesJson(): String {
+        val web = if (lifted) emptyList() else Enforce.plan(Db.model(context), System.currentTimeMillis()).web
+        return Rules.json(web, isOn(BrowserSetting.SAFESEARCH) && !lifted, isOn(BrowserSetting.WEB_ONLY) && !lifted)
+    }
+    fun extensionRequired() = !lifted && (Enforce.plan(Db.model(context), System.currentTimeMillis()).web.isNotEmpty() ||
+        isOn(BrowserSetting.SAFESEARCH) || isOn(BrowserSetting.WEB_ONLY))
+
+    private fun browserLocked(now: Long) = settingLockNames.any { settingLock(it).inForce(now, bootCount) }
+
+    /**
+     * Whether anything is locked (a block, a browser setting, strict mode, tamper
+     * protection): trusted time then keeps date, time and time zone automatic and
+     * unchangeable (SPEC §8.3), uninstalling is refused (R-LOCK-9).
+     */
+    fun anythingLocked(now: Long = System.currentTimeMillis()): Boolean = !lifted &&
+        (Enforce.anythingLocked(Db.model(context), now, bootCount) || browserLocked(now))
+
+    /** Something locked but strict mode's own lock: strict mode then closes its ways out. */
+    fun lockdown(now: Long = System.currentTimeMillis()): Boolean = !lifted &&
+        (Enforce.lockdown(Db.model(context), now, bootCount) || browserLocked(now))
+
+    /** The device protection to apply now (DeviceRules.plan). */
+    fun devicePlan(now: Long = System.currentTimeMillis()) =
+        DeviceRules.plan(Db.model(context).device, lockdown(now), anythingLocked(now), lifted)
 }

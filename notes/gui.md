@@ -1,6 +1,6 @@
 # GUI
 
-- Covers: `gui/kc9k-gui.py`, `gui/kc9k_gui/*.py`, `gui/kc9k.desktop`, `ci/gui_*.py`, `cli/duration.go`
+- Covers: `gui/kc9k-gui.py`, `gui/kc9k_gui/*.py`, `gui/kc9k.desktop`, `ci/gui_*.py`, `ci/cloudfake/`, `cli/duration.go`
 - SPEC: §4.1–4.13, R-GUI-1–3
 - Connects to: every note (each GUI change runs a `kc9k` command); [testing](testing.md) (GUI smoke tests)
 
@@ -18,7 +18,7 @@
   (`AutomationEditor`, triggers, places), `window` (`Window`: build,
   `run`, state, access passwords), one `win_*` mixin per page (places,
   dashboard, blocks, modes + opened block, block actions, clusters, device,
-  stats, settings), `app` (`Tray`, `APP_CSS`, `App`). Find a method:
+  stats, settings, account), `app` (`Tray`, `APP_CSS`, `App`). Find a method:
   `grep -n 'def NAME' gui/kc9k_gui/*.py`.
 - Reads `kc9k gui-state`, `kc9k stats --json`; every change runs a `kc9k`
   command. Menu entry / `kc9k-gui` (`python3-gi`); theme in
@@ -43,7 +43,11 @@
 - Inputs (R-GUI-1/2): `DurationField` (typed `2d 4h`, says why when wrong,
   never clamps), `NumberField`, `TimerLockField` (none / for / until
   date), `LockPicker` (every lock kind; `relock_any=True` for blocks,
-  modes, hotkeys; setting locks: re-lock only with text/password).
+  modes, hotkeys; setting locks: re-lock only with text/password;
+  `partner=True`, a block's Add locks… only: "My accountability partner
+  holds it" → `--password-stdin --partner-holds`, no password typed;
+  Settings > Passwords "Partner holds it…" → `password set
+  --partner-holds`).
   CLI side `cli/duration.go` (`parseUserDuration` with d/w,
   `humanDuration`, `untilToday`).
 - Locks: Start runs `kc9k start` at once (`start_block`, D2); once on, Add
@@ -61,3 +65,20 @@
 - Phrase editor (`PhraseSetCard`): Save runs `phrase-set change`, stays off
   until the new state is read; Cancel asks before dropping unsaved work;
   Delete phrase asks, then empties the editor (`remove_loaded`).
+- Account page (`win_account.py`, §4.14, area settings): `account status
+  --json` read in the background when shown and after each command
+  (`refresh_account`; one asked while another runs runs again after it,
+  `account_again`: the running one may have read before the change);
+  email + Log in / Sign up (password asked, twice
+  for sign-up; `account signup|login` with it on stdin), Log out (asks).
+  Upload all (`sync upload`; asks when an upload would be replaced).
+  Download all: `sync download --dry-run` first, its lines and the locks
+  it sets in one confirmation (R-LOCK-12), then `sync download --yes`
+  (`--no-confirm-ok` after the monk tick if the CLI asks).
+  Accountability partner section (§4.15, signed in only): `partner
+  --json` and `partner requests --json` read with the status; partners
+  with Remove… (asks), invitations with Accept/Decline, partnered with
+  Leave…, requests with Approve/Deny (others') or Unlock (own, approved);
+  invite, reports combo, Ask to unlock… (a block or settings), Inbox…,
+  Send now. `ci/gui_account_smoke.py` against `ci/cloudfake` (`cloudtest`
+  served).

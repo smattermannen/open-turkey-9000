@@ -25,8 +25,7 @@ its bypass prevention).
 
 | ID | Item | SPEC | Notes | Needs |
 |---|---|---|---|---|
-| A17 | Flaky CI checks fixed: 10 green `Test` runs in a row | principle 9 | testing, extension | agent |
-| A18 | A draft's save refuses a phrase change that only adds terms (R-WEAK-5) | R-WEAK-5, §4.3 | lists, locks | agent |
+| A17 | Flaky CI checks fixed: Windows desktop check's lost key left | principle 9 | testing | win-ci |
 | A1 | `no-images` GIFs: the owner's own site; pseudo-element GIFs left empty after address → text → unmatched page | §3.9 | extension | box, owner |
 | A2 | Looks from page text: real use on the laptop | §3.9 | extension | owner |
 | A4 | Brightness slider gone, night light off | §4.10 | circadian | box |
@@ -43,10 +42,10 @@ its bypass prevention).
 | 2.7 | Text lock's challenge window on a real desktop | R-LOCK-5, §4.6 | locks | box |
 | 2.8 | Every Partial/Not built row of §1 | see §1 | see §1 | agent |
 | 2.9 | Tamper settings: LibreWolf parts (box); `ci/tamper_vm_test.sh` (never run) | §4.10 | browsers, extension, install | box, vm |
-| 2.10 | Cross-device sync (Supabase) | §4.14, §6 2026-11-23 | db-project | agent, owner |
+| 2.10 | Cross-device sync: Windows GUI, Android, the real Supabase project (CLI, GTK, fake built) | §4.14, §6 2026-11-23 | sync, db-project | agent, owner |
 | 2.11 | One-click installer: `.deb` built (clean Mint VM left), MSI; Android open | §4.11, §6 2026-11-23, §7 | install, install-windows | agent, vm, owner |
-| 2.12 | Chrome, Edge, Firefox, Bing as supported browsers everywhere (Windows: waiting for 2.17 and Mozilla's signature) | §3.13, §4.10 | browsers, windows-layers | agent, owner, win-vm |
-| 2.13 | Accountability partner | §4.15 | — | agent |
+| 2.12 | Chrome, Edge, Firefox, Bing as supported browsers everywhere (Windows, Linux: waiting for 2.17 and Mozilla's signature) | §3.13, §4.10 | browsers, windows-layers | agent, owner, win-vm |
+| 2.13 | Accountability partner: email provider, Windows GUI, more lock kinds | §4.15 | sync | owner, agent |
 | 2.14 | Website | §4.16 | — | agent, owner |
 | 2.15 | Search results from blacklisted addresses: the engines' real pages | R-PAGE-2 | extension | box |
 | 2.16 | "Show dark web pages while dark mode is on": real sites, LibreWolf's window and Chrome on the desktop | §4.10 | circadian, browsers | box |
@@ -84,15 +83,19 @@ its bypass prevention).
 
 ## 0. Fix what exists
 
-**Android is on hold until the Linux project is finished** (owner): its
-plan is SPEC §8, its items §3.1.
+**Android resumed** (owner, 2026-11-24: "take all functionality from the
+Windows app and put it in the Android app"): its plan is SPEC §8, its
+items §3.1.
 
 - [ ] `A17` **Flaky CI checks** (found 2026-11-23 while fixing A16).
-  Fixed (2026-11-23): `ci/match_test.js`'s huge page (one 52.5 ms step,
-  run 697) judges each step by its fastest of 3 timed rounds, still
-  ≤ 16 ms (principle 9); Android `RulesServerTest` (`awaitListening`
-  false at `@Before`, runs 680, 684: fixed port 47699 in Linux's ephemeral
-  range, retried only after 5 s) binds port 0. Also seen (Windows run 215,
+  Linux and Android part done: `ci/match_test.js` (fastest of 3 rounds)
+  and Android `RulesServerTest` (port 0) passed 48 `Test` runs in a row
+  (698–745); the runs' other failures before 698 were work in progress,
+  each fixed by a later commit (none flaky). Later found and fixed
+  (2026-11-24): `TestInputsKeptForTheSameBlocks` took 108 ms against 100 in
+  one round on a loaded runner (branch run 748); it and
+  `TestPolicySetsFollowThePolicy` judge by the fastest of 5 rounds, same
+  bound. Left, Windows: seen (Windows run 215,
   no Windows change): `ci/windows_desktop_test.ps1`'s "the challenge typed
   in the window unlocks the block" got 50 % accuracy (a posted key lost),
   so `ci-lock` stayed locked and "uninstall" failed after it; passed in
@@ -100,17 +103,6 @@ plan is SPEC §8, its items §3.1.
   (`Test` dispatched by hand on the fix).
 
 ### 0.1 Code contradicting `SPEC.md`
-
-- [ ] `A18` **Draft save and R-WEAK-5** (found 2026-11-23 by the Windows
-  GUI session's W32 tests): with the block locked, `kc9k phrase-set change
-  B S OLD NEW` where NEW only adds terms is free, but the same change made
-  in the block's draft (as both GUIs make every edit of an opened block,
-  §4.3) is refused at `block draft B save` ("saved, except what would
-  weaken … removing OLD"): `internal/cli/draft.go` diffs a changed phrase
-  (and likely a changed entry) as remove + add. R-WEAK-5: not weakening
-  when the new entry clearly matches more. Done when: the draft's save
-  applies such a change whole, with a test (`ParityRealTests.
-  PhrasesChangedTheHardWay` then checks it on Windows too). (S)
 
 - [ ] **Owner report 2026-11-20** (D3 left).
   - **D3** Instagram `instagram:following-only`: `/` → `/?variant=following`
@@ -209,7 +201,7 @@ Only rows not fully built.
 | §4.11 One-click installer, every platform | Partial | `2.11` |
 | §3.13 Chrome, Edge, Firefox, Bing on every platform | Partial | `2.12` |
 | §4.14 Cross-device sync | Partial | `2.10` |
-| §4.15 Accountability partner | Not built | `2.13` |
+| §4.15 Accountability partner | Partial | `2.13` |
 | §4.16 Website | Not built | `2.14` |
 
 ## 2. Next features (after §0)
@@ -251,8 +243,8 @@ Only rows not fully built.
   prerm `failed-upgrade` fix still gets in.
 - **2.10 Cross-device sync** (L; §4.14; backend Supabase, SPEC §6
   2026-11-23): Partial: account, Upload all and Download all built
-  against a fake (`notes/sync.md`); GUIs, Android, the real project not
-  yet. KC9K
+  against a fake (`notes/sync.md`), the GTK page too; Windows GUI,
+  Android, the real project not yet. KC9K
   account and cloud (principle 6's one exception); Upload all / Download all on Linux, Windows, Android; one to
   one except §4.14's device-specific items. Download all replaces even
   while locked (an exception to R-WEAK-1: the weakening audit must name
@@ -282,12 +274,12 @@ Only rows not fully built.
     kept). Differs: the clear is one transaction, the import after it is
     not (checked whole first).
   - [x] Weakening audit entry for `sync download`; `refused()` untouched.
-  - [ ] Tamper protection settings beyond `file-urls` and unsupported
-    browsers (embedded, extension stop, inactive tabs, guest, installer,
-    private, task managers, clock) are in no project file, so neither in a
-    backup (§3.13 "Backup: everything") nor in sync.
-  - [ ] GTK and Windows GUI: account page, Upload all, Download all (each
-    runs the command). Android with N-items.
+  - [x] Tamper protection settings and the grace in the project file
+    (backup and sync; a project import only turns them on).
+  - [x] GTK: Account page (sign up, log in, log out, status, Upload all,
+    Download all with its dry run and one confirmation;
+    `ci/gui_account_smoke.py` against the fake).
+  - [ ] Windows GUI: the same page (session B). Android with N-items.
   - [ ] Check against the real project: Linux → Windows → Linux round trip.
   - [x] Note `notes/sync.md`.
 - **2.11 One-click installer** (M per platform; §4.11; methods SPEC §6
@@ -308,8 +300,6 @@ Only rows not fully built.
     in the menu, LibreWolf and Chrome get the extension (vm):
     `MANUAL=1 ci/deb_vm_test.sh host` (written, never run; needs a clean
     Mint VM `kc9k-mint` with a snapshot `clean`, see `notes/testing.md`).
-  - [ ] `gui/kc9k.desktop`'s `Comment` is Swedish (principle 8: English
-    only); shown in Mint's menu (session B's area, `gui/`).
   To do, agent (Windows):
   - [ ] MSI sets up the extension in Chrome and Edge (needs `2.17`'s ID).
   To do, owner:
@@ -323,8 +313,12 @@ Only rows not fully built.
   Files and the Microsoft Store's) recognised, given policies and guarded,
   waiting only for a Mozilla-signed `.xpi` (`webext/signed/`, SPEC §7
   "Signing the extension for Firefox", owner); Bing is Edge there (§5);
-  gui-state `waiting` says which. Not built: Firefox and Edge on Linux,
-  every browser on Android (IronFox only), the Bing app on Android.
+  gui-state `waiting` says which. Linux (`notes/browsers.md`): Edge and
+  Firefox found, given policies and guarded as unsupported, waiting the
+  same way (Edge for the listing, Firefox for Mozilla's signature); GTK
+  says which. Not built: every browser on Android (IronFox only), the Bing
+  app on Android. Unchecked (box): a real Firefox and Edge on Mint
+  closed by the guard while they wait.
   Unchecked (win-vm, `ci/windows_vm_test.ps1`): Firefox and the Store's
   Firefox obeying, the guard closing a waiting Firefox.
 - **2.17 Chrome Web Store listing** (S agent, owner's review wait;
@@ -335,7 +329,10 @@ Only rows not fully built.
   (`blocker.ChromeStoreExtensionID` empty: they get none, W2). Linux keeps
   its own signed `.crx` from the daemon.
   To do, agent:
-  - [ ] With the ID: set `ChromeStoreExtensionID`; release step uploading
+  - [ ] With the ID: set `ChromeStoreExtensionID` (Windows) and Linux's
+    `chromeStoreReady` with an Edge `kc9k-setup.json`
+    (`/etc/opt/edge/policies/managed/`, store ID and update URL, as
+    `chromeSetupFor` on Windows); release step uploading
     each new extension version (Chrome Web Store API; owner's OAuth client
     as GitHub secrets).
   To do, owner:
@@ -351,9 +348,30 @@ Only rows not fully built.
     Web Store extensions by policy anyway).
   Done when: on the laptop Chrome and Edge get the extension by policy,
   pinned, the guard sees their check-ins (W2).
-- **2.13 Accountability partner** (L; §4.15): Not built. Needs the KC9K
-  account (`2.10`): invites, reports, alerts, partner holding password
-  locks and the settings password, unlock approval; no screenshots.
+- **2.13 Accountability partner** (L; §4.15): Partial: CLI, cloud and
+  GTK built against the fake (`notes/sync.md` Accountability partner):
+  invite/accept/leave/remove, reports daily/weekly/off, alerts (bypass
+  prevention, block switched off, unlocked, deleted, tamper events,
+  uninstall, the daemon stopped by hand on Linux), heartbeat, password locks and the settings password held by
+  partners (`--partner-holds`), unlock requests approved or denied;
+  removing a partner and fewer reports weakening (audit, `refused()`).
+  To do, owner:
+  - [ ] Email: pick a provider (e.g. Resend, Postmark), add its key as a
+    Supabase secret, deploy an Edge Function sending each new
+    `partners`, `partner_messages` and `unlock_requests` row to the
+    partner(s) (`cloud.Mailer` is the interface; the fake records), and
+    database webhooks on those inserts; a scheduled function alerting
+    partners of a device not heard from for a day (`heartbeats`).
+  - [ ] Run the new part of `cloud/supabase/schema.sql`.
+  To do, agent:
+  - [ ] Windows GUI partner section (session B), Android (N-items).
+  - [ ] "My partner holds it" in the GTK setting lock, mode lock and
+    hotkey dialogs (the CLI has `--partner-holds` on `start`, `mode lock`,
+    `hotkey add`, `password set`, `browser`, `tamper`; GTK in a block's
+    Add locks… and the settings password).
+  - [x] `schema.sql` checked in a real Postgres (`ci/supabase_schema_test.sh`,
+    in `test.yml`): found and fixed an accept that rewrote `owner_id`,
+    making anyone a partner of anyone (2026-11-24).
 - **2.14 Website** (M; §4.16): Not built. Content per §4.16; hosting the
   owner's choice when built.
 - **2.15 Search results from blacklisted addresses** (M; R-PAGE-2): Built
@@ -362,10 +380,7 @@ Only rows not fully built.
   `ci/search_results_librewolf_test.py` (LibreWolf 160) pass on fixtures
   of 11 results pages. Left (box): each engine's real results page with a
   blacklisted site (markup drifts; DuckDuckGo Lite not covered).
-  - [ ] For session A (`test.yml`): run `node ci/search_results_test.js`,
-    `node ci/background_test.js` (Playwright Chromium) and, before the
-    daemon is installed (they stand in for it on 47613),
-    `ci/search_results_librewolf_test.py`, `ci/dark_browser_test.py`.
+  In `test.yml` (Chromium and LibreWolf, `notes/testing.md`).
 - **2.16 Dark pages turn on the browser's dark mode** (S; §4.10): Built
   (`notes/circadian.md`); `ci/dark_browser_test.py` passes in LibreWolf
   160 headless (cloud: own dark design shown, light page turned over,
@@ -386,7 +401,10 @@ is built.
   `windows-release.yml` makes the testers' `-devmaster.msi` artifact.
 - [ ] `C2` Remove `ci/vm.sh`; on the laptop remove `/etc/sudoers.d/99-claude-test`.
 - [ ] `C3` **Android app like the computer's GUI** (R-GUI-3): every tap
-  scrolls the page back to the top; it must stay. Beyond that the app
+  scrolled the page back to the top; fixed 2026-11-24 (one kept
+  `ScrollView`, position restored, no focus jump), no automated UI test yet
+  (needs an emulator in CI). Also fixed: the phone counted as at home
+  without a GPS fix (15 minutes without one = home; `Area.kt`, `AreaTest`). Beyond that the app
   works as the computer's (same pages and behaviour). Done when: tapping
   on a long page keeps its scroll position (test), and pages match the
   GTK GUI's except where Android differs (`C4`).
@@ -395,7 +413,7 @@ is built.
 
 ### 3.1 The Android app (SPEC §8)
 
-Not started: waits until Linux is finished. Each phase tested on
+Started 2026-11-24 (owner). Each phase tested on
 GrapheneOS, stock Android (Pixel), One UI (Samsung) (R-ANDROID-1); phone
 tests need the owner.
 
@@ -406,24 +424,60 @@ tests need the owner.
   with the Go tests (weakening audit, unlock order, schedules); Nokia
   mode and IronFox settings moved into blocks; Compose design layer and
   navigation (bottom bar / rail). Code words to the glossary
-  (`whitelist`, `loosen`, `Option`). (L)
+  (`whitelist`, `loosen`, `Option`). (L) Built 2026-11-24 (0.3): `Model`,
+  `Enforce`, `Commands` (weakening refused and logged), blocks with
+  sites/apps/app exceptions/Wi-Fi, automation (windows, schedules, places,
+  both/either, pause), block locks (timer, challenge, password, restart,
+  schedule lock), places as areas, Nokia mode and the website block
+  migrated into blocks, bottom bar GUI with plain Views (`Ui.kt`). Left:
+  storage is a JSON file, not SQLite; test cases not yet shared with Go
+  (Kotlin-only `ModelTest`); Compose; rail on wide screens; browser
+  settings still outside blocks; an emulator UI test in CI (C3).
+  Preferences (theme with darkness slider, clock, first weekday) built
+  2026-11-24.
 - [ ] `N2` Blocks, lists, phrase sets, social media settings, exceptions
   through the extension (IronFox, Firefox); VPN layer; apps (All apps,
   app exceptions, roles, certificates), app suspension and block page;
-  unsupported browsers suspended. (L)
+  unsupported browsers suspended. (L) Built 2026-11-24: phrase sets
+  (desktop grammar, shared cases with Go, scope, threshold, test mode,
+  weakening refused) and social media settings per block, served to the
+  extension (`ci/android_rules_test.js`); unsupported browsers paused while
+  the extension is needed (tamper protection, off by default as on the
+  desktop). Left: test mode for site lists, phrase set export/import,
+  Firefox, certificates, block page for apps; the VPN layer is held back by
+  the owner.
 - [ ] `N3` Locks: every kind, layered, re-lock, extend, confirmation
   (R-LOCK-12), setting locks, settings/access/block passwords, text lock
-  refusing multi-character input, trusted time. (M)
+  refusing multi-character input, trusted time. (M) Built 2026-11-24: text
+  lock refuses any input of several characters at once; trusted time
+  (automatic date/time/zone while anything is locked); settings password
+  (every weakening; optionally setting locks), access passwords per area,
+  block passwords. Left: layered locks and the other lock kinds (held back
+  by the owner), re-lock, a forgotten password's recovery (SPEC §7).
 - [ ] `N4` Automation: schedules, places (Wi-Fi and areas), modes, monk
   mode (VPN drops all, Wi-Fi off), Frozen Chicken (lock screen, allowed
-  apps only); week view and list editor. (L)
+  apps only); week view and list editor. (L) Built 2026-11-24: modes of
+  blocks (one automation, put in/take out, switch, lock all, R-MODE-1–3;
+  Kotlin tests); Wi-Fi places (networks in range, number needed, changes
+  judged per locked block; `WifiPlaceTest`). Left: monk mode, Frozen Chicken, week view,
+  drag into a mode, mode wallpapers; the mode pages not yet seen on a phone.
 - [ ] `N5` Breaks, Pomodoro, allowance, reward, session limit, pause,
-  autostart, use, statistics, notifications. (M)
+  autostart, use, statistics, notifications. (M) Built 2026-11-24:
+  notifications (window start/end, timer lock end, apps paused; advance
+  minutes); autostart (once, time of day, unlock, next window). Breaks,
+  Pomodoro, allowance, statistics held back by the owner; use left.
 - [ ] `N6` Actions and consequences, bypass prevention, custom actions,
   presets, link and word recording, projects (phone to phone). (M)
 - [ ] `N7` Tamper protection, strict mode, guided setup, circadian rhythm
   and wallpapers, optional accessibility layer (screen text entries,
-  R-ANDROID-4). (M)
+  R-ANDROID-4). (M) Built 2026-11-24: strict mode (parts, only while
+  something else is locked, own lock) and tamper protection (close IronFox,
+  other users/profiles/clones, installer, app controls, clock; own lock;
+  stays on while anything is locked) in the model, replacing the always-on
+  protections; uninstall refused while anything is locked. Left: private
+  tabs/unsupported browsers/inactive tabs/embedded content on the phone,
+  circadian rhythm; guided setup and the accessibility layer held back by
+  the owner; none of it seen on a phone yet.
 - [ ] `N8` Wide screens (rail), TalkBack and keyboard, the three phones
   end to end. (M)
 
@@ -612,6 +666,39 @@ Still open from the report (built and in CI; what was built is in
 
 ## 5. Proposed, not agreed
 
+- FOR THE OWNER (By claude) 2026-11-24: on 2026-11-23 two cloud sessions
+  ran the same Linux item list (A17, A18, 2.10–2.15) at once; main has
+  one session's version of each, and the other session's duplicates were
+  not merged. Give each session its own items, so work isn't done twice.
+- DECIDED (By claude) 2026-11-23 (`2.13`): a partner holds a password by
+  KC9K making it up (`--partner-holds`) and sending it only to the active
+  partners through the cloud (row-level security: the user's own account
+  can't read it back); approving an unlock request hands it over for one
+  use (`partner unlock`: a block's password lock unlocked, or the settings
+  password removed). Removing an active partner and fewer reports are
+  weakening (settings password, refused while anything is locked; the
+  partner is told first); an invitation not accepted yet goes freely; a
+  partner may always leave. Reports default weekly. Owner may overturn.
+- DECIDED (By claude) 2026-11-23 (`2.12`): on Linux Edge waits for the
+  Chrome Web Store listing as on Windows, though Linux Chrome takes KC9K's
+  own `.crx`: whether Edge on Linux force-installs an extension from
+  outside its stores is unchecked, and one way for Edge everywhere is
+  simpler. KC9K installs neither Edge nor Firefox (`browsers install`
+  offers LibreWolf, Chrome, Chromium). Owner may overturn.
+- DECIDED (By claude) 2026-11-23 (`2.10`): every tamper protection
+  setting and the extension's grace are in the project file. A project
+  import (a backup too) only turns protection on and the grace only
+  shorter, saying what it leaves (turning off is weakening, `kc9k tamper
+  X off`); Download all writes them as the file has them (§4.14 one to
+  one). Owner may overturn.
+- DECIDED (By claude) 2026-11-23 (`A18`): list entries get `kc9k list
+  change B L OLD NEW`, and a draft's save pairs an edited entry like a
+  phrase. "Clearly matches more" (R-WEAK-5) is read narrowly: plain sites
+  and addresses only (no `*` patterns, rendered terms or playlists); the
+  same site or a parent domain with no path (a parent domain only in lists
+  that read only the address or ad networks), or a path cut at `/`, `?`,
+  `#` or `&`. For an exception list the direction flips (matching less is
+  free). Anything else is gated as a removal. Owner may overturn.
 - DECIDED (By claude) 2026-11-23 (`2.12`): the Windows GUI shows every
   browser `gui-state.browsers` lists, with its extension's state and
   Install when not on the computer; "found, no extension yet" says what

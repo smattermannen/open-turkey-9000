@@ -72,6 +72,23 @@ class ChallengeTest {
         assertFalse(Challenge.passed(c, ""))
         assertEquals(3, Challenge.editDistance("kitten", "sitting"))
     }
+
+    /** R-LOCK-5: only characters typed one by one count. */
+    @Test fun typedOneByOne() {
+        assertTrue(Challenge.typedOneByOne("", "a"))
+        assertTrue(Challenge.typedOneByOne("abc", "abcd"))
+        assertTrue(Challenge.typedOneByOne("abc", "aXbc"))
+        assertTrue(Challenge.typedOneByOne("abcd", "abc"))
+        assertTrue(Challenge.typedOneByOne("abcd", "ad"))
+        assertTrue(Challenge.typedOneByOne("abcd", ""))
+        assertFalse("paste", Challenge.typedOneByOne("abc", "abcde"))
+        assertFalse("paste", Challenge.typedOneByOne("", "xy"))
+        assertFalse("suggestion replaces a word", Challenge.typedOneByOne("ab cde", "ab cdf"))
+        assertFalse("suggestion lengthens a word", Challenge.typedOneByOne("ab cd", "ab cdef "))
+        assertFalse("swipe", Challenge.typedOneByOne("ab", "ab word"))
+        assertFalse("replaced by one longer", Challenge.typedOneByOne("abc", "xyzw"))
+        assertFalse("removed and changed", Challenge.typedOneByOne("abcd", "xd"))
+    }
 }
 
 class EntriesTest {
@@ -217,21 +234,16 @@ class ListFileTest {
 class PlanTest {
     private val targets = setOf("com.android.settings", "org.example.game", "com.android.documentsui")
 
-    @Test fun nokiaPausesSettings() =
-        assertTrue("com.android.settings" in Plan.suspend(true, targets, emptySet(), emptyList()))
-
     @Test fun pickerLetThrough() {
-        val s = Plan.suspend(true, targets, setOf("com.android.documentsui"), emptyList())
+        val s = Plan.suspend(targets, setOf("com.android.documentsui"), emptyList())
         assertEquals(setOf("com.android.settings", "org.example.game"), s)
     }
 
-    @Test fun awayOrLiftedOnlyIronFoxPause() {
-        assertEquals(emptySet<String>(), Plan.suspend(false, targets, emptySet(), emptyList()))
-        assertEquals(setOf("org.ironfoxoss.ironfox"), Plan.suspend(false, targets, emptySet(), listOf("org.ironfoxoss.ironfox")))
-    }
-
-    @Test fun nokiaPolicyBlocksSettings() {
-        assertTrue(Policies.SETTINGS in Policies.NOKIA.blacklist)
-        assertFalse(Policies.SETTINGS in Policies.NOKIA.whitelist)
+    @Test fun nothingOnOnlyIronFoxPause() {
+        assertEquals(emptySet<String>(), Plan.suspend(emptySet(), emptySet(), emptyList()))
+        assertEquals(setOf("org.ironfoxoss.ironfox"), Plan.suspend(emptySet(), emptySet(), listOf("org.ironfoxoss.ironfox")))
+        // Unsupported browsers: paused, but never IronFox, the picker or an essential.
+        assertEquals(setOf("com.android.chrome"), Plan.suspend(emptySet(), setOf("com.android.documentsui"), emptyList(),
+            setOf("com.android.chrome", "org.ironfoxoss.ironfox", "com.android.documentsui", "launcher"), setOf("launcher")))
     }
 }

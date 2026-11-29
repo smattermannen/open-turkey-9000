@@ -166,8 +166,8 @@ func when(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
 var accountCmd = &cobra.Command{
 	Use:   "account",
 	Short: "Your KC9K account, for cross-device sync",
-	Long: `A KC9K account is needed only for cross-device sync (and later the
-accountability partner): nothing else ever leaves this device. Passwords are
+	Long: `A KC9K account is needed only for cross-device sync and the
+accountability partner ('kc9k partner'): nothing else ever leaves this device. Passwords are
 read from standard input; this device keeps only the session.`,
 }
 
@@ -634,7 +634,7 @@ only locks that came here by an earlier Download all from the same account
 		// anything, and gather the locks it sets.
 		var locks []lockToSet
 		if err := quietly(func() error {
-			return importProject(cmd, in, importOptions{dry: true, replacing: true, locks: &locks})
+			return importProject(cmd, in, importOptions{dry: true, replacing: true, oneToOne: true, locks: &locks})
 		}); err != nil {
 			return fmt.Errorf("the uploaded setup can't be used here: %w", err)
 		}
@@ -683,7 +683,7 @@ only locks that came here by an earlier Download all from the same account
 		if err := database.ClearForSync(deviceSettingLocks); err != nil {
 			return err
 		}
-		if err := importProject(cmd, in, importOptions{confirmed: true}); err != nil {
+		if err := importProject(cmd, in, importOptions{confirmed: true, oneToOne: true}); err != nil {
 			return fmt.Errorf("the download stopped halfway (upload this device's setup again from a device that has it, or download again): %w", err)
 		}
 		if err := keep.restore(database); err != nil {

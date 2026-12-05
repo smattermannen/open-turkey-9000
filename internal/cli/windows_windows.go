@@ -205,6 +205,9 @@ var uninstallCmd = &cobra.Command{
 		if err := blocker.WaitStrictUndone(); err != nil {
 			return fmt.Errorf("strict mode's protection could not all be taken off yet: %w", err)
 		}
+		if err := blocker.RemoveTimeRights(); err != nil {
+			return fmt.Errorf("people's time rights could not all be given back yet: %w", err)
+		}
 		if err := blocker.RemoveWatchdogTask(); err != nil {
 			return fmt.Errorf("the layers are removed, but the watchdog task could not be: %w", err)
 		}

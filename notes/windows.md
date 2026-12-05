@@ -1,6 +1,6 @@
 # Windows (Core: the Go program)
 
-- Covers: platform split (`*_windows.go`/`*_linux.go` pairs, `blocker/shared.go`, `internal/platform/`, `internal/winapi/`), the manifest (`cmd/kc9k/kc9k.manifest`, `*.syso`, `internal/winres/`), the service and agent (`internal/winsvc/`, `internal/winagent/` but `look_windows.go`, `challenge_windows.go`, `timesettings_windows.go`), `ci/windows_*.ps1`, `.github/workflows/windows.yml`. Layers, desktop, circadian: [windows-layers](windows-layers.md); tamper protection, strict mode, no-escape: [windows-tamper](windows-tamper.md)
+- Covers: platform split (`*_windows.go`/`*_linux.go` pairs, `blocker/shared.go`, `internal/platform/`, `internal/winapi/`), the manifest (`cmd/kc9k/kc9k.manifest`, `*.syso`, `internal/winres/`), the service and agent (`internal/winsvc/`, `internal/winagent/` but `look_windows.go`, `challenge_windows.go`), `ci/windows_*.ps1`, `.github/workflows/windows.yml`. Layers, desktop, circadian: [windows-layers](windows-layers.md); tamper protection, strict mode, no-escape: [windows-tamper](windows-tamper.md)
 - SPEC: §6 2026-11-21 (Windows decisions), §3.13
 - Connects to: [windows-layers](windows-layers.md), [windows-tamper](windows-tamper.md), [enforce-daemon](enforce-daemon.md), [install](install.md), [testing](testing.md); the GUI's own notes are `gui-windows.md`, `install-windows.md`
 
@@ -170,7 +170,8 @@ broadcast, and the allowed rate:
 | PowerShell `Get-NetAdapter` | `netcut_windows.go` | ≤ 1/min, while monk mode cuts or places keep Wi-Fi on |
 | PowerShell `Enable/Disable-NetAdapter` | `netcut_windows.go` | on change |
 | `schtasks /Query`, `/Create` | `GuardService` | task file checked each cycle, put back at once; after a failure waits a minute |
-| `schtasks /Delete`; PowerShell (services, tasks, WMI) | `strict_windows.go` | strict mode: on change; first pass then ≤ 1/5 min |
+| PowerShell (Task Scheduler, WMI security) | `strictlegacy_windows.go` | only while an earlier build's strict mode is left to undo |
+| `NetLocalGroupDelMembers`, `NetUserSetInfo` | `strict_windows.go` | strict mode: on change |
 | `reagentc`, `bcdedit` | `SyncRecoveryGuard` | on change; failure retried next cycle |
 | PowerShell (firmware) | `firmware_windows.go` | `firmware-lock` only |
 | `wevtutil` | `rtc_windows.go` | once per service run |

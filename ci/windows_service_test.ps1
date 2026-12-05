@@ -204,18 +204,42 @@ Write-Host "  from this (older) shell: started $started"
 Check "strict mode: a program in your Downloads folder doesn't start from a new process or cmd (Software Restriction Policies)" { $fresh -like 'refused*' -and $LASTEXITCODE -ne 0 }
 Check "strict mode: Docker's engine is stopped (where installed)" { -not (Get-Service docker -ErrorAction SilentlyContinue) -or (Get-Service docker).Status -ne 'Running' }
 
-# Tamper protection "block time and date changes" during a lock: the Date
-# and Time control panel is closed (SPEC §6 2026-12-05; Settings' Date &
-# time page: TestWinGuardTimeSettingsPage).
+# Tamper protection "block time and date changes" during a lock (W60
+# (2)): people lose the time rights, running programs too, so Windows
+# refuses tzutil and Set-Date; Settings' Date & time page is hidden.
+# Windows' time service (LOCAL SERVICE) keeps its right.
+$explorerPolicy = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+$pageBefore = (Get-ItemProperty $explorerPolicy -ErrorAction SilentlyContinue).SettingsPageVisibility
+$timeRights = {
+    $cfg = Join-Path $env:TEMP 'kc9k-rights.inf'
+    secedit.exe /export /cfg $cfg /areas USER_RIGHTS | Out-Null
+    $r = @{ SeTimeZonePrivilege = ''; SeSystemtimePrivilege = '' }
+    foreach ($line in Get-Content $cfg) { if ($line -match '^(SeTimeZonePrivilege|SeSystemtimePrivilege)\s*=\s*(.*)$') { $r[$Matches[1]] = $Matches[2] } }
+    $r
+}
+$people = '\*S-1-5-32-54[45]\b'
+$rightsBefore = & $timeRights
+Write-Host "  time rights before: $($rightsBefore | ConvertTo-Json -Compress)"
 K tamper clock on | Out-Host
-Start-Sleep -Seconds 8
-Start-Process control.exe -ArgumentList 'timedate.cpl'
-$applet = { Get-CimInstance Win32_Process -Filter "Name='rundll32.exe'" | Where-Object { $_.CommandLine -match 'timedate\.cpl' } }
-$seen = $false
-for ($i = 0; $i -lt 10 -and -not $seen; $i++) { Start-Sleep -Milliseconds 500; $seen = [bool](& $applet) }
-Write-Host "  Date and Time control panel seen running: $seen"
-Start-Sleep -Seconds 10
-Check 'tamper clock: the Date and Time control panel is closed during a lock' { -not (& $applet) }
+$during = & $timeRights
+for ($i = 0; $i -lt 15 -and ($during.SeTimeZonePrivilege -match $people -or $during.SeSystemtimePrivilege -match $people); $i++) { Start-Sleep -Seconds 2; $during = & $timeRights }
+Write-Host "  time rights during the lock: $($during | ConvertTo-Json -Compress)"
+Check 'tamper clock: Users and Administrators lose the time rights during a lock' { $during.SeTimeZonePrivilege -notmatch $people -and $during.SeSystemtimePrivilege -notmatch $people }
+Check "tamper clock: Windows' time service keeps its right" { $during.SeSystemtimePrivilege -match '\*S-1-5-19\b' }
+Start-Sleep -Seconds 6
+$priv = whoami.exe /priv | Out-String
+Check 'tamper clock: a running program lost the time rights' { $priv -notmatch 'SeTimeZonePrivilege|SeSystemtimePrivilege' }
+$tz = tzutil.exe /g
+$other = if ($tz -eq 'UTC') { 'GMT Standard Time' } else { 'UTC' }
+tzutil.exe /s $other 2>&1 | Out-Host
+$tzRefused = $LASTEXITCODE -ne 0
+$tzAfter = tzutil.exe /g
+if ($tzAfter -ne $tz) { tzutil.exe /s $tz | Out-Null }
+Check 'tamper clock: tzutil can not change the time zone' { $tzRefused -and $tzAfter -eq $tz }
+$dateSet = $true
+try { Set-Date -Adjust ([TimeSpan]::Zero) -ErrorAction Stop | Out-Null } catch { Write-Host "  $_"; $dateSet = $false }
+Check 'tamper clock: Set-Date can not change the clock' { -not $dateSet }
+Check "tamper clock: Settings' Date & time page is hidden" { (Get-ItemProperty $explorerPolicy -ErrorAction SilentlyContinue).SettingsPageVisibility -match 'dateandtime' }
 
 # Uninstall is refused while a block is locked.
 K uninstall 2>&1 | Out-Host
@@ -228,6 +252,12 @@ for ($i = 0; $i -lt 30 -and ($before | Where-Object { $after -notcontains $_ });
 Write-Host "  Administrators after: $($after -join ', ')"
 Check 'after the lock every account strict mode took out is back in Administrators' { -not ($before | Where-Object { $after -notcontains $_ }) }
 Check 'after the lock the built-in Administrator is as it was' { (Get-LocalUser -Name $builtin.Name).Enabled -eq $builtin.Enabled }
+$after = & $timeRights
+for ($i = 0; $i -lt 15 -and $after.SeTimeZonePrivilege -notmatch '\*S-1-5-32-545\b'; $i++) { Start-Sleep -Seconds 2; $after = & $timeRights }
+Write-Host "  time rights after: $($after | ConvertTo-Json -Compress)"
+$sameSids = { param($a, $b) ((($a -split ',') | ForEach-Object Trim | Sort-Object) -join ',') -eq ((($b -split ',') | ForEach-Object Trim | Sort-Object) -join ',') }
+Check 'after the lock the time rights are as they were' { (& $sameSids $after.SeTimeZonePrivilege $rightsBefore.SeTimeZonePrivilege) -and (& $sameSids $after.SeSystemtimePrivilege $rightsBefore.SeSystemtimePrivilege) }
+Check "after the lock Settings' page policy is as it was" { (Get-ItemProperty $explorerPolicy -ErrorAction SilentlyContinue).SettingsPageVisibility -eq $pageBefore }
 Check "after the lock KC9K's Software Restriction Policies rules are gone" { -not (Get-ChildItem 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Safer\CodeIdentifiers\0\Paths' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '{4B43394B-*' }) }
 $groups = AsCi "$env:SystemRoot\System32\whoami.exe" @('/groups')
 Check "after the lock an administrator's new sign-in is in Administrators again" { $groups -match [regex]::Escape($adminsSid) }

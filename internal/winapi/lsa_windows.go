@@ -1,9 +1,10 @@
 package winapi
 
 // lsa_windows.go — user rights (the Local Security Authority's account
-// rights): strict mode takes privileges from Administrators while it holds
-// (ROADMAP W21). Rights apply to tokens made after the change: the next
-// sign-in.
+// rights): "block time and date changes" takes the time rights from
+// people while locked (ROADMAP W60 (2)); the earlier strict mode's taken
+// rights are put back. Rights apply to tokens made after the change: the
+// next sign-in.
 
 import (
 	"fmt"
@@ -18,6 +19,7 @@ var (
 	procLsaEnumerateAccountRights = advapi32.NewProc("LsaEnumerateAccountRights")
 	procLsaAddAccountRights       = advapi32.NewProc("LsaAddAccountRights")
 	procLsaRemoveAccountRights    = advapi32.NewProc("LsaRemoveAccountRights")
+	procLsaEnumerateAccountsWith  = advapi32.NewProc("LsaEnumerateAccountsWithUserRight")
 	procLsaFreeMemory             = advapi32.NewProc("LsaFreeMemory")
 	procLsaNtStatusToWinError     = advapi32.NewProc("LsaNtStatusToWinError")
 )
@@ -112,4 +114,33 @@ func SetAccountRights(sid *windows.SID, rights []string, add bool) error {
 		return lsaErr("account rights", r)
 	}
 	return nil
+}
+
+// AccountsWithRight are the SIDs (as strings) given right itself, groups
+// included.
+func AccountsWithRight(right string) ([]string, error) {
+	h, err := lsaOpen()
+	if err != nil {
+		return nil, err
+	}
+	defer procLsaClose.Call(h)
+	name, err := lsaStrings([]string{right})
+	if err != nil {
+		return nil, err
+	}
+	var list **windows.SID // LSA_ENUMERATION_INFORMATION: one SID pointer each
+	var n uint32
+	r, _, _ := procLsaEnumerateAccountsWith.Call(h, uintptr(unsafe.Pointer(&name[0])), uintptr(unsafe.Pointer(&list)), uintptr(unsafe.Pointer(&n)))
+	if r == 0x8000001A { // STATUS_NO_MORE_ENTRIES: no one has it
+		return nil, nil
+	}
+	if r != 0 {
+		return nil, lsaErr("LsaEnumerateAccountsWithUserRight", r)
+	}
+	defer procLsaFreeMemory.Call(uintptr(unsafe.Pointer(list)))
+	var out []string
+	for _, sid := range unsafe.Slice(list, n) {
+		out = append(out, sid.String())
+	}
+	return out, nil
 }

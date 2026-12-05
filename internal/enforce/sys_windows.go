@@ -79,6 +79,16 @@ func init() {
 	circadianForgetBacklights = blocker.ForgetBacklights
 }
 
+// timeRightsOn reports whether time and date changes are blocked now:
+// tamper protection's clock setting on and anything locked.
+func timeRightsOn(d *db.DB, trusted int64) (bool, error) {
+	v, err := d.GetSetting(db.SettingTamperClock)
+	if err != nil || v != "on" {
+		return false, err
+	}
+	return AnyLock(d, time.Now(), trusted)
+}
+
 // agentRestarts is the session agents started again so far, counted.
 var agentRestarts int64
 
@@ -103,14 +113,17 @@ func guardPlatform(d *db.DB, trusted int64) {
 	} else if again {
 		fixed = append(fixed, "the recovery environment was turned on during a lock")
 	}
-	// Block time and date changes, while anything is locked: Windows' time
-	// settings are closed (SPEC §6 2026-12-05); logged, not counted.
-	if v, err := d.GetSetting(db.SettingTamperClock); err == nil && v == "on" {
-		if locked, err := AnyLock(d, time.Now(), trusted); err == nil && locked {
-			for _, what := range blocker.CloseTimeSettings() {
-				log.Printf("tamper: closed %s: time and date changes are blocked while locked", what)
-			}
+	// Block time and date changes, while anything is locked: people lose
+	// the time rights, Settings its Date & time page (W60 (2)). A failed
+	// read changes nothing.
+	if on, err := timeRightsOn(d, trusted); err != nil {
+		log.Printf("tamper: time rights: %v", err)
+	} else {
+		again, err := blocker.SyncTimeRights(on)
+		if err != nil {
+			log.Printf("tamper: time rights: %v", err)
 		}
+		fixed = append(fixed, again...)
 	}
 	for _, what := range fixed {
 		log.Printf("tamper: put back %s", what)

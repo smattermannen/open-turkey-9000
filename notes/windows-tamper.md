@@ -1,6 +1,6 @@
 # Windows: tamper protection, strict mode, no-escape
 
-- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `strictlegacy_windows.go`, `strict_ci_windows.go`, `noexec_windows.go`, `timesettings_windows.go`, `winagent/timesettings_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
+- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `strictlegacy_windows.go`, `strict_ci_windows.go`, `noexec_windows.go`, `timerights_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
 - SPEC: §3.8, §3.10, §4.10 Device protection, R-ESCAPE-1, §6 2026-11-21
 - Connects to: [windows](windows.md) (service), [windows-layers](windows-layers.md), [device](device.md), [locks](locks.md), [browsers](browsers.md)
 
@@ -73,14 +73,21 @@
 - VMs (W24, `closeVirtualMachines`): people's VM, WSL, Sandbox, QEMU,
   Docker programs (`vmPrograms`, `isVMProcess`) closed with children,
   `vmwp` ended, `vmServices` stopped; logged, not counted.
-- Time settings (SPEC §6 2026-12-05, `timesettings_windows.go`): tamper
-  clock on and anything locked → each tamper pass (5 s) `CloseTimeSettings`
-  ends rundll32/control whose command line names `timedate.cpl`, and asks
-  each agent (`OpTimeSettings`) for Settings windows whose UI Automation
-  tree has an automation ID starting `SystemSettings_DateTime_` (Windows
-  10 1809+, 64-bit); those whose page process is the session's
-  `systemsettings` get WM_CLOSE (Settings is never ended). Logged, not
-  counted. Clock and time zone are not put back.
+- Block time and date changes (W60 (2), `timerights_windows.go`
+  `SyncTimeRights`, each `guardPlatform` pass; on = tamper clock on and
+  anything locked, a failed read changes nothing): every holder of
+  `SeTimeZonePrivilege`/`SeSystemtimePrivilege`
+  (`winapi.AccountsWithRight`) but SYSTEM, LOCAL SERVICE (the time
+  service), NETWORK SERVICE and services (`S-1-5-80-…`) loses it, noted
+  first in `time-rights.json`; people's running tokens lose both for good
+  (`stripPrivileges`, once per process); `SettingsPageVisibility` gets
+  `dateandtime` hidden (`hideTimePage`: added to `hide:`, taken from
+  `showonly:`), its value noted first. Given back or shown during a lock:
+  undone and counted. Off: rights and the page's value put back, file
+  removed (kept while any fails); programs that ran meanwhile keep the
+  loss until sign-out. `kc9k uninstall` puts back first
+  (`RemoveTimeRights`). `TestWinTimeRights*`, `TestHideTimePage`; service
+  checks (secedit, `whoami /priv`, `tzutil`, `Set-Date`).
 - No-escape (`ApplyBootLock`): `reagentc /disable`, `bcdedit`
   `recoveryenabled No`, `bootstatuspolicy IgnoreAllFailures`,
   `displaybootmenu No`; `bootlock.json`; `RemoveBootLock` undoes.

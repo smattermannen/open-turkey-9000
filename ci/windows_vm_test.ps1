@@ -64,8 +64,13 @@ if ($AfterStrict) {
     if (Get-Service vmms -ErrorAction SilentlyContinue) {
         Check 'strict mode stops Hyper-V (vmms stopped, no VM worker)' { (Get-Service vmms).Status -ne 'Running' -and -not (Get-Process vmwp -ErrorAction SilentlyContinue) }
     }
+    # W60 (2): block time and date changes during the lock (tamper clock on).
+    $tz = tzutil.exe /g
+    tzutil.exe /s $(if ($tz -eq 'UTC') { 'GMT Standard Time' } else { 'UTC' }) 2>&1 | Out-Host
+    Check 'tamper clock: tzutil can not change the time zone' { (tzutil.exe /g) -eq $tz }
+    Ask "Settings > Time & language has no Date & time page, and the Date and Time control panel (timedate.cpl) can't change the time zone or the time"
     Write-Host 'Wait for the lock to end (15 minutes from its start), sign out and in again.'
-    Ask "whoami /groups shows Administrators (S-1-5-32-544) again, and 'net user Administrator' is as active as before"
+    Ask "whoami /groups shows Administrators (S-1-5-32-544) again, 'net user Administrator' is as active as before, and Settings shows Date & time again"
     Summary
     exit [int]($failures.Count -gt 0)
 }
@@ -184,6 +189,7 @@ if (Get-Command Get-VM -ErrorAction SilentlyContinue) {
 Write-Host ''
 Write-Host 'Last, strict mode: you will be signed out 60 seconds after it starts. Sign in again and run:'
 Write-Host "  pwsh $PSCommandPath $Exe -AfterStrict"
+& $k tamper clock on | Out-Host
 & $k strict on | Out-Host
 & $k start vm-sites --for 15m --yes | Out-Host
 exit [int]($failures.Count -gt 0)

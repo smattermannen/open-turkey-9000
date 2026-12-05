@@ -393,14 +393,6 @@ items §3.1.
   has. The bugs listed go with the code; W57–W59 point here for them:
   don't fix them there. With W57–W59, before more §4 work; one step per
   merge. (L)
-  2. *Block time and date changes* (§4.10): while anything is locked,
-     people lose `SeTimeZonePrivilege` and `SeSystemtimePrivilege` (user
-     rights of Users and Administrators; running tokens stripped as
-     `stripToken` does); Settings' page hidden (`SettingsPageVisibility`
-     `hide:dateandtime`). Both `timesettings_windows.go` go. Fixes a hole
-     not logged before: `tzutil /s` or `Set-TimeZone` change the time
-     zone with no window (Users have the right by default; schedules read
-     local time).
   3. Monk mode on Windows: the WFP cut alone (R-MONK-2).
      `netcut_windows.go` (PowerShell adapters, their cache) goes;
      Windows' `WifiRadio`, `SetWifiRadio`, `SetLink` do nothing. Bug gone
@@ -877,10 +869,11 @@ needs it and the Linux tests prove nothing changed.
   Mode boot, no-escape and the recovery environment on a real boot,
   strict mode's sign-out and refused elevation (`-AfterStrict`), Reset
   this PC failing during a lock; W39's
-  per-level claims rest on this. Time settings closed (SPEC §6
-  2026-12-05): checked on `windows-latest` (Settings' Date & time page
-  found and closed, Date and Time control panel ended during a lock);
-  replaced by W60 (2).
+  per-level claims rest on this. Block time and date changes (W60 (2)):
+  checked on `windows-latest` (rights taken from Users and
+  Administrators, the time service keeping its own, `tzutil` and
+  `Set-Date` refused, Settings' page hidden, all back after); Settings
+  and the control panel by a person on win-vm (`-AfterStrict`).
   Firmware lock: `W19`.
 - [ ] `W6` Circadian rhythm and wallpapers (M). Built; on
   `windows-latest`: dark mode, a wallpaper of the person's own reaching

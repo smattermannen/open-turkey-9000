@@ -961,8 +961,10 @@ needs it and the Linux tests prove nothing changed.
   locked). Unchecked (win-vm, `ci/windows_vm_test.ps1 -Reboots`): Safe
   Mode boot, no-escape and the recovery environment on a real boot,
   takeown against strict mode, Reset this PC failing during a lock; W39's
-  per-level claims rest on this. Unchecked (laptop): time settings closed
-  (SPEC §6 2026-12-05) on Windows 11 and 10 Settings. Firmware lock: `W19`.
+  per-level claims rest on this. Time settings closed (SPEC §6
+  2026-12-05): checked on `windows-latest` (Settings' Date & time page
+  found and closed, Date and Time control panel ended during a lock);
+  unchecked (laptop): Windows 11 and 10 Settings. Firmware lock: `W19`.
 - [ ] `W6` Circadian rhythm and wallpapers (M). Built; on
   `windows-latest`: dark mode, a wallpaper of the person's own reaching
   HKCU (copied to Program Files), the plain ramp back after circadian

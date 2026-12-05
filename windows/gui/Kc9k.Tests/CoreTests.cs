@@ -86,6 +86,14 @@ public class WordsTests
         Assert.Null(Words.HotkeyProblem("win+F9"));
         Assert.NotNull(Words.HotkeyProblem("s"));
         Assert.NotNull(Words.HotkeyProblem("hyper+s"));
+        // Windows' keys (W59): named keys in any spelling, no others.
+        Assert.Null(Words.HotkeyProblem("ctrl+alt+return"));
+        Assert.Null(Words.HotkeyProblem("ctrl+Enter"));
+        Assert.Null(Words.HotkeyProblem("alt+PAGE_UP"));
+        Assert.Null(Words.HotkeyProblem("ctrl+f12"));
+        Assert.NotNull(Words.HotkeyProblem("ctrl+alt+XF86Calculator"));
+        Assert.NotNull(Words.HotkeyProblem("ctrl+F25"));
+        Assert.NotNull(Words.HotkeyProblem("ctrl+_"));
         Assert.Equal("ctrl+alt+w", Words.HotkeyKeys("<Primary><Alt>w"));
     }
 

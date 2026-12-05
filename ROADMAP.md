@@ -346,9 +346,6 @@ items §3.1.
   `librewolfprefs_windows.go`, `winagent/desktop_windows.go`; none run on
   Windows; Chrome's policy values checked against its policy list). Fix
   with W57 and W58, before more §4 work. (M)
-  - Hotkeys (§4.13, GUI): the GUI's `HotkeyProblem` still takes any
-    `[A-Za-z0-9_]+` key; Core's `ParseAccel` now names Windows' keys
-    (`namedKeys`, `windowsKeys`) and refuses the others at add.
   - LibreWolf overrides (§3.13): an account named with letters outside
     `[A-Za-z0-9 ._-]` (José, Søren, Cyrillic or CJK names) silently gets
     none. Goes with W60 (10).

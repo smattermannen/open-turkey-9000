@@ -450,7 +450,20 @@ public static class Words
         ["super"] = "super", ["win"] = "super", ["meta"] = "super",
     };
 
-    /// <summary>Why keys typed like ctrl+alt+s can't be a hotkey, or null (blocker.ParseAccel's rules).</summary>
+    /// <summary>The named keys Windows can have, lower case: blocker's namedKeys (any
+    /// spelling, a few aliases), each with a virtual key in windowsKeys.</summary>
+    static readonly HashSet<string> HotkeyNamedKeys = new(new[]
+    {
+        "enter", "esc", "del", "ins", "pageup", "pgup", "pagedown", "pgdn", "printscreen", "prtsc",
+        "scrolllock", "dot", "equals", "backquote", "quote",
+        "space", "return", "escape", "tab", "backspace", "home", "end", "insert", "delete", "page_up",
+        "page_down", "up", "down", "left", "right", "print", "pause", "scroll_lock", "menu", "comma",
+        "period", "minus", "equal", "semicolon", "slash", "grave", "bracketleft", "backslash",
+        "bracketright", "apostrophe", "kp_multiply", "kp_add", "kp_subtract", "kp_decimal", "kp_divide",
+        "kp_0", "kp_1", "kp_2", "kp_3", "kp_4", "kp_5", "kp_6", "kp_7", "kp_8", "kp_9",
+    });
+
+    /// <summary>Why keys typed like ctrl+alt+s can't be a hotkey, or null (blocker.ParseAccel's rules with Windows' keys).</summary>
     public static string? HotkeyProblem(string text)
     {
         var parts = text.Trim().Split('+');
@@ -463,7 +476,9 @@ public static class Words
                 return $"“{part.Trim()}” isn't a modifier: use ctrl, alt, shift or win.";
             mods.Add(mod);
         }
-        if (!Regex.IsMatch(key, "^[A-Za-z0-9_]+$")) return $"“{key}” isn't a key.";
+        if (!Regex.IsMatch(key, "^[A-Za-z0-9]$") && !Regex.IsMatch(key.ToUpperInvariant(), "^F([1-9]|1[0-9]|2[0-4])$")
+            && !HotkeyNamedKeys.Contains(key.ToLowerInvariant()))
+            return $"“{key}” isn't a key Windows can have: use a letter, a digit, F1 to F24 or a named key such as Return, space, Home or comma.";
         if (mods.Count == 0 && !Regex.IsMatch(key.ToUpperInvariant(), "^F([1-9]|1[0-9]|2[0-4])$"))
             return "Add ctrl, alt, shift or win: only F1 to F24 work alone.";
         return null;

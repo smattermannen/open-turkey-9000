@@ -67,7 +67,9 @@
   Websites, Apps, Breaks & allowance, Bypass prevention; Start, then Add
   locks…), `AutomationView`, `ModeView` (monk mode, Frozen Chicken via
   `Device.cs`; wallpapers for every mode, Frozen Chicken and monk mode too), `SchedulesPlaces.cs`, `HotkeysPage` (worded win+; CLI
-  also takes super+), `PresetsPage`, `StatsPage` (own `stats --json` read
+  also takes super+; `Words.HotkeyProblem` takes the keys Windows can
+  have, as `ParseAccel` and `windowsKeys`: letters, digits, F1–F24, named
+  keys in any spelling), `PresetsPage`, `StatsPage` (own `stats --json` read
   with frame and filters; JSON export, GTK has none), `CircadianPage`,
   `SettingsPage` (Windows wording; `Startup`: Open at sign-in shortcut).
 - **Controls** (`Controls/`): `EditableList` (§4.3 keys: Enter adds,

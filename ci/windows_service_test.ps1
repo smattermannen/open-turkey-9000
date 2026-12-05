@@ -241,6 +241,22 @@ try { Set-Date -Adjust ([TimeSpan]::Zero) -ErrorAction Stop | Out-Null } catch {
 Check 'tamper clock: Set-Date can not change the clock' { -not $dateSet }
 Check "tamper clock: Settings' Date & time page is hidden" { (Get-ItemProperty $explorerPolicy -ErrorAction SilentlyContinue).SettingsPageVisibility -match 'dateandtime' }
 
+# Tamper protection "block task managers" during a lock (W60 (8)):
+# Windows' own Task Manager and Registry Editor policies for each
+# signed-in person (this account's hive), put back after.
+$userPolicy = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+$tmPolicy = { $p = Get-ItemProperty $userPolicy -ErrorAction SilentlyContinue; "$($p.DisableTaskMgr),$($p.DisableRegistryTools)" }
+$tmBefore = & $tmPolicy
+K tamper task-managers on | Out-Host
+$tmDuring = & $tmPolicy
+for ($i = 0; $i -lt 15 -and $tmDuring -ne '1,1'; $i++) { Start-Sleep -Seconds 2; $tmDuring = & $tmPolicy }
+Write-Host "  task manager policies before: '$tmBefore', during the lock: '$tmDuring'"
+Check "tamper task-managers: this person's DisableTaskMgr and DisableRegistryTools are 1 during a lock" { $tmDuring -eq '1,1' }
+Set-ItemProperty $userPolicy -Name DisableTaskMgr -Value 0 -ErrorAction SilentlyContinue
+$tmAgain = & $tmPolicy
+for ($i = 0; $i -lt 15 -and $tmAgain -ne '1,1'; $i++) { Start-Sleep -Seconds 2; $tmAgain = & $tmPolicy }
+Check 'tamper task-managers: a policy taken out during a lock is set again' { $tmAgain -eq '1,1' }
+
 # Uninstall is refused while a block is locked.
 K uninstall 2>&1 | Out-Host
 Check 'uninstall is refused while locked' { $LASTEXITCODE -ne 0 -and (Get-Service kc9k -ErrorAction SilentlyContinue) }
@@ -258,12 +274,16 @@ Write-Host "  time rights after: $($after | ConvertTo-Json -Compress)"
 $sameSids = { param($a, $b) ((($a -split ',') | ForEach-Object Trim | Sort-Object) -join ',') -eq ((($b -split ',') | ForEach-Object Trim | Sort-Object) -join ',') }
 Check 'after the lock the time rights are as they were' { (& $sameSids $after.SeTimeZonePrivilege $rightsBefore.SeTimeZonePrivilege) -and (& $sameSids $after.SeSystemtimePrivilege $rightsBefore.SeSystemtimePrivilege) }
 Check "after the lock Settings' page policy is as it was" { (Get-ItemProperty $explorerPolicy -ErrorAction SilentlyContinue).SettingsPageVisibility -eq $pageBefore }
+$tmAfter = & $tmPolicy
+for ($i = 0; $i -lt 15 -and $tmAfter -ne $tmBefore; $i++) { Start-Sleep -Seconds 2; $tmAfter = & $tmPolicy }
+Check "after the lock this person's task manager policies are as they were" { $tmAfter -eq $tmBefore }
 Check "after the lock KC9K's Software Restriction Policies rules are gone" { -not (Get-ChildItem 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Safer\CodeIdentifiers\0\Paths' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '{4B43394B-*' }) }
 $groups = AsCi "$env:SystemRoot\System32\whoami.exe" @('/groups')
 Check "after the lock an administrator's new sign-in is in Administrators again" { $groups -match [regex]::Escape($adminsSid) }
 net.exe user kc9kci /delete | Out-Null
 K strict off | Out-Host
 K tamper clock off | Out-Host
+K tamper task-managers off | Out-Host
 $out = K uninstall 2>&1 | Out-String
 Write-Host $out
 Check 'uninstall succeeds once nothing is locked' { $LASTEXITCODE -eq 0 -and $out -match 'program is removed' }

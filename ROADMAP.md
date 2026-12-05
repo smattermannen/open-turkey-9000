@@ -374,13 +374,6 @@ items §3.1.
   has. The bugs listed go with the code; W57–W59 point here for them:
   don't fix them there. With W57–W59, before more §4 work; one step per
   merge. (L)
-  8. Task managers (§4.10): while locked, Windows' own `DisableTaskMgr`
-     and `DisableRegistryTools` in each person's
-     `Software\Microsoft\Windows\CurrentVersion\Policies\System`, taken
-     out after. `platformTaskManagers` keeps other task managers (Process
-     Explorer, System Informer, Autoruns, PsKill); `sc`, `bcdedit`,
-     `schtasks`, `taskkill`, `reagentc`, `msconfig`, `mmc`, `regedit`
-     leave it (1 makes them harmless).
   9. Panel brightness (§4.10): `IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS` and
      `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS` on `\\.\LCD`, no PowerShell;
      `circadian_windows.go`'s `panel`, its rate limits and

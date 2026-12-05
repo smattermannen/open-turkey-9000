@@ -1,6 +1,6 @@
 # Windows: tamper protection, strict mode, no-escape
 
-- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `strictlegacy_windows.go`, `strict_ci_windows.go`, `noexec_windows.go`, `timerights_windows.go`, `bootsync_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
+- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `strictlegacy_windows.go`, `strict_ci_windows.go`, `noexec_windows.go`, `timerights_windows.go`, `bootsync_windows.go`, `taskmgrpolicy_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
 - SPEC: §3.8, §3.10, §4.10 Device protection, R-ESCAPE-1, §6 2026-11-21
 - Connects to: [windows](windows.md) (service), [windows-layers](windows-layers.md), [device](device.md), [locks](locks.md), [browsers](browsers.md)
 
@@ -119,8 +119,18 @@
 - Factory reset protection while anything is locked: recovery environment
   off (Reset this PC needs it; `SyncBoot` above). Image writers (Rufus,
   Ventoy, Media Creation Tool…) join its apps.
-- Task managers: `platformTaskManagers` (Task Manager, regedit, MMC, sc,
-  bcdedit, schtasks, taskkill…).
+- Task managers (W60 (8)): while the setting is on and anything locked,
+  `DisableTaskMgr` and `DisableRegistryTools` = 1 in each signed-in
+  person's `HKU\<SID>\Software\Microsoft\Windows\CurrentVersion\Policies\System`
+  (`taskmgrpolicy_windows.go`), each value noted before its first change
+  (`task-manager-policies.json`, nil = none) and put back exactly after;
+  one already 1 is left. Taken out during a lock: set again, counted. A
+  person signed out at the end gets theirs back at their next sign-in;
+  uninstall loads their `NTUSER.DAT` (`RegLoadKey`, `HKU\kc9k-<SID>`) for
+  it. `platformTaskManagers` still closes Task Manager, Process Explorer,
+  System Informer, Process Monitor, Resource Monitor, Autoruns, PsKill;
+  sc, bcdedit, schtasks, taskkill, reagentc, msconfig, mmc, regedit are
+  left (harmless without an administrator, W60 (1)).
 - Firmware lock (W19, `firmware_windows.go`, `firmware_wmi.go`): vendor
   WMI (as Linux's drivers): Dell `root\dcim\sysman` (`biosattributes`,
   `wmisecurity`); Lenovo `root\wmi` (`Lenovo_BiosSetting`,

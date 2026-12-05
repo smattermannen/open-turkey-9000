@@ -64,19 +64,31 @@ func applyLock() func() {
 	return func() { file.Close() }
 }
 
-// platformTaskManagers are Windows' task managers and the tools that stop
-// services or change what keeps KC9K running (tamper protection
-// "task-managers": closed while anything is locked). mmc hosts Services,
-// the Registry's and Group Policy's editors' consoles, Task Scheduler.
+// platformTaskManagers are Windows' task managers (tamper protection
+// "task-managers": closed while anything is locked). Task Manager and the
+// Registry Editor are also refused by Windows' own policies
+// (blocker.SyncTaskManagerPolicies, W60 (8)); the tools that stop
+// services or change what keeps KC9K running (sc, bcdedit, schtasks,
+// taskkill, reagentc, msconfig, mmc) are harmless without an
+// administrator (strict mode, W60 (1)).
 var platformTaskManagers = []string{"taskmgr", "procexp", "procexp64", "procexp64a", "processhacker",
-	"systeminformer", "procmon", "procmon64", "resmon", "perfmon", "mmc", "regedit", "regedt32", "sc",
-	"bcdedit", "reagentc", "schtasks", "autoruns", "autoruns64", "pskill", "pskill64", "taskkill", "msconfig"}
+	"systeminformer", "procmon", "procmon64", "resmon", "perfmon", "autoruns", "autoruns64", "pskill", "pskill64"}
 
 func init() {
 	// Windows' USB image writers (factory reset protection).
 	ResetGuardApps = append(ResetGuardApps, "rufus", "balenaetcher", "ventoy2disk", "mediacreationtool",
 		"mediacreationtoolw1022h2", "win32diskimager", "rpi-imager", "unetbootin", "universal-usb-installer")
 	circadianForgetBacklights = blocker.ForgetBacklights
+}
+
+// taskManagersOn reports whether task managers are blocked now: tamper
+// protection's task managers setting on and anything locked.
+func taskManagersOn(d *db.DB, trusted int64) (bool, error) {
+	v, err := d.GetSetting(SettingTaskManagers)
+	if err != nil || v != "on" {
+		return false, err
+	}
+	return AnyLock(d, time.Now(), trusted)
 }
 
 // timeRightsOn reports whether time and date changes are blocked now:
@@ -137,6 +149,17 @@ func guardPlatform(d *db.DB, trusted int64) {
 		again, err := blocker.SyncTimeRights(on)
 		if err != nil {
 			log.Printf("tamper: time rights: %v", err)
+		}
+		fixed = append(fixed, again...)
+	}
+	// Block task managers, while anything is locked: Windows' own Task
+	// Manager and Registry Editor policies for each person (W60 (8)).
+	if on, err := taskManagersOn(d, trusted); err != nil {
+		log.Printf("tamper: task manager policies: %v", err)
+	} else {
+		again, err := blocker.SyncTaskManagerPolicies(on)
+		if err != nil {
+			log.Printf("tamper: task manager policies: %v", err)
 		}
 		fixed = append(fixed, again...)
 	}

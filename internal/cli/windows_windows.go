@@ -209,6 +209,9 @@ var uninstallCmd = &cobra.Command{
 		if err := blocker.RemoveTimeRights(); err != nil {
 			return fmt.Errorf("people's time rights could not all be given back yet: %w", err)
 		}
+		if err := blocker.RemoveTaskManagerPolicies(); err != nil {
+			return fmt.Errorf("people's Task Manager and Registry Editor could not all be given back yet: %w", err)
+		}
 		// No-escape off first, or the service's next cycle puts it back on.
 		if database, err := openDB(); err == nil {
 			err = database.SetSetting(enforce.SettingNoEscape, "off")

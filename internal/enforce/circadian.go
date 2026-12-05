@@ -76,9 +76,6 @@ type circadianLevel struct {
 var (
 	circadianDry = func() bool { return os.Getenv("KC9K_DB") != "" }
 
-	// circadianForgetBacklights makes the next look find the panels afresh
-	// (after a wake; Windows caches its panel, sys_windows.go).
-	circadianForgetBacklights = func() {}
 	circadianBacklights = func() []circadianLevel {
 		var out []circadianLevel
 		for _, b := range blocker.Backlights() {
@@ -368,15 +365,14 @@ type Circadian struct {
 	slept        int64     // time spent asleep since boot, at the last step
 	freshAt      time.Time // the engine's start or the last wake: the place is looked for at once
 
-	external   []string
-	displays   []string
+	external []string
+	displays []string
 	// The laptop panels, looked for while the backlight clip is on, else
-	// once (and again after a wake): on Windows a look starts PowerShell
-	// (W50).
+	// once: on Windows a look may start PowerShell (W50).
 	backlightsLooked bool
 	backlightNames   []string
-	nightLight bool
-	status     string
+	nightLight       bool
+	status           string
 }
 
 // NewCircadian makes an engine for d.
@@ -533,11 +529,6 @@ func (e *Circadian) Step(now time.Time) {
 	_, previewed := running[circadian.LaneBacklight]
 
 	var backlights []circadianLevel
-	if woke {
-		// Looked for again on the next look; with the backlight clip off
-		// that is not now (no process per cycle, W50).
-		circadianForgetBacklights()
-	}
 	if backlightOn || !e.backlightsLooked {
 		backlights = circadianBacklights()
 		e.backlightsLooked = true

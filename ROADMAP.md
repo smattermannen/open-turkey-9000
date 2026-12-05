@@ -374,11 +374,6 @@ items §3.1.
   has. The bugs listed go with the code; W57–W59 point here for them:
   don't fix them there. With W57–W59, before more §4 work; one step per
   merge. (L)
-  9. Panel brightness (§4.10): `IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS` and
-     `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS` on `\\.\LCD`, no PowerShell;
-     `circadian_windows.go`'s `panel`, its rate limits and
-     `ForgetBacklights` go. Laptop check (W6); a panel that refuses keeps
-     WMI.
   10. LibreWolf setting locks (§3.13, Linux and Windows): while they are
       on, `librewolf.cfg` loads no `librewolf.overrides.cfg`; the cleaned
       copies (`LibreWolfOverridesDir`, `overridesLines`, `overridesName`,
@@ -820,8 +815,9 @@ needs it and the Linux tests prove nothing changed.
   HKCU (copied to Program Files), the plain ramp back after circadian
   off. The runner's display driver refuses every gamma ramp (now said as
   such, not "operation completed successfully"), so gamma stays win-vm
-  (`ci/windows_vm_test.ps1`: warm preview seen); panel brightness,
-  external screens, Night light and its note (laptop).
+  (`ci/windows_vm_test.ps1`: warm preview seen); panel brightness
+  (`\\.\LCD`, W60 (9)), external screens, Night light and its note
+  (laptop).
 - [ ] `W7` Installer and release (M). MSI (WiX 6) with service, agent,
   GUI; refuses removal, repair and downgrade while locked; upgrade over a
   lock, full-UI removal, release workflow (`windows-release.yml`) and

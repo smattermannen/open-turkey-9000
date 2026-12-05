@@ -181,16 +181,15 @@ var testBacklight = map[string][]circadian.Point{
 	circadian.LaneBacklight: {{Minute: 8 * 60, Value: 40}, {Minute: 12 * 60, Value: 80}, {Minute: 20 * 60, Value: 40}},
 }
 
-// W50: with the backlight clip off the panels are looked for once (and
-// again after a wake), not every step: on Windows a look starts PowerShell.
+// W50: with the backlight clip off the panels are looked for once, not
+// every step, a wake included: on Windows a look may start PowerShell (a
+// panel only WMI reaches).
 func TestCircadianBacklightsLookedOnlyWhenOn(t *testing.T) {
 	d, f := testDB(t), fakeCircadian(t)
 	circadianWith(t, d, testGamma, nil)
-	looks, forgets := 0, 0
-	fakeLevels, oldForget := circadianBacklights, circadianForgetBacklights
-	t.Cleanup(func() { circadianForgetBacklights = oldForget })
+	looks := 0
+	fakeLevels := circadianBacklights
 	circadianBacklights = func() []circadianLevel { looks++; return fakeLevels() }
-	circadianForgetBacklights = func() { forgets++ }
 	e := NewCircadian(d)
 	for i := 0; i < 10; i++ {
 		e.Step(at(9, 0, i))
@@ -203,8 +202,8 @@ func TestCircadianBacklightsLookedOnlyWhenOn(t *testing.T) {
 	}
 	f.slept += 60
 	e.Step(at(9, 1, 0))
-	if looks != 1 || forgets != 1 {
-		t.Errorf("after a wake, clip off: %d looks, %d forgets; want 1, 1 (forgotten, not looked for: W50)", looks, forgets)
+	if looks != 1 {
+		t.Errorf("after a wake, clip off: %d looks, want 1 (not looked for: W50)", looks)
 	}
 	circadianWith(t, d, testBacklight, nil)
 	for i := 0; i < 3; i++ {

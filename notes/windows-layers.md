@@ -159,10 +159,14 @@
   `WM_SETTINGCHANGE "ImmersiveColorSet"`. Signed-out people unreachable.
 - Night light: read only (`bluelightreductionstate` byte 18 = 0x15);
   `TurnOffNightLight` asks the person.
-- Brightness: panel via PowerShell WMI (`WmiMonitorBrightness`; WMI over
-  COM isn't in x/sys, `\\.\LCD` IOCTLs unprovable in CI; rates in the
-  table below, `ForgetBacklights` on wake, `TestWinPanelRateLimits`);
-  external screens via DDC/CI (dxva2) in the agent, listed ≤ 1/min,
+- Brightness (W60 (9)): panel via `\\.\LCD` (`IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS`:
+  the level in effect, DC's on battery else AC's;
+  `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS` both, snapped to
+  `IOCTL_VIDEO_QUERY_SUPPORTED_BRIGHTNESS`' nearest level), opened per
+  call, no limits; one that refuses keeps PowerShell WMI
+  (`WmiMonitorBrightness`; rates in [windows](windows.md)'s table).
+  Runners have no panel (`TestWinPanelForReal` logs); laptop check W6.
+  External screens via DDC/CI (dxva2) in the agent, listed ≤ 1/min,
   `Display` = "session:index".
 - Sleep hook: `sleep-hook` file while on; on suspend the service runs
   `kc9k wallpaper before-sleep`.

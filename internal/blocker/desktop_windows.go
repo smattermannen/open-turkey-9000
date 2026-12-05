@@ -413,6 +413,13 @@ func NewTitleGuard() *TitleGuard {
 // fileManagersWindows show folders in their titles.
 var fileManagersWindows = map[string]bool{"explorer": true}
 
+// fileManagerWin reports whether p is Windows' file manager: by name and
+// in Windows' folder (W59: a renamed explorer.exe elsewhere was asked to
+// close and never closed).
+func fileManagerWin(p *winProc) bool {
+	return fileManagersWindows[p.Name] && (p.Exe == "" || underSystemRoot(p.Exe))
+}
+
 // EnforceUsers runs one cycle; see the Linux one.
 func (g *TitleGuard) EnforceUsers(targets TitlesByUser, now time.Time) (int, []TitleHit) {
 	g.mu.Lock()
@@ -442,11 +449,11 @@ func (g *TitleGuard) EnforceUsers(targets TitlesByUser, now time.Time) (int, []T
 			p := procs[w.PID]
 			// A window names its own process: believed only for the
 			// session's own user's processes.
-			if p == nil || p.UID != s.UID || p.Session != s.ID || systemProgram(p) && !fileManagersWindows[p.Name] {
+			if p == nil || p.UID != s.UID || p.Session != s.ID || systemProgram(p) && !fileManagerWin(p) {
 				continue
 			}
 			keyword := matchingKeyword(w.Title, mine.Close)
-			if keyword == "" && fileManagersWindows[p.Name] {
+			if keyword == "" && fileManagerWin(p) {
 				keyword = folderWindowWin(w.Title, mine.Folders)
 			}
 			watched := ""
@@ -471,7 +478,7 @@ func (g *TitleGuard) EnforceUsers(targets TitlesByUser, now time.Time) (int, []T
 				closeNow = append(closeNow, w.HWND)
 				g.asked[w.HWND] = now
 				hits = append(hits, TitleHit{Keyword: keyword, UID: uint64(s.UID)})
-			case now.Sub(first) >= TitleCloseGrace && !fileManagersWindows[p.Name]:
+			case now.Sub(first) >= TitleCloseGrace && !fileManagerWin(p):
 				log.Printf("titles: closing %s (pid %d): %q is still open", p.Name, p.PID, w.Title)
 				kill[p.PID] = s.UID
 			}
@@ -557,15 +564,35 @@ var hotkeysPath = filepath.Join(platform.DataDir, "hotkeys.json")
 
 // SyncHotkeys sets the key combinations every agent registers; a press
 // runs `kc9k hotkey run <id>` for the person who pressed it.
+// One key Windows can't have is left out, not the end of the sync (W59:
+// it kept every later change from the desktop); it is named in the error.
 func SyncHotkeys(keys []DesktopHotkey) error {
+	list, skipped := windowsHotkeys(keys)
+	if err := tellHotkeys(list); err != nil {
+		skipped = append(skipped, err)
+	}
+	return errors.Join(skipped...)
+}
+
+// windowsHotkeys are keys as the agents register them, and why each
+// left out was.
+func windowsHotkeys(keys []DesktopHotkey) ([]winagent.Hotkey, []error) {
 	var list []winagent.Hotkey
+	var skipped []error
 	for _, k := range keys {
 		mods, vk, err := accelToVK(k.Accel)
 		if err != nil {
-			return fmt.Errorf("hotkey %d: %w", k.ID, err)
+			log.Printf("hotkeys: hotkey %d (%s) left out: %v", k.ID, k.Accel, err)
+			skipped = append(skipped, fmt.Errorf("hotkey %d left out: %w", k.ID, err))
+			continue
 		}
 		list = append(list, winagent.Hotkey{ID: k.ID, Mods: mods, Key: vk})
 	}
+	return list, skipped
+}
+
+// tellHotkeys keeps list for agents to come and gives it to every agent.
+func tellHotkeys(list []winagent.Hotkey) error {
 	data, err := json.Marshal(list)
 	if err != nil {
 		return err
@@ -633,15 +660,38 @@ func accelToVK(accel string) (mods, vk uint32, err error) {
 		}
 		vk = 0x70 + uint32(n-1)
 	default:
-		names := map[string]uint32{"space": 0x20, "Return": 0x0D, "Escape": 0x1B, "Tab": 0x09, "Home": 0x24,
-			"End": 0x23, "Insert": 0x2D, "Delete": 0x2E, "Page_Up": 0x21, "Page_Down": 0x22}
-		v, ok := names[rest]
+		name := rest
+		if n, ok := namedKeys[strings.ToLower(rest)]; ok {
+			name = n // any spelling a hotkey was saved with
+		}
+		v, ok := windowsKeys[name]
 		if !ok {
 			return 0, 0, errors.New("key " + rest + " isn't available on Windows")
 		}
 		vk = v
 	}
 	return mods, vk, nil
+}
+
+// windowsKeys are the named keys' virtual keys (punctuation as on a US
+// keyboard: the key, wherever its layout puts the sign).
+var windowsKeys = map[string]uint32{
+	"space": 0x20, "Return": 0x0D, "Escape": 0x1B, "Tab": 0x09, "BackSpace": 0x08, "Home": 0x24,
+	"End": 0x23, "Insert": 0x2D, "Delete": 0x2E, "Page_Up": 0x21, "Page_Down": 0x22,
+	"Left": 0x25, "Up": 0x26, "Right": 0x27, "Down": 0x28, "Print": 0x2C, "Pause": 0x13,
+	"Scroll_Lock": 0x91, "Menu": 0x5D,
+	"semicolon": 0xBA, "equal": 0xBB, "comma": 0xBC, "minus": 0xBD, "period": 0xBE, "slash": 0xBF,
+	"grave": 0xC0, "bracketleft": 0xDB, "backslash": 0xDC, "bracketright": 0xDD, "apostrophe": 0xDE,
+	"KP_0": 0x60, "KP_1": 0x61, "KP_2": 0x62, "KP_3": 0x63, "KP_4": 0x64, "KP_5": 0x65, "KP_6": 0x66,
+	"KP_7": 0x67, "KP_8": 0x68, "KP_9": 0x69, "KP_Multiply": 0x6A, "KP_Add": 0x6B,
+	"KP_Subtract": 0x6D, "KP_Decimal": 0x6E, "KP_Divide": 0x6F,
+}
+
+func init() {
+	platformKeyProblem = func(key string) error {
+		_, _, err := accelToVK(key)
+		return err
+	}
 }
 
 // runHotkey runs `kc9k hotkey run <id>` for the person in session, as the

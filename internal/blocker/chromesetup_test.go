@@ -38,9 +38,10 @@ func TestChromeSetup(t *testing.T) {
 			t.Errorf("%s: extension settings %v", path, ext)
 		}
 		// Windows the extension can't run in are off; developer tools never
-		// reach the extension.
+		// reach the extension (W59: 0, DeveloperToolsDisallowedForForceInstalledExtensions;
+		// 1 allowed them there too).
 		if policy["IncognitoModeAvailability"] != 1.0 || policy["BrowserGuestModeEnabled"] != false ||
-			policy["DeveloperToolsAvailability"] != 1.0 || policy["ExtensionDeveloperModeSettings"] != 1.0 {
+			policy["DeveloperToolsAvailability"] != 0.0 || policy["ExtensionDeveloperModeSettings"] != 1.0 {
 			t.Errorf("%s: %v", path, policy)
 		}
 		if _, ok := policy["DefaultSearchProviderSearchURL"]; ok {

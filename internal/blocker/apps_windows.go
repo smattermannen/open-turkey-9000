@@ -349,15 +349,15 @@ func RunningApps(names []string) []string {
 }
 
 // systemProgram reports whether a person's process is still the system's
-// (Frozen Chicken's allowed apps keep it): Windows' own programs and KC9K.
+// (Frozen Chicken's allowed apps keep it): Windows' own programs and KC9K,
+// told by their folder, never by their name alone (W59: a program renamed
+// dwm.exe in Downloads stayed open).
 func systemProgram(p *winProc) bool {
-	if essentialWindowsApps[p.Name] {
-		return true
-	}
 	if p.Exe == "" {
 		return true // unreadable: not ours to judge
 	}
-	return underSystemRoot(p.Exe) || strings.HasPrefix(strings.ToLower(p.Exe), strings.ToLower(filepath.Join(programFilesDir(), "KC9K"))+`\`)
+	return underSystemRoot(p.Exe) || strings.HasPrefix(p.Name, "kc9k") && kc9kProgram(p.Exe) ||
+		strings.HasPrefix(strings.ToLower(p.Exe), strings.ToLower(filepath.Join(programFilesDir(), "KC9K"))+`\`)
 }
 
 // CloseAllExcept kills every program of people that isn't an allowed app,
@@ -471,12 +471,27 @@ func commandLine(pid uint32) []string {
 	}
 	defer windows.CloseHandle(h)
 	const processCommandLineInformation = 60
-	buf := make([]byte, 8192)
-	var n uint32
-	r, _, _ := procNtQueryInformationProcess.Call(uintptr(h), processCommandLineInformation,
-		uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), uintptr(unsafe.Pointer(&n)))
-	if r != 0 {
-		return nil
+	const (
+		statusBufferOverflow     = 0x80000005
+		statusInfoLengthMismatch = 0xC0000004
+		statusBufferTooSmall     = 0xC0000023
+	)
+	// 8 KB holds most; a longer one (to 32,767 characters) is asked again
+	// with the length Windows gives (W59: one over ~4,090 characters read
+	// as none, so a padded command line hid what it ran).
+	buf := make([]uint64, 8192/8)
+	for try := 0; ; try++ {
+		var n uint32
+		r, _, _ := procNtQueryInformationProcess.Call(uintptr(h), processCommandLineInformation,
+			uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)*8), uintptr(unsafe.Pointer(&n)))
+		if r == 0 {
+			break
+		}
+		if (r != statusInfoLengthMismatch && r != statusBufferTooSmall && r != statusBufferOverflow) ||
+			try == 2 || int(n) <= len(buf)*8 || n > 1<<20 {
+			return nil
+		}
+		buf = make([]uint64, (int(n)+7)/8)
 	}
 	us := (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0]))
 	if us.Buffer == nil || us.Length == 0 {

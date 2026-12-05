@@ -139,3 +139,37 @@ func TestWinProcRemoteControlEnvironment(t *testing.T) {
 		t.Error("a plain process is taken as remote controlled")
 	}
 }
+
+// W59: a command line over about 4,090 characters read as none (an 8 KB
+// buffer, not asked again with the length told).
+func TestWinProcLongCommandLine(t *testing.T) {
+	if os.Getenv("KC9K_TEST_WAIT") != "" {
+		return
+	}
+	pad := strings.Repeat("x", 20000)
+	cmd := exec.Command(os.Args[0], "-test.run=^TestWinLongCommandLineHelper$", "--", "padded", pad)
+	cmd.Env = append(os.Environ(), "KC9K_TEST_WAIT=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+	var args []string
+	for i := 0; i < 100 && len(args) == 0; i++ {
+		args = commandLine(uint32(cmd.Process.Pid))
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(args) < 2 || args[len(args)-1] != pad || args[len(args)-2] != "padded" {
+		n := 0
+		if len(args) > 0 {
+			n = len(args[len(args)-1])
+		}
+		t.Fatalf("command line of %d arguments, last %d characters; want the 20,000 padded", len(args), n)
+	}
+}
+
+func TestWinLongCommandLineHelper(t *testing.T) {
+	if os.Getenv("KC9K_TEST_WAIT") == "" {
+		t.Skip("run by TestWinProcLongCommandLine")
+	}
+	time.Sleep(30 * time.Second)
+}

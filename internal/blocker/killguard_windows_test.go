@@ -194,3 +194,78 @@ func TestWinGuardNeverClosesWindows(t *testing.T) {
 		}
 	}
 }
+
+// W59: a browser renamed thunderbird.exe or msedgewebview2.exe was never
+// a browser (judged by name before anything else), and a path's verdict
+// was kept for the service's life, even after the file there changed.
+func TestWinGuardRenamedAndReplacedBrowsers(t *testing.T) {
+	dir := t.TempDir()
+	edge := filepath.Join(programFilesX86Dir(), "Microsoft", "Edge", "Application", "msedge.exe")
+	if data, err := os.ReadFile(edge); err == nil {
+		for _, name := range []string{"thunderbird", "msedgewebview2", "betterbird"} {
+			exe := filepath.Join(dir, name, name+".exe")
+			os.MkdirAll(filepath.Dir(exe), 0o755)
+			if err := os.WriteFile(exe, data, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if !isBrowserProc(&winProc{PID: 99997, Name: name, Exe: exe, UID: 1001}) {
+				t.Errorf("Edge renamed %s.exe is not a browser", name)
+			}
+		}
+	} else {
+		t.Logf("no Edge to rename: %v", err)
+	}
+	// Without version information the name still tells a mail program.
+	tb := filepath.Join(dir, "tb", "thunderbird.exe")
+	os.MkdirAll(filepath.Dir(tb), 0o755)
+	os.WriteFile(tb, []byte("MZ"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tb", "xul.dll"), []byte("MZ"), 0o644)
+	if isBrowserProc(&winProc{PID: 99996, Name: "thunderbird", Exe: tb, UID: 1001}) {
+		t.Error("Thunderbird taken for a browser")
+	}
+
+	tool := filepath.Join(dir, "tool", "work.exe")
+	os.MkdirAll(filepath.Dir(tool), 0o755)
+	os.WriteFile(tool, []byte("MZ"), 0o755)
+	p := &winProc{PID: 99995, Name: "work", Exe: tool, UID: 1001}
+	if isBrowserProc(p) {
+		t.Fatal("a plain program taken for a browser")
+	}
+	// A portable browser copied over it: judged again.
+	os.WriteFile(filepath.Join(dir, "tool", "xul.dll"), []byte("MZ"), 0o644)
+	if err := os.WriteFile(tool, []byte("MZ a portable browser"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !isBrowserProc(p) {
+		t.Error("a browser copied over a program judged before is not a browser")
+	}
+}
+
+// W59: a program named like one of Windows' own (dwm, explorer, svchost)
+// was taken as Windows' own wherever it was: kept through Frozen
+// Chicken's allowed apps only, never closed by TitleGuard.
+func TestWinSystemProgramByFolder(t *testing.T) {
+	sys := filepath.Join(systemRoot(), "System32")
+	downloads := `C:\Users\me\Downloads`
+	for _, c := range []struct {
+		p    winProc
+		want bool
+	}{
+		{winProc{Name: "dwm", Exe: filepath.Join(sys, "dwm.exe")}, true},
+		{winProc{Name: "dwm", Exe: filepath.Join(downloads, "dwm.exe")}, false},
+		{winProc{Name: "svchost", Exe: filepath.Join(downloads, "svchost.exe")}, false},
+		{winProc{Name: "kc9k-gui", Exe: filepath.Join(programFilesDir(), "KC9K", "kc9k-gui.exe")}, true},
+		{winProc{Name: "kc9k", Exe: filepath.Join(downloads, "x", "kc9k.exe")}, false},
+		{winProc{Name: "game", Exe: ""}, true},
+	} {
+		if got := systemProgram(&c.p); got != c.want {
+			t.Errorf("systemProgram(%s) = %v, want %v", c.p.Exe, got, c.want)
+		}
+	}
+	if !fileManagerWin(&winProc{Name: "explorer", Exe: filepath.Join(systemRoot(), "explorer.exe")}) {
+		t.Error("Windows' explorer.exe is not the file manager")
+	}
+	if fileManagerWin(&winProc{Name: "explorer", Exe: filepath.Join(downloads, "explorer.exe")}) {
+		t.Error("a renamed explorer.exe in Downloads is taken as the file manager")
+	}
+}

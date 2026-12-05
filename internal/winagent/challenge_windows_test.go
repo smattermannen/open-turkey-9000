@@ -25,3 +25,21 @@ func TestWinChallengeSyntheticKey(t *testing.T) {
 		}
 	}
 }
+
+// W59: a Store app's window belongs to ApplicationFrameHost; the app is
+// its CoreWindow child's process.
+func TestWinStoreAppWindowPID(t *testing.T) {
+	old := coreWindowPID
+	defer func() { coreWindowPID = old }()
+	coreWindowPID = func(uintptr) uint32 { return 4321 }
+	if got := windowPID(0, "ApplicationFrameWindow"); got != 4321 {
+		t.Errorf("a Store app's frame: pid %d, want its CoreWindow's 4321", got)
+	}
+	if got := windowPID(0, "Notepad"); got == 4321 {
+		t.Error("an ordinary window took a CoreWindow's process")
+	}
+	coreWindowPID = func(uintptr) uint32 { return 0 }
+	if got := windowPID(0, "ApplicationFrameWindow"); got == 4321 {
+		t.Error("a frame without its app kept another's process")
+	}
+}

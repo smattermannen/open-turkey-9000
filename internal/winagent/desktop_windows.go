@@ -36,6 +36,7 @@ var (
 	procGetMessageW              = user32.NewProc("GetMessageW")
 	procPostThreadMessageW       = user32.NewProc("PostThreadMessageW")
 	procGetWindow                = user32.NewProc("GetWindow")
+	procFindWindowExW            = user32.NewProc("FindWindowExW")
 	procShellNotifyIconW         = shell32.NewProc("Shell_NotifyIconW")
 )
 
@@ -110,9 +111,7 @@ func init() {
 		if h == 0 {
 			return Foreground{}, nil
 		}
-		var pid uint32
-		procGetWindowThreadProcessId.Call(h, uintptr(unsafe.Pointer(&pid)))
-		return Foreground{PID: pid, Title: windowText(h)}, nil
+		return Foreground{PID: windowPID(h, windowClass(h)), Title: windowText(h)}, nil
 	})
 	Register(OpLock, func(json.RawMessage) (any, error) {
 		if r, _, err := procLockWorkStation.Call(); r == 0 {
@@ -173,11 +172,39 @@ var enumCallback = syscall.NewCallback(func(h, _ uintptr) uintptr {
 	if owner, _, _ := procGetWindow.Call(h, gwOwner); owner != 0 {
 		return 1 // dialogs and tool windows belong to their owner's
 	}
-	var pid uint32
-	procGetWindowThreadProcessId.Call(h, uintptr(unsafe.Pointer(&pid)))
-	enumOut = append(enumOut, Window{HWND: h, PID: pid, Title: windowText(h), Class: windowClass(h)})
+	class := windowClass(h)
+	enumOut = append(enumOut, Window{HWND: h, PID: windowPID(h, class), Title: windowText(h), Class: class})
 	return 1
 })
+
+// windowPID is the process a top-level window shows. A Store app's
+// window is a frame of ApplicationFrameHost's (Windows' own); the app is
+// the process of its Windows.UI.Core.CoreWindow child (W59: every Store
+// app was "applicationframehost", its titles never checked). A frame
+// without one (the app suspended) stays the host's.
+func windowPID(h uintptr, class string) uint32 {
+	if class == "ApplicationFrameWindow" {
+		if pid := coreWindowPID(h); pid != 0 {
+			return pid
+		}
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(h, uintptr(unsafe.Pointer(&pid)))
+	return pid
+}
+
+// coreWindowPID is the process of frame's CoreWindow child, 0 if none; a
+// variable for tests.
+var coreWindowPID = func(frame uintptr) uint32 {
+	class, _ := windows.UTF16PtrFromString("Windows.UI.Core.CoreWindow")
+	child, _, _ := procFindWindowExW.Call(frame, 0, uintptr(unsafe.Pointer(class)), 0)
+	if child == 0 {
+		return 0
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(child, uintptr(unsafe.Pointer(&pid)))
+	return pid
+}
 
 // listWindows lists the desktop's top-level visible windows.
 func listWindows() []Window {

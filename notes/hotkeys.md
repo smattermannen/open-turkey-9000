@@ -7,7 +7,10 @@
 ## Hotkeys
 
 - Cinnamon/GNOME dconf keybindings `kc9k<id>` (shown "KC9K: …") → `kc9k
-  hotkey run <id>`. Keys `ctrl|alt|shift|super+key`, F1–F24 alone.
+  hotkey run <id>`. Keys `ctrl|alt|shift|super+key`, F1–F24 alone;
+  named keys in any spelling written as GTK names them (`namedKeys`:
+  `enter` → `Return`, `Space` → `space`); Windows refuses at add a key it
+  can't register ([windows-layers](windows-layers.md) Hotkeys).
   Notification on press.
 - Starts in-process with the hotkey's lock flags (`hotkeys.lock_args`, in
   unlock order; `addStartLockFlags`, `parseLockFlags`, `parseLockArgs`;

@@ -51,7 +51,7 @@ func ExtensionBrowserInstalled() bool {
 // other extension can be loaded unpacked under KC9K's ID, and the developer
 // tools can't be opened on the extension.
 func chromeSetupPolicy(s ChromeSetup) map[string]interface{} {
-	devTools := 1 // not on extensions installed by policy
+	devTools := 0 // not on extensions installed by policy (W59: 1 allowed them)
 	if s.DisableDevTools {
 		devTools = 2 // not at all
 	}

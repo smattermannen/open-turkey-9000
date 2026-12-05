@@ -30,13 +30,16 @@ func TestWithDeny(t *testing.T) {
 func TestAccelToVK(t *testing.T) {
 	for accel, want := range map[string][2]uint32{
 		"<Primary><Alt>s": {0x3, 'S'}, "<Super>F9": {0x8, 0x78}, "<Shift>7": {0x4, '7'},
+		// W59: the named keys, also as saved before in other spellings.
+		"<Primary>Up": {0x2, 0x26}, "<Primary>comma": {0x2, 0xBC}, "<Alt>return": {0x1, 0x0D},
+		"<Primary>Space": {0x2, 0x20}, "<Primary>KP_5": {0x2, 0x65}, "<Primary>Menu": {0x2, 0x5D},
 	} {
 		mods, vk, err := accelToVK(accel)
 		if err != nil || mods != want[0] || vk != want[1] {
 			t.Errorf("accelToVK(%q) = %x %x %v; want %x %x", accel, mods, vk, err, want[0], want[1])
 		}
 	}
-	if _, _, err := accelToVK("<Primary>Menu"); err == nil {
+	if _, _, err := accelToVK("<Primary>XF86Calculator"); err == nil {
 		t.Error("an unknown key was taken")
 	}
 }
@@ -221,5 +224,30 @@ func TestSameSecurity(t *testing.T) {
 	}
 	if sameSecurity("O:SYG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", dataSDDL) {
 		t.Error("an added entry counts as the same")
+	}
+}
+
+// W59: ParseAccel refuses at add a key Windows can't register; every
+// named key it takes maps to a virtual key; one bad key saved before is
+// left out of the sync, not the end of it.
+func TestWinHotkeysParseAndSync(t *testing.T) {
+	if _, err := ParseAccel("ctrl+alt+XF86Calculator"); err == nil {
+		t.Error("a key Windows can't have was taken")
+	}
+	for lower, name := range namedKeys {
+		accel, err := ParseAccel("ctrl+" + lower)
+		if err != nil {
+			t.Errorf("ParseAccel(ctrl+%s): %v", lower, err)
+			continue
+		}
+		if accel != "<Primary>"+name {
+			t.Errorf("ParseAccel(ctrl+%s) = %q", lower, accel)
+		}
+	}
+	list, skipped := windowsHotkeys([]DesktopHotkey{
+		{ID: 1, Accel: "<Primary><Alt>s"}, {ID: 2, Accel: "<Primary>XF86Calculator"}, {ID: 3, Accel: "<Primary>comma"},
+	})
+	if len(list) != 2 || list[0].ID != 1 || list[1].ID != 3 || len(skipped) != 1 {
+		t.Errorf("synced %+v, left out %v; want 1 and 3, 2 left out", list, skipped)
 	}
 }

@@ -101,8 +101,8 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
 - `/etc/opt/chrome/policies/managed/kc9k-setup.json` (Chromium
   `/etc/chromium/…`; Chrome for Testing `/etc/opt/chrome_for_testing/policies`):
   force-install, pinned, incognito/guest/dev mode off;
-  `DeveloperToolsAvailability` 1 (allowed everywhere, the extension
-  included: ROADMAP W59), 2 with `block-devtools`; `force-search` sets
+  `DeveloperToolsAvailability` 0 (not on force-installed extensions:
+  KC9K's; Windows' `chromeSetupFor` too), 2 with `block-devtools`; `force-search` sets
   Google web results as default.
 - Worker state across restarts: `storage.session` (e.g.
   `kc9kDownloadPages`). A restarted worker may let the first page through

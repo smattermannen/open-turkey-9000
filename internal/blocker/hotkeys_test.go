@@ -17,6 +17,13 @@ func TestParseAccel(t *testing.T) {
 		"ctrl+shift+Home":  "<Primary><Shift>Home",
 		"ctrl+ctrl+k":      "<Primary>k",
 		" ctrl + alt + b ": "<Primary><Alt>b",
+		// W59: named keys in any spelling, written as GTK names them.
+		"ctrl+alt+return":         "<Primary><Alt>Return",
+		"ctrl+Enter":              "<Primary>Return",
+		"ctrl+Space":              "<Primary>space",
+		"alt+PAGE_UP":             "<Alt>Page_Up",
+		"ctrl+Comma":              "<Primary>comma",
+		"ctrl+alt+XF86Calculator": "<Primary><Alt>XF86Calculator", // GTK's own names stay on Linux
 	}
 	for in, want := range good {
 		got, err := ParseAccel(in)

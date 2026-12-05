@@ -293,3 +293,16 @@ func TestWinEdgeReadyWithStoreID(t *testing.T) {
 		t.Error("Edge got an extension without the store ID")
 	}
 }
+
+// W59: DeveloperToolsAvailability 1 allowed the developer tools on KC9K's
+// force-installed extension too; 0 keeps them off it, 2 off everywhere.
+func TestWinChromeDevToolsNotOnTheExtension(t *testing.T) {
+	for _, b := range chromiumBrowsers {
+		if got := chromeSetupFor(ChromeSetup{ExtensionID: "x"}, b)["DeveloperToolsAvailability"]; got != 0 {
+			t.Errorf("%s: DeveloperToolsAvailability %v, want 0", b.name, got)
+		}
+		if got := chromeSetupFor(ChromeSetup{DisableDevTools: true}, b)["DeveloperToolsAvailability"]; got != 2 {
+			t.Errorf("%s with block-devtools: %v, want 2", b.name, got)
+		}
+	}
+}

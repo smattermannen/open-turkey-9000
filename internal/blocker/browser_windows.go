@@ -505,7 +505,7 @@ const chromeStoreUpdateURL = "https://clients2.google.com/service/update2/crx"
 
 // chromeSetupFor is the setup's policy for browser b.
 func chromeSetupFor(s ChromeSetup, b chromiumBrowser) map[string]any {
-	devTools := 1
+	devTools := 0 // not on extensions installed by policy (W59: 1 allowed them)
 	if s.DisableDevTools {
 		devTools = 2
 	}

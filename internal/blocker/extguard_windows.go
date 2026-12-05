@@ -243,33 +243,47 @@ func LibreWolfVersion() string {
 	return ""
 }
 
-// browserVerdicts caches whether a program is a browser, by path.
+// browserVerdicts caches whether a program is a browser, by path, for
+// as long as the file there is the same (W59: a portable browser copied
+// over a program judged "not a browser" kept that verdict).
 var browserVerdicts = struct {
 	sync.Mutex
-	m map[string]bool
-}{m: map[string]bool{}}
+	m map[string]browserVerdict
+}{m: map[string]browserVerdict{}}
 
-// isBrowserProc reports whether p is a browser's process.
+type browserVerdict struct {
+	size    int64
+	mod     time.Time
+	browser bool
+}
+
+// isBrowserProc reports whether p is a browser's process. A program named
+// like a non-browser (Thunderbird, WebView2) is judged by its file like
+// any other (W59: a renamed portable browser was never a browser).
 func isBrowserProc(p *winProc) bool {
 	// Never Windows' own programs (W50) nor one whose path can't be read.
-	if p.Exe == "" || notBrowsers[p.Name] || windowsOwnProgram(p.Exe) {
+	if p.Exe == "" || windowsOwnProgram(p.Exe) {
 		return false
 	}
 	if guardedBrowsers[p.Name] {
 		return true
 	}
 	key := strings.ToLower(p.Exe)
+	info, err := os.Stat(p.Exe)
+	if err != nil {
+		return isBrowserProgram(p.Exe)
+	}
 	browserVerdicts.Lock()
 	v, ok := browserVerdicts.m[key]
 	browserVerdicts.Unlock()
-	if ok {
-		return v
+	if ok && v.size == info.Size() && v.mod.Equal(info.ModTime()) {
+		return v.browser
 	}
-	v = isBrowserProgram(p.Exe)
+	v = browserVerdict{size: info.Size(), mod: info.ModTime(), browser: isBrowserProgram(p.Exe)}
 	browserVerdicts.Lock()
 	browserVerdicts.m[key] = v
 	browserVerdicts.Unlock()
-	return v
+	return v.browser
 }
 
 // windowsOwnProgram reports whether exe is Windows' own: under
@@ -299,6 +313,9 @@ func isBrowserProgram(exe string) bool {
 		if guardedBrowsers[orig] {
 			return true
 		}
+	} else if notBrowsers[exeBase(exe)] {
+		// No version information: the name is all there is.
+		return false
 	}
 	dir := filepath.Dir(exe)
 	if fileExists(filepath.Join(dir, "xul.dll")) {

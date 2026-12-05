@@ -451,51 +451,9 @@ items §3.1.
   `librewolfprefs_windows.go`, `winagent/desktop_windows.go`; none run on
   Windows; Chrome's policy values checked against its policy list). Fix
   with W57 and W58, before more §4 work. (M)
-  - Chrome's developer tools (§3.13, `block-devtools`): `chromeSetupFor`
-    (and Linux's `chromeSetupPolicy`) writes `DeveloperToolsAvailability`
-    1 when `block-devtools` is off, commented "not on extensions installed
-    by policy". 1 is `DeveloperToolsAllowed`: the developer tools open on
-    KC9K's force-installed extension too (its worker, its storage and
-    rules). 0 is the value meant. Chrome, Chromium, Edge, Brave, Vivaldi.
-  - Extension guard (§3.13): `isBrowserProc` returns false for a
-    program named `thunderbird`, `betterbird` or `msedgewebview2` before
-    anything else is looked at. A portable Chrome or Firefox renamed to
-    one of those is never a browser, so it runs without the extension.
-    `browserVerdicts` keeps each path's verdict for the service's life:
-    a file replaced at a path judged "not a browser" (a portable browser
-    copied over a harmless program) is never judged again.
-  - Names of Windows' programs (§3.8 Frozen Chicken, §3.1 titles):
-    `systemProgram` takes any process named like one of
-    `essentialWindowsApps` (`dwm`, `svchost`, `explorer`, `kc9k`...) as
-    Windows' own, wherever it is (`matchProgram` and `sessionCritical`
-    check the folder too). A program renamed `dwm.exe` in Downloads
-    stays open through Frozen Chicken's allowed-apps-only
-    (`CloseAllExcept`) and is never closed by `TitleGuard`. One renamed
-    `explorer.exe` is taken as the file manager: asked to close, never
-    closed.
-  - Command lines over about 4,090 characters (§3.1 scripts, §3.10
-    remote control): `commandLine` asks `NtQueryInformationProcess` with
-    an 8 KB buffer and doesn't retry with the length it is told, so a
-    padded command line reads as none. Then a blocked script run by
-    `python`/`node`/`wscript` isn't matched (`procScript`), a fetch tool
-    naming a blocked site isn't closed (`KillNamingFor`), and a browser
-    started with `--remote-debugging-port` isn't seen as remote-controlled
-    (`remoteControlledWin`; that part goes with W60 (11)).
-  - Hotkeys (§4.13): `accelToVK` knows letters, digits, F1–F24 and ten
-    named keys, case-sensitive (`Return`, `space`). `ParseAccel` and the
-    GUI's `HotkeyProblem` take any `[A-Za-z0-9_]+` key (`Up`, `comma`,
-    `return`, `Space`). One such hotkey makes `SyncHotkeys` return before
-    it writes `hotkeys.json` or tells any agent, so no hotkey change
-    (added, changed, removed) reaches the desktop until it is removed.
-    Map the keys, refuse at add the ones Windows can't have, and skip
-    (not stop at) one that fails.
-  - Store apps (§3.1 titles, §3.7 use): a UWP app's top-level window
-    belongs to `ApplicationFrameHost.exe` (System32), not the app.
-    `TitleGuard` skips it as Windows' own (Netflix, TikTok, Xbox titles
-    never checked), and `ForegroundAppsByUser` names the app in front
-    `applicationframehost` for every Store app (statistics, foreground
-    use). Read the app's process from the frame's `Windows.UI.Core.CoreWindow`
-    child.
+  - Hotkeys (§4.13, GUI): the GUI's `HotkeyProblem` still takes any
+    `[A-Za-z0-9_]+` key; Core's `ParseAccel` now names Windows' keys
+    (`namedKeys`, `windowsKeys`) and refuses the others at add.
   - LibreWolf overrides (§3.13): an account named with letters outside
     `[A-Za-z0-9 ._-]` (José, Søren, Cyrillic or CJK names) silently gets
     none. Goes with W60 (10).
@@ -980,7 +938,9 @@ needs it and the Linux tests prove nothing changed.
   unlock closing it); a hotkey press starting its block. Unchecked
   (win-vm, a person; `ci/windows_vm_test.ps1`): notifications seen, the
   challenge window typed on a real keyboard and the on-screen keyboard
-  refused, the lock freeze (locking the runner's desktop would stop the
+  refused, a key remapper's keys for another window not ending it (W58),
+  a Store app's title closed and its use counted under its own name
+  (W59's CoreWindow), the lock freeze (locking the runner's desktop would stop the
   job). A17's lost key (run 215): one race fixed (2026-11-23: a closed
   window's deferred clear could wipe the next window's state and handle);
   the check now prints each posted key's result. Cause not proven.

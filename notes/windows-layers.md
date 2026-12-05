@@ -60,7 +60,10 @@
 - Extension guard (`extguard_windows.go`, verdict `extguard_shared.go`):
   a browser = guarded name, OriginalFilename of a renamed one, or a
   program beside `xul.dll`/`chrome.dll`/`msedge.dll` (or in a version
-  subfolder). Never Thunderbird, WebView2, Windows' own
+  subfolder). Never Thunderbird, WebView2 by their OriginalFilename (by
+  name only without version information: W59, a browser renamed
+  `thunderbird.exe` is one); a verdict kept per path while the file's
+  size and time stay (W59). Never Windows' own
   (`windowsOwnProgram`: %SystemRoot%, Microsoft WindowsApps packages),
   unreadable paths. Hazard: a glob `<dir>\*\msedge.dll` matched
   `System32\Microsoft-Edge-WebView`, so the guard closed dwm/svchost… and
@@ -78,7 +81,9 @@
   (ends `\` or `/`), or `sha256:…` (cached by path/size/time; never
   Windows' own; Linux-only entries unused, [db-project](db-project.md)).
   Only people's processes (`winProc.person`); never `essentialWindowsApps`
-  in the Windows folder, KC9K, or this process and its ancestors; children
+  in the Windows folder, KC9K, or this process and its ancestors (Windows'
+  own and KC9K told by folder, never by name: `systemProgram`,
+  `fileManagerWin`, W59: a `dwm.exe` in Downloads is a person's); children
   too, except under shells/Explorer (`noDescendWindows`). Protected
   folders: drive root, Windows, System32, SysWOW64, Program Files, Users,
   ProgramData. Polite close: `polite_shared.go`, agent `OpClose`.
@@ -90,10 +95,13 @@
 - Allowed apps (`CloseAllExcept`): kills people's programs not allowed,
   not started by an allowed one, not Windows' or KC9K's. Tor: Tor Browser
   folders, `tor.exe`. `KillNamingFor` reads command lines via
-  `NtQueryInformationProcess`.
+  `NtQueryInformationProcess` (`commandLine`: 8 KB, then again at the
+  length told, to 32,767 characters, W59).
 - Sessions (`desktop_windows.go`): WTS sessions with a user token; locked
   from `WTSSessionInfoEx`. Agent ops: `OpStatus` (idle), `OpForeground`
-  (only if the window's process is the session user's), `OpNotify` (tray
+  (only if the window's process is the session user's; a Store app's
+  frame, `ApplicationFrameWindow`, names its `Windows.UI.Core.CoreWindow`
+  child's process, also in `OpWindows`: `windowPID`, W59), `OpNotify` (tray
   balloon), `OpConfirm` (MessageBox), `OpLock`, `OpWindows` (visible
   unowned), `OpClose` (`WM_CLOSE`; folder-entry Explorer windows closed,
   never killed). Logout `WTSLogoffSession`; power off `ExitWindowsEx`.
@@ -104,7 +112,11 @@
   signed-in person.
 - Hotkeys: `SyncHotkeys` → `hotkeys.json` (`RegisterHotKey` codes) to
   every agent; a press → service runs `kc9k hotkey run <id>` for that
-  person.
+  person. `accelToVK`: letters, digits, F1–F24, `windowsKeys` (arrows,
+  editing keys, US-layout punctuation, keypad), any spelling via
+  `namedKeys`; a key it lacks is refused by `ParseAccel` at add
+  (`platformKeyProblem`) and, saved before, left out of the sync with a
+  warning, the rest synced (W59).
 - Places (W10, `enforce/wifi_windows.go`, `winapi/wlan*.go`): Native Wifi
   (`ParseBSSList` tested on Linux). No WLAN service → at every place.
   Wi-Fi on = enabled adapter + radio switch on (airplane mode keeps the

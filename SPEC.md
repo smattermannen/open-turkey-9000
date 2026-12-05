@@ -434,10 +434,11 @@ GUI and CLI offer the same functions. Users work in the GUI.
     one command is two locks, in order. A hotkey or mode lock keeps one
     password, so at most one password lock. *(By Opus)*
   - Text lock challenge: typed in the command's terminal or, without one,
-    in a window the command itself opens on the user's desktop; only keys
-    typed there count. Paste, drop or piped answer refused (R-LOCK-5): the
-    CLI can tell typing from pasting only in input it reads itself. The
-    GUI only runs the command. *(By Opus)*
+    in a window the command itself opens on the user's desktop (Windows:
+    always the window *(By claude)*); only keys typed there count. Paste,
+    drop or piped answer refused (R-LOCK-5): the CLI can tell typing from
+    pasting only in input it reads itself. The GUI only runs the command.
+    *(By Opus)*
 - **4.7 Breaks and autostart**: all of §3.6. Break status also in the
   extension's toolbar button and popup.
 - **4.8 Frozen Chicken**: a mode among the blocks (no own page): on for a
@@ -676,7 +677,7 @@ Command/flag names follow the glossary; old names stay as aliases for a while.
 
 **Monk mode**
 - **R-MONK-1** Not a block: no lists, no entries, no settings but its automation. Listed among the blocks as a mode. Blocks `*.*` with only `file://*` excepted; no Mode action of its own is offered in it.
-- **R-MONK-2** Cuts the whole computer's network three ways at once: Wi-Fi radio off, every Ethernet interface down, firewall drops all but loopback. KC9K's local traffic (daemon ↔ extension) works. All three held for the whole time, undoing user changes. At the end, or after a restart/crash past the end, the previous connection state is restored. While its places decide, the Wi-Fi radio stays on (unused: the firewall drops everything) so the computer can tell where it is.
+- **R-MONK-2** Cuts the whole computer's network three ways at once: Wi-Fi radio off, every Ethernet interface down, firewall drops all but loopback (Windows: the firewall alone, which is on from boot whatever the adapters do *(By claude)*). KC9K's local traffic (daemon ↔ extension) works. All three held for the whole time, undoing user changes. At the end, or after a restart/crash past the end, the previous connection state is restored. While its places decide, the Wi-Fi radio is not switched off (unused: the firewall drops everything) so the computer can tell where it is; KC9K never switches it on (§6 2026-12-05, later) *(By claude)*.
 - **R-MONK-3** Monk mode is switched on and off like any mode: by hand, by its automation (on while its windows and places have it on), or by a Mode action. Only locks keep it on (R-MODE-3). Switching it on by hand asks for confirmation; its locks as R-LOCK-12.
 
 **Device**
@@ -710,14 +711,14 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-21 (By Opus): Block embedded content off: a blacklist's paths and patterns also stay out of browser policies (they block frames too); whole sites stay; the extension still blocks paths in pages; monk mode's and factory reset protection's own lists keep theirs.
 - 2026-11-21 (By Opus): Ad trigger industries ship only real ad-request domains (EasyList, AdGuard, Peter Lowe's, StevenBlack's, or seen in real pages), never an affiliate platform's or game maker's own site.
 - 2026-11-21: **Windows** now, before Android. Built for an **administrator account** (bypass prevention holds against an admin). Native GUI: C# on WinUI 3 (agent's choice). Chrome gets the extension via an unlisted Chrome Web Store listing. Tested in CI, a VM, the owner's laptop.
-- 2026-11-21 (later): Windows better than Cold Turkey. Strict mode on Windows: while locked, the admin is denied what would stop KC9K (service, files, registry keys, boot and recovery settings). Edge supported. Code-signed. Works on Windows Home (no Pro-only features).
+- 2026-11-21 (later): Windows better than Cold Turkey. Strict mode on Windows: while locked, the admin is denied what would stop KC9K (service, files, registry keys, boot and recovery settings). Edge supported. Code-signed. Works on Windows Home (no Pro-only features). Strict mode part replaced 2026-12-05 (later).
 - 2026-11-21 (By Opus): Windows GUI preferences per Windows user (`%APPDATA%\kc9k\gui.json`); one GUI per user.
 - 2026-11-21 (By Opus): Windows commands run in the service via the named pipe; the caller is taken from the pipe client's token, never from what it says; files read for the caller are opened impersonating it; only Administrators run commands (no elevation needed); the client talks only to the KC9K service's own pipe; no remote clients.
 - 2026-11-21 (By Opus): Windows install: `kc9k install` sets up program (Program Files, SYSTEM-owned), data (ProgramData, SYSTEM only) and service (restarts after any failure); rerun with a newer exe upgrades; `kc9k uninstall` as on Linux, data stays. Session agent: no per-session lock a user program could take first.
 - 2026-11-21 (By Opus): Windows equivalents: firewall = WFP under KC9K's own persistent provider (holds from boot, while the service is stopped); Chrome/Edge supported only once the Web Store listing exists; strict mode's noexec = closing programs run from a profile's Downloads, Desktop, Documents (not AppData), temp, removable drives; logout freeze signs out every new session; Night light read, never switched (person asked to turn it off); wallpaper/dark mode reach only signed-in people; service runs in Safe Mode; factory reset protection and no-escape turn the recovery environment off.
 - 2026-11-21 (By Opus): Windows installs from one MSI that decides nothing (`kc9k install`/`uninstall`/`prepare-install` do). Removal refused while locked or with a settings password set (installer can't type it); reinstall/older refused while locked with *block the installer*; newer always installs. Signed with the owner's certificate when configured.
 - 2026-11-22: Sync, one-click installer, Chrome/Edge/Firefox/Bing, website, accountability partner on Linux, Windows, Android (§1, principle 6, §3.13, §4.11, §4.14–4.16); dark pages switch (§4.10), R-PAGE-2, R-GUI-3 additions, Android places by map (§3.6).
-- 2026-11-22 (By Opus): Windows parity audit: system proxy/VPN, Windows DoH and WebView2 apps are not holes (hosts, extension, policies, WFP cover them). Holes in a chosen protection are closed inside it, not as new settings (principle 3): Windows strict mode also stops ways to SYSTEM, admin privileges, new accounts, VMs, running downloaded programs.
+- 2026-11-22 (By Opus): Windows parity audit: system proxy/VPN, Windows DoH and WebView2 apps are not holes (hosts, extension, policies, WFP cover them). Holes in a chosen protection are closed inside it, not as new settings (principle 3): Windows strict mode also stops ways to SYSTEM, admin privileges, new accounts, VMs, running downloaded programs (the first three by strict mode's no administrators since 2026-12-05, later).
 - 2026-11-22 (By Opus): Windows recovery (principle 4) is Safe Mode: freezes and strict lockdown skipped, `kc9k recover` works, unless no-escape; blocks still enforced. F8 menu stays on until no-escape.
 - 2026-11-22 (By Opus): Windows hardware clock = OS start time logged at boot (Kernel-General event 12) plus boot clock; only ever gives back less time.
 - 2026-11-22 (By Opus): Windows *block time and date changes* while locked: a changed time zone, or a clock jump internet time doesn't confirm, is put back and counted (schedules read local time). Replaced 2026-12-05.
@@ -729,7 +730,14 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-22 (By claude): Linux projects import on Windows as they are (§4.10 Linux-only); session agent crashes (§3.10 Tamper).
 - 2026-11-23 *(By claude; owner asked the agent to choose)*: KC9K account and cloud on **Supabase** (not Firebase): Auth, Postgres, private Storage with row-level security, reached over plain HTTPS from Go and Android (no SDK, no Play Services, which Firebase's Android libraries lean on, and no Go client SDK); open source, so it can be self-hosted. Upload all = one file per account; Download all takes the last upload (last upload wins).
 - 2026-11-23 *(By claude; owner asked the agent to choose)*: One-click installer (§4.11): Linux the `.deb` (double-click → Mint's package installer → Install; it also installs LibreWolf); Windows the signed MSI; both on GitHub Releases, later the website. Android open (§7).
-- 2026-12-05 *(By claude; owner asked)*: Windows *block time and date changes* while locked = Windows' time settings closed when they open (Settings on its Date & time page, the Date and Time control panel); logged, not counted. Time zone and clock are no longer put back.
+- 2026-12-05 *(By claude; owner asked)*: Windows *block time and date changes* while locked = Windows' time settings closed when they open (Settings on its Date & time page, the Date and Time control panel); logged, not counted. Time zone and clock are no longer put back. Replaced 2026-12-05 (later).
+- 2026-12-05 (later) *(By claude; owner agreed)*: Windows made simpler (ROADMAP `W60`): what Windows already has, in place of KC9K's own ways:
+  - **Strict mode = no administrators.** While it acts, every account leaves Administrators (the built-in Administrator, which can't, is turned off); each person is signed out once, announced 60 s ahead (Windows applies groups at sign-in); all put back when it ends (from the next sign-in). KC9K's pipe still takes their commands, as Linux's lockdown keeps `sudo kc9k`. Windows itself then refuses what the deny entries, the service and Task Scheduler guards, token privileges, user rights and new-account checks stopped; those go. Noexec and closing VMs stay. Safe Mode, the recovery path, may turn the built-in Administrator on; no-escape closes it.
+  - ***Block time and date changes*** while locked = people lose the rights "Change the time zone" and "Change the system time" (running programs at once), so Windows refuses every way (Settings, control panel, `tzutil`, PowerShell); Settings' Date & time page hidden. Windows' time service keeps its right.
+  - **Monk mode** on Windows: the firewall alone (R-MONK-2). **Places** never switch Wi-Fi on (every system): off, the place is unknown, which counts as whatever keeps the block or mode enabled.
+  - **Text lock challenge** on Windows: always in its window, also from a console.
+  - **LibreWolf setting locks** (Linux and Windows): while they are on, the person's `librewolf.overrides.cfg` is not loaded (before: a cleaned copy was).
+  - **Computer GUIs** (GTK, Windows): show the CLI's sentences and pass typed times, lengths and entries as typed; the CLI parses and words them (R-GUI-1), once for both.
 
 ## 7. Open decisions
 

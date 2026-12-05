@@ -67,7 +67,8 @@ its bypass prevention).
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
 | W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, strict mode, monk mode, GUI | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
 | W59 | Third reading of the Windows code (2026-12-05): devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
-| W1 | Windows service and agent: the console's raw mode | §3.13 | windows | win-vm |
+| W60 | Windows made simpler (2026-12-05): strict mode = no administrators, time rights, monk mode by WFP, places leave Wi-Fi alone, Firefox by registry, one boot sync, challenge window only, task manager policies, brightness IOCTL, LibreWolf overrides off, remote debugging policy, GUI words and parsing in the CLI | §6 2026-12-05 (later), R-MONK-2, R-GUI-1, R-ESCAPE-1, R-LOCK-5, §3.8, §3.10, §4.6, §4.10 | windows-tamper, windows-layers, windows, gui-windows, gui, automation, device, browsers | agent, win-ci, win-vm, laptop |
+| W1 | Windows service and agent: the console's raw mode (goes with W60) | §3.13 | windows | win-vm |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
 | W3 | Windows apps and desktop: notifications, challenge window on a real keyboard, lock freeze | §3.1, §3.7, §3.8, §4.8, §4.13, R-LOCK-5 | windows-layers | win-vm, laptop |
 | W4 | Windows GUI on a real desktop: Narrator, scaling, drag and drop | §4.1–4.13, R-GUI-1–3 | gui-windows | win-vm, laptop |
@@ -354,10 +355,8 @@ items §3.1.
       `Dialogs.Show`'s semaphore makes it wait for ever, so a custom action
       can't be set.
   - Automation editor (§4.5):
-    - 12-hour clock: a window ending at midnight shows "12:00 AM", which
-      `Clock.Parse` reads as 0, so Save stays disabled (the Weekends
-      preset); `Fields.cs` takes only "24:00"/"24". The range lock's "to"
-      field can't take 24:00 either.
+    - 12-hour clock: midnight as a window's end ("12:00 AM") or the range
+      lock's "to" ("24:00") can't be saved. Goes with W60 (12).
     - `AutomationEditor.EditWindow`: changing a window's days or times drops
       its break, and a changed break is ignored (`Replace` adds it back
       without one; `schedule add` has no `--break`).
@@ -366,9 +365,9 @@ items §3.1.
     - `PlaceRules.Show` clears and refills its combo on every 5 s read,
       likely closing an open drop-down.
   - Stale pages (R-GUI-3, §4.10):
-    - The 12/24-hour clock and first weekday (`SettingsPage`) call
-      `C.Refresh()`, which skips unchanged JSON: nothing redraws until
-      something else changes (needs `ReadAgain`).
+    - The 12/24-hour clock and first weekday (`SettingsPage`) redraw
+      nothing until something else changes. Goes with W60 (12): they then
+      change `gui-state`'s JSON.
     - `Controller.ReadState` drops a fresh read when a timer tick lands
       during it, and its re-read isn't awaited: code after a command can see
       the old state.
@@ -388,8 +387,8 @@ items §3.1.
       after Explorer restarts the app runs hidden with no icon.
     - `ProcessCli.RunAsync` joins stdout and stderr: exports
       (`Files.Export`) carry the CLI's warnings into the file.
-    - `Entries.cs`: `int.Parse` overflows on `(a,b):99999999999`; Add
-      silently does nothing.
+    - `Entries.cs` overflows on `(a,b):99999999999`; Add silently does
+      nothing. Goes with W60 (12).
     - `ModeView.SetCustom` clears, then adds each: a refused add leaves the
       list partly empty.
   - Installer (§4.11): uninstall leaves the "Open at sign-in" shortcut in
@@ -423,47 +422,28 @@ items §3.1.
       command prompt) stays on through no-escape, and a re-enabled one is
       never seen. Read `reagentc /info` or the right element, with a test
       on a real file.
-    - `ApplyBootLock` and `SyncRecoveryGuard` each note `RecoveryWasOn`
-      from the state now; whichever starts second notes "off" (the first
-      turned it off), and when both end the recovery environment is never
-      turned on again.
-    - `RemoveBootLock` puts back `recoveryenabled` and `bootstatuspolicy`
-      only: `displaybootmenu No` and `bootmenupolicy Standard` stay, so a
-      computer with two systems loses its boot menu for good.
-    - `ApplyBootLock` writes `bootlock.json`, then stops at the first
-      failing `bcdedit` with no rollback (Linux's rolls back); the setting
-      stays "off" while half of it is on.
-    - Nothing puts no-escape back each cycle on Windows: `reagentc
-      /enable` or `bcdedit` by an administrator during a lock (BCD is
-      denied only while strict mode acts) is never undone or counted.
+    - Go with W60 (6), not fixed here: `RecoveryWasOn` noted by
+      whichever starts second (the recovery environment never back on);
+      `displaybootmenu`/`bootmenupolicy` never put back; a failing
+      `bcdedit` with no rollback; nothing put back each cycle.
   - Strict mode (§3.8, §3.10):
-    - `applyStrictExtras` saves its first state even when
-      `winapi.LocalAccounts` failed: `Accounts` is empty, so the next cycle
-      turns off every enabled account, the person's own included (turned
-      on again only when strict mode ends). Don't save, or don't judge
-      accounts, without the list.
-    - `RightsDone` is set before `removeStrictRights`; a right that failed
-      to go is never tried again.
-    - Task Scheduler's deny entries are checked only on PowerShell passes
-      (first, then every 5 minutes), and tasks under `\Microsoft\Windows\`
-      are never deleted: removing the deny entry leaves up to 5 minutes to
-      register a SYSTEM task there, which then stays.
+    - Go with W60 (1), not fixed here: every account turned off when
+      `winapi.LocalAccounts` failed; `RightsDone` set before the rights
+      went; 5 minutes to register a SYSTEM task under
+      `\Microsoft\Windows\`.
     - Software Restriction Policies: `ExecutableTypes` has LNK and URL and
       the profiles are disallowed, so every shortcut on the Desktop (the
       person's and Public's) refuses to open during strict mode.
     - Profiles are assumed at `<system drive>\Users` (`srpRules`,
-      `userProgram`, `firefoxInstallDirs`); a moved `ProfilesDirectory`
-      escapes noexec.
+      `userProgram`; `firefoxInstallDirs` goes with W60 (5)); a moved
+      `ProfilesDirectory` escapes noexec.
     - `userProgram` compares exempt folders as typed, `srpRules` as
       `longPath`: an exempt folder typed with a short name (`RUNNER~1`)
       starts under SRP and is then closed by `CloseNoexecPrograms`.
-  - PowerShell's output (Windows PowerShell 5.1 writes the console code
-    page when redirected, reads stdin in it too) is read as UTF-8:
-    - `netAdapters`: localized adapter names (Cyrillic, CJK, accents) come
-      back mangled and `Disable-NetAdapter -Name` finds nothing, so monk
-      mode's physical cut never acts there.
-    - `wmiConsumers` / `deleteWMIConsumer`: a WMI event consumer named
-      with non-ASCII letters is never deleted.
+  - PowerShell's output read as UTF-8 (5.1 writes the console code page):
+    localized adapter names (monk mode's physical cut never acts) and WMI
+    consumers with non-ASCII names (never deleted). Both go with W60 (3)
+    and (1).
   - Text lock challenge (R-LOCK-5): the window registers Raw Input with
     `RIDEV_INPUTSINK` and doesn't check `RIM_INPUTSINK`, so injected input
     meant for another window (PowerToys or AutoHotkey key remaps, an
@@ -476,27 +456,20 @@ items §3.1.
       turned off until then" while it counts from their unlocking. The
       GTK GUI's settings locks do the same.
   - GUI fields (R-GUI-1):
-    - `Clock.Parse` and `Words.ParseDuration` match `\d`, which in .NET is
-      any Unicode digit (full-width digits from an IME), then
-      `int.Parse`/`double.Parse` throw: "Something went wrong in the
-      window" instead of the field's problem. Use `[0-9]`.
-    - `ParseDuration` casts a huge total to `long` unchecked; the timer
-      lock's length has no maximum.
-    - The logout and shutdown actions' length (`ListCards.AskSettings`,
-      `NepsisDialog`, `TriggerEditor`) stops at 1 day, saying "It goes
-      through Frozen Chicken, which lasts at most a week"; the CLI takes
-      a week (`MaxFreezeMinutes`). The GTK GUI's `lists.py` too.
+    - Go with W60 (12), not fixed here: full-width digits (`\d`) throw in
+      `Clock.Parse`/`Words.ParseDuration`; `ParseDuration` overflows and
+      the timer lock's length has no maximum; logout and shutdown lengths
+      stop at 1 day (the CLI takes a week; GTK's `lists.py` too).
     - Values a person types go to the CLI as positional arguments with no
       `--` before them: an entry, name or folder starting with "-" is read
       as a flag and refused.
   - Installer (§4.11): `CustomActions.Fail` escapes "[" before "]", so the
     "]" of each "[\[]" is escaped again and a refusal with brackets shows
     garbled.
-  Done when: each is fixed with a test (Go tests with fakes for
-  `reagentc`, PowerShell output and `LocalAccounts`; `Kc9k.Tests` for the
-  fields and `Waiting`) and `windows/gui/check.sh`, `make check` and a
-  filtered Windows run pass; the recovery environment and the challenge
-  window on a Windows VM.
+  Done when: each left here is fixed with a test (Go tests with a fake
+  for `reagentc`; `Kc9k.Tests` for `Waiting`) and `windows/gui/check.sh`,
+  `make check` and a filtered Windows run pass; the recovery environment
+  and the challenge window on a Windows VM.
 
 - [ ] `W59` **A third reading of the Windows code, 2026-12-05** (what W57
   and W58 left: `browser_windows.go`,
@@ -533,7 +506,7 @@ items §3.1.
     `python`/`node`/`wscript` isn't matched (`procScript`), a fetch tool
     naming a blocked site isn't closed (`KillNamingFor`), and a browser
     started with `--remote-debugging-port` isn't seen as remote-controlled
-    (`remoteControlledWin`).
+    (`remoteControlledWin`; that part goes with W60 (11)).
   - Hotkeys (§4.13): `accelToVK` knows letters, digits, F1–F24 and ten
     named keys, case-sensitive (`Return`, `space`). `ParseAccel` and the
     GUI's `HotkeyProblem` take any `[A-Za-z0-9_]+` key (`Up`, `comma`,
@@ -549,14 +522,106 @@ items §3.1.
     `applicationframehost` for every Store app (statistics, foreground
     use). Read the app's process from the frame's `Windows.UI.Core.CoreWindow`
     child.
-  - LibreWolf overrides (§3.13): `overridesLines` loads a person's cleaned
-    `librewolf.overrides.cfg` only when `USERNAME` matches
-    `[A-Za-z0-9 ._-]{1,64}`; an account named with other letters (José,
-    Søren, Cyrillic or CJK names) silently gets none, though
-    `overridesName` escapes them.
+  - LibreWolf overrides (§3.13): an account named with letters outside
+    `[A-Za-z0-9 ._-]` (José, Søren, Cyrillic or CJK names) silently gets
+    none. Goes with W60 (10).
   Done when: each is fixed with a Go test (fakes for `processSnapshot`,
   `commandLine` and window lists) and `make check` and a filtered Windows
   run pass.
+
+- [ ] `W60` **Windows made simpler, 2026-12-05** (owner agreed; SPEC §6
+  2026-12-05, later): each mechanism below replaced by one Windows already
+  has. The bugs listed go with the code; W57–W59 point here for them:
+  don't fix them there. With W57–W59, before more §4 work; one step per
+  merge. (L)
+  1. Strict mode = no administrators (§3.8, principle 3). While it acts
+     every account leaves Administrators (the built-in Administrator,
+     which can't, is turned off), each person signed out once, announced
+     60 s ahead; put back when it ends. The pipe (`winsvc`
+     `isAdminToken`) also takes the accounts strict mode took out.
+     Removed: the deny entries (`lockdownTargets`, `lockdown.json`,
+     `LockdownRepairs`, the SDDL text work `withDeny`/`withoutACE`/
+     `canonACE`) and `applyStrictExtras` (service manager and service
+     DACLs, Task Scheduler, WMI consumers, token privileges, user rights,
+     accounts, `DisableMSI`, the 30 s heavy pass). Kept: Software
+     Restriction Policies, VMs closed. Bugs gone (W58): every account
+     turned off when `LocalAccounts` failed; `RightsDone` too early; the
+     Task Scheduler window; non-ASCII WMI consumers.
+  2. *Block time and date changes* (§4.10): while anything is locked,
+     people lose `SeTimeZonePrivilege` and `SeSystemtimePrivilege` (user
+     rights of Users and Administrators; running tokens stripped as
+     `stripToken` does); Settings' page hidden (`SettingsPageVisibility`
+     `hide:dateandtime`). Both `timesettings_windows.go` go. Fixes a hole
+     not logged before: `tzutil /s` or `Set-TimeZone` change the time
+     zone with no window (Users have the right by default; schedules read
+     local time).
+  3. Monk mode on Windows: the WFP cut alone (R-MONK-2).
+     `netcut_windows.go` (PowerShell adapters, their cache) goes;
+     Windows' `WifiRadio`, `SetWifiRadio`, `SetLink` do nothing. Bug gone
+     (W58): localized adapter names.
+  4. Places never switch Wi-Fi on, every system (R-MONK-2): `keepWifiOn`
+     (`enforce/places.go`) goes; Wi-Fi off = place unknown
+     (`UnknownPlace`). Monk mode still leaves the radio on while its
+     places decide (Linux). Linux tests too.
+  5. Firefox family by the registry alone (`firefoxreg_windows.go`):
+     `distributeFirefoxPolicy`'s copies, `firefoxInstallDirs`, `appPath`,
+     `removeFirefoxBlocking` and the setup's `distribution` files
+     (`browsersetup.go`) go on Windows. First check that LibreWolf reads
+     its own key. Forks reading neither key are unsupported browsers.
+  6. One sync for the recovery environment and boot menu (R-ESCAPE-1):
+     from (factory reset protection, no-escape) work out what `reagentc`
+     and `bcdedit` should give (recovery environment, `recoveryenabled`,
+     `bootstatuspolicy`, `displaybootmenu`, `bootmenupolicy`); apply the
+     difference each cycle and count a change by hand while either acts;
+     originals noted once, in one file, before the first change; put
+     back when neither acts. Replaces `ApplyBootLock`, `RemoveBootLock`,
+     `SyncRecoveryGuard`, `recoveryMenuOn`, `bootlock.json`,
+     `recovery-guard.json`. Bugs gone (W58): `RecoveryWasOn` noted twice;
+     boot menu never put back; no rollback; nothing put back each cycle.
+     Fix with it: `recoveryOn`'s element (W58). Later the same pattern for
+     `srp-made`, `firefox-registry.json`, the guest account.
+  7. Text lock on Windows (§4.6, R-LOCK-5): the challenge always in its
+     window (`OpChallenge`), also from a console. The console's raw mode
+     goes (`raw`/`cooked` controls, `ControlFilter`'s raw part, waiting
+     before each read); `echo-off`/`echo-on` stay for passwords. W1's
+     left item goes with it.
+  8. Task managers (§4.10): while locked, Windows' own `DisableTaskMgr`
+     and `DisableRegistryTools` in each person's
+     `Software\Microsoft\Windows\CurrentVersion\Policies\System`, taken
+     out after. `platformTaskManagers` keeps other task managers (Process
+     Explorer, System Informer, Autoruns, PsKill); `sc`, `bcdedit`,
+     `schtasks`, `taskkill`, `reagentc`, `msconfig`, `mmc`, `regedit`
+     leave it (1 makes them harmless).
+  9. Panel brightness (§4.10): `IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS` and
+     `IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS` on `\\.\LCD`, no PowerShell;
+     `circadian_windows.go`'s `panel`, its rate limits and
+     `ForgetBacklights` go. Laptop check (W6); a panel that refuses keeps
+     WMI.
+  10. LibreWolf setting locks (§3.13, Linux and Windows): while they are
+      on, `librewolf.cfg` loads no `librewolf.overrides.cfg`; the cleaned
+      copies (`LibreWolfOverridesDir`, `overridesLines`, `overridesName`,
+      `librewolfUsers`, `syncCleanedOverrides`) go. Bug gone (W59):
+      non-ASCII account names.
+  11. Remote control (§3.13, both systems): Chromium browsers get the
+      policy refusing remote debugging (`RemoteDebuggingAllowed` false:
+      check its name and versions in Chrome's and Edge's policy lists);
+      Firefox family: a locked pref if one stops the remote agent and
+      Marionette, else the command line as now. Bug part gone (W59): long
+      command lines hiding `--remote-debugging-port`.
+  12. Computer GUIs (R-GUI-1): `gui-state`/`stats --json` carry the
+      sentences shown (clock and first weekday as arguments); typed
+      times, lengths and entries go to the CLI as typed (12-hour times
+      too), which parses them and says what's wrong. `Words.cs`,
+      `Fields.cs`, `Entries.cs`' parsing and GTK's `fmt_*` and parsers
+      go. Bugs gone: W57 midnight, 24:00, `Entries.cs` overflow, clock
+      and weekday not redrawing; W58 full-width digits, `ParseDuration`
+      overflow, 1-day logout/shutdown lengths.
+  Done when: each step has Go tests (fakes for group membership, user
+  rights, `reagentc`/`bcdedit`, per-person policies), `make check`,
+  `windows/gui/check.sh` (12), a filtered Windows run and its notes
+  updated; win-vm: 1 (sign-out, elevation refused, Safe Mode's built-in
+  Administrator), 2 (Settings, `tzutil` refused), 6 on a real boot;
+  laptop: 9.
 
 ### 0.2 Not yet confirmed in real use
 
@@ -924,6 +989,7 @@ needs it and the Linux tests prove nothing changed.
   including a command killed after its input ended). Left (win-vm,
   `ci/windows_vm_test.ps1`, a person): the console's raw mode while
   typing the challenge on a real keyboard, and a paste refused there.
+  Goes with W60 (7): raw mode removed; the window's real keyboard is W3's.
 - [ ] `W2` Web layers (L). Built: hosts, WFP, registry Chromium policies,
   Firefox-family `policies.json`, extension guard, browser recognition;
   WFP and policies checked in CI. Unchecked (win-vm, all in
@@ -964,7 +1030,8 @@ needs it and the Linux tests prove nothing changed.
   per-level claims rest on this. Time settings closed (SPEC §6
   2026-12-05): checked on `windows-latest` (Settings' Date & time page
   found and closed, Date and Time control panel ended during a lock);
-  unchecked (laptop): Windows 11 and 10 Settings. Firmware lock: `W19`.
+  replaced by W60 (2). Strict mode's deny entries: replaced by W60 (1).
+  Firmware lock: `W19`.
 - [ ] `W6` Circadian rhythm and wallpapers (M). Built; on
   `windows-latest`: dark mode, a wallpaper of the person's own reaching
   HKCU (copied to Program Files), the plain ramp back after circadian
@@ -1082,6 +1149,12 @@ Still open from the report (built and in CI; what was built is in
   curve in Go, C#, GTK. Left: the owner's look on the laptop.
 
 ## 5. Proposed, not agreed
+
+- PROPOSED (By claude) 2026-12-05 (`W60`): one GUI for Linux and Windows,
+  in HTML/JS shown in each system's web view (WebView2, WebKitGTK),
+  running `kc9k` commands as both GUIs do now, in place of the GTK and
+  WinUI GUIs: one codebase and test suite (headless on Linux, not ~35 min
+  Windows UI runs); costs a rewrite. Owner to decide; nothing built.
 
 - FOR THE OWNER (By claude) 2026-11-24: on 2026-11-23 two cloud sessions
   ran the same Linux item list (A17, A18, 2.10–2.15) at once; main has

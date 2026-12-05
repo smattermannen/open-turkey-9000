@@ -66,7 +66,7 @@ its bypass prevention).
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §3.4, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
 | W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, strict mode, monk mode, GUI | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
-| W59 | Third reading of the Windows code (2026-12-05): clock guard across restarts, devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
+| W59 | Third reading of the Windows code (2026-12-05): devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
 | W1 | Windows service and agent: the console's raw mode | §3.13 | windows | win-vm |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
 | W3 | Windows apps and desktop: notifications, challenge window on a real keyboard, lock freeze | §3.1, §3.7, §3.8, §4.8, §4.13, R-LOCK-5 | windows-layers | win-vm, laptop |
@@ -499,20 +499,11 @@ items §3.1.
   window on a Windows VM.
 
 - [ ] `W59` **A third reading of the Windows code, 2026-12-05** (what W57
-  and W58 left: `clockguard_windows.go`, `browser_windows.go`,
+  and W58 left: `browser_windows.go`,
   `extguard_windows.go`, `apps_windows.go`, `desktop_windows.go`,
   `librewolfprefs_windows.go`, `winagent/desktop_windows.go`; none run on
   Windows; Chrome's policy values checked against its policy list). Fix
   with W57 and W58, before more §4 work. (M)
-  - Clock guard (§4.10 tamper clock, §3.10): `clock-guard.json` keeps
-    wall clock minus `DurationSinceBoot` and has no boot ID. A restart
-    (not Fast Startup) resets the boot clock, so the offset jumps by the
-    last session plus the time off. When internet time can't be had (the
-    service starts before the network; monk mode's WFP cut blocks the
-    service too; offline) `SyncClockGuard` sets the clock back by that
-    much, counted as tamper. Most restarts during a lock with the tamper
-    clock on set the clock days back and count a bypass. Take a new
-    reference on a new boot (`db` boot ID) and judge only within a boot.
   - Chrome's developer tools (§3.13, `block-devtools`): `chromeSetupFor`
     (and Linux's `chromeSetupPolicy`) writes `DeveloperToolsAvailability`
     1 when `block-devtools` is off, commented "not on extensions installed
@@ -563,10 +554,9 @@ items §3.1.
     `[A-Za-z0-9 ._-]{1,64}`; an account named with other letters (José,
     Søren, Cyrillic or CJK names) silently gets none, though
     `overridesName` escapes them.
-  Done when: each is fixed with a Go test (a fake boot ID and boot clock
-  for the clock guard; fakes for `processSnapshot`, `commandLine` and
-  window lists) and `make check` and a filtered Windows run pass; the
-  clock guard across a real restart on a Windows VM.
+  Done when: each is fixed with a Go test (fakes for `processSnapshot`,
+  `commandLine` and window lists) and `make check` and a filtered Windows
+  run pass.
 
 ### 0.2 Not yet confirmed in real use
 
@@ -971,7 +961,8 @@ needs it and the Linux tests prove nothing changed.
   locked). Unchecked (win-vm, `ci/windows_vm_test.ps1 -Reboots`): Safe
   Mode boot, no-escape and the recovery environment on a real boot,
   takeown against strict mode, Reset this PC failing during a lock; W39's
-  per-level claims rest on this. Firmware lock: `W19`.
+  per-level claims rest on this. Unchecked (laptop): time settings closed
+  (SPEC §6 2026-12-05) on Windows 11 and 10 Settings. Firmware lock: `W19`.
 - [ ] `W6` Circadian rhythm and wallpapers (M). Built; on
   `windows-latest`: dark mode, a wallpaper of the person's own reaching
   HKCU (copied to Program Files), the plain ramp back after circadian

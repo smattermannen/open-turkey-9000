@@ -720,7 +720,7 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-22 (By Opus): Windows parity audit: system proxy/VPN, Windows DoH and WebView2 apps are not holes (hosts, extension, policies, WFP cover them). Holes in a chosen protection are closed inside it, not as new settings (principle 3): Windows strict mode also stops ways to SYSTEM, admin privileges, new accounts, VMs, running downloaded programs.
 - 2026-11-22 (By Opus): Windows recovery (principle 4) is Safe Mode: freezes and strict lockdown skipped, `kc9k recover` works, unless no-escape; blocks still enforced. F8 menu stays on until no-escape.
 - 2026-11-22 (By Opus): Windows hardware clock = OS start time logged at boot (Kernel-General event 12) plus boot clock; only ever gives back less time.
-- 2026-11-22 (By Opus): Windows *block time and date changes* while locked: a changed time zone, or a clock jump internet time doesn't confirm, is put back and counted (schedules read local time).
+- 2026-11-22 (By Opus): Windows *block time and date changes* while locked: a changed time zone, or a clock jump internet time doesn't confirm, is put back and counted (schedules read local time). Replaced 2026-12-05.
 - 2026-11-22 (By Opus): Windows firmware lock via the firmwares' WMI interfaces (Dell, Lenovo, HP), not vendor tools.
 - 2026-11-22 (By Opus): Windows one-click browser install: winget as SYSTEM, an outside query the command states.
 - 2026-11-22 (By Opus): Windows tray menu offers only strengthening actions, each bringing the window forward first; weakening stays in the window.
@@ -729,6 +729,7 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-22 (By claude): Linux projects import on Windows as they are (§4.10 Linux-only); session agent crashes (§3.10 Tamper).
 - 2026-11-23 *(By claude; owner asked the agent to choose)*: KC9K account and cloud on **Supabase** (not Firebase): Auth, Postgres, private Storage with row-level security, reached over plain HTTPS from Go and Android (no SDK, no Play Services, which Firebase's Android libraries lean on, and no Go client SDK); open source, so it can be self-hosted. Upload all = one file per account; Download all takes the last upload (last upload wins).
 - 2026-11-23 *(By claude; owner asked the agent to choose)*: One-click installer (§4.11): Linux the `.deb` (double-click → Mint's package installer → Install; it also installs LibreWolf); Windows the signed MSI; both on GitHub Releases, later the website. Android open (§7).
+- 2026-12-05 *(By claude; owner asked)*: Windows *block time and date changes* while locked = Windows' time settings closed when they open (Settings on its Date & time page, the Date and Time control panel); logged, not counted. Time zone and clock are no longer put back.
 
 ## 7. Open decisions
 

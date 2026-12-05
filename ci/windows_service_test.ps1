@@ -186,18 +186,18 @@ Check 'strict mode: an account made meanwhile is turned off' { -not (Get-LocalUs
 Check 'strict mode: a task as SYSTEM is refused, or deleted within a cycle' { $taskRefused -or -not (schtasks.exe /Query /TN kc9kci 2>$null) }
 Check 'strict mode: a WMI event consumer is refused, or deleted within a cycle' { $wmiRefused -or -not (Get-WmiObject -Namespace root/subscription -Class CommandLineEventConsumer -Filter "Name='kc9kci'") }
 
-# Tamper protection "block time and date changes" during a lock (W23).
+# Tamper protection "block time and date changes" during a lock: the Date
+# and Time control panel is closed (SPEC §6 2026-12-05; Settings' Date &
+# time page: TestWinGuardTimeSettingsPage).
 K tamper clock on | Out-Host
 Start-Sleep -Seconds 8
-$tz = (Get-TimeZone).Id
-$other = if ($tz -eq 'UTC') { 'Pacific Standard Time' } else { 'UTC' }
-Set-TimeZone -Id $other
+Start-Process control.exe -ArgumentList 'timedate.cpl'
+$applet = { Get-CimInstance Win32_Process -Filter "Name='rundll32.exe'" | Where-Object { $_.CommandLine -match 'timedate\.cpl' } }
+$seen = $false
+for ($i = 0; $i -lt 10 -and -not $seen; $i++) { Start-Sleep -Milliseconds 500; $seen = [bool](& $applet) }
+Write-Host "  Date and Time control panel seen running: $seen"
 Start-Sleep -Seconds 10
-Check 'tamper clock: a changed time zone is put back during a lock' { (Get-TimeZone).Id -eq $tz }
-$before = Get-Date
-Set-Date -Adjust (New-TimeSpan -Hours 2) | Out-Null
-Start-Sleep -Seconds 10
-Check 'tamper clock: a clock moved ahead is put back during a lock' { [math]::Abs(((Get-Date) - $before).TotalMinutes) -lt 10 }
+Check 'tamper clock: the Date and Time control panel is closed during a lock' { -not (& $applet) }
 
 # Uninstall is refused while a block is locked.
 K uninstall 2>&1 | Out-Host

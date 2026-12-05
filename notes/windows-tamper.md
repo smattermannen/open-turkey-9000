@@ -1,6 +1,6 @@
 # Windows: tamper protection, strict mode, no-escape
 
-- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `noexec_windows.go`, `clockguard_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
+- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `noexec_windows.go`, `timesettings_windows.go`, `winagent/timesettings_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
 - SPEC: §3.8, §3.10, §4.10 Device protection, R-ESCAPE-1, §6 2026-11-21
 - Connects to: [windows](windows.md) (service), [windows-layers](windows-layers.md), [device](device.md), [locks](locks.md), [browsers](browsers.md)
 
@@ -65,10 +65,14 @@
 - VMs (W24, `closeVirtualMachines`): people's VM, WSL, Sandbox, QEMU,
   Docker programs (`vmPrograms`, `isVMProcess`) closed with children,
   `vmwp` ended, `vmServices` stopped; logged, not counted.
-- Clock/time zone (W23, `clockguard_windows.go`): tamper clock on and
-  anything locked → zone and wall−boot offset kept in `clock-guard.json`;
-  zone change set back; clock moved > 2 min set back unless internet time
-  (≤ 1/min) confirms it (new reference). Counted.
+- Time settings (SPEC §6 2026-12-05, `timesettings_windows.go`): tamper
+  clock on and anything locked → each tamper pass (5 s) `CloseTimeSettings`
+  ends rundll32/control whose command line names `timedate.cpl`, and asks
+  each agent (`OpTimeSettings`) for Settings windows whose UI Automation
+  tree has an automation ID starting `SystemSettings_DateTime_` (Windows
+  10 1809+, 64-bit); those whose page process is the session's
+  `systemsettings` get WM_CLOSE (Settings is never ended). Logged, not
+  counted. Clock and time zone are not put back.
 - No-escape (`ApplyBootLock`): `reagentc /disable`, `bcdedit`
   `recoveryenabled No`, `bootstatuspolicy IgnoreAllFailures`,
   `displaybootmenu No`; `bootlock.json`; `RemoveBootLock` undoes.

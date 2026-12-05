@@ -1,6 +1,6 @@
 # Windows (Core: the Go program)
 
-- Covers: platform split (`*_windows.go`/`*_linux.go` pairs, `blocker/shared.go`, `internal/platform/`, `internal/winapi/`), the manifest (`cmd/kc9k/kc9k.manifest`, `*.syso`, `internal/winres/`), the service and agent (`internal/winsvc/`, `internal/winagent/` but `look_windows.go`, `challenge_windows.go`), `ci/windows_*.ps1`, `.github/workflows/windows.yml`. Layers, desktop, circadian: [windows-layers](windows-layers.md); tamper protection, strict mode, no-escape: [windows-tamper](windows-tamper.md)
+- Covers: platform split (`*_windows.go`/`*_linux.go` pairs, `blocker/shared.go`, `internal/platform/`, `internal/winapi/`), the manifest (`cmd/kc9k/kc9k.manifest`, `*.syso`, `internal/winres/`), the service and agent (`internal/winsvc/`, `internal/winagent/` but `look_windows.go`, `challenge_windows.go`, `timesettings_windows.go`), `ci/windows_*.ps1`, `.github/workflows/windows.yml`. Layers, desktop, circadian: [windows-layers](windows-layers.md); tamper protection, strict mode, no-escape: [windows-tamper](windows-tamper.md)
 - SPEC: §6 2026-11-21 (Windows decisions), §3.13
 - Connects to: [windows-layers](windows-layers.md), [windows-tamper](windows-tamper.md), [enforce-daemon](enforce-daemon.md), [install](install.md), [testing](testing.md); the GUI's own notes are `gui-windows.md`, `install-windows.md`
 

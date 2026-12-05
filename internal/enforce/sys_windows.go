@@ -103,19 +103,14 @@ func guardPlatform(d *db.DB, trusted int64) {
 	} else if again {
 		fixed = append(fixed, "the recovery environment was turned on during a lock")
 	}
-	// Block time and date changes, while anything is locked (W23).
-	clockOn := false
+	// Block time and date changes, while anything is locked: Windows' time
+	// settings are closed (SPEC §6 2026-12-05); logged, not counted.
 	if v, err := d.GetSetting(db.SettingTamperClock); err == nil && v == "on" {
-		locked, err := AnyLock(d, time.Now(), trusted)
-		clockOn = err == nil && locked
-	}
-	if again, err := blocker.SyncClockGuard(clockOn, func() (time.Time, bool) {
-		at, err := internetTime()
-		return at, err == nil
-	}); err != nil {
-		log.Printf("tamper: clock: %v", err)
-	} else {
-		fixed = append(fixed, again...)
+		if locked, err := AnyLock(d, time.Now(), trusted); err == nil && locked {
+			for _, what := range blocker.CloseTimeSettings() {
+				log.Printf("tamper: closed %s: time and date changes are blocked while locked", what)
+			}
+		}
 	}
 	for _, what := range fixed {
 		log.Printf("tamper: put back %s", what)

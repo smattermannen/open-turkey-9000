@@ -65,6 +65,7 @@ its bypass prevention).
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
+| W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, strict mode, monk mode, GUI | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
 | W1 | Windows service and agent: the console's raw mode | §3.13 | windows | win-vm |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
 | W3 | Windows apps and desktop: notifications, challenge window on a real keyboard, lock freeze | §3.1, §3.7, §3.8, §4.8, §4.13, R-LOCK-5 | windows-layers | win-vm, laptop |
@@ -312,6 +313,95 @@ items §3.1.
   Done when: each is fixed with a test (`Kc9k.Tests`, a UI Automation test
   for the dialogs, Go tests for the service) and `windows/gui/check.sh`,
   `make check` and a filtered Windows run pass.
+
+- [ ] `W58` **More Windows bugs, 2026-12-05** (a second reading, of what
+  W57 left: `internal/blocker/*_windows.go`, `internal/winagent/`,
+  `internal/winapi/`, the GUI's Core, controls and pages, the MSI's custom
+  actions; none run on Windows). The ReAgent.xml element was checked against
+  Microsoft's and the OSD module's descriptions of the file. Fix with W57,
+  before more §4 work. (M)
+  - No-escape and factory reset protection (R-ESCAPE-1, §3.8):
+    - `recoveryOn` looks for `<winreinstalled state="1"` in
+      `ReAgent.xml`; the file has `<InstallState state="1"/>`. It is always
+      false, so `ApplyBootLock` and `SyncRecoveryGuard` never run
+      `reagentc /disable`: the recovery environment (Reset this PC, its
+      command prompt) stays on through no-escape, and a re-enabled one is
+      never seen. Read `reagentc /info` or the right element, with a test
+      on a real file.
+    - `ApplyBootLock` and `SyncRecoveryGuard` each note `RecoveryWasOn`
+      from the state now; whichever starts second notes "off" (the first
+      turned it off), and when both end the recovery environment is never
+      turned on again.
+    - `RemoveBootLock` puts back `recoveryenabled` and `bootstatuspolicy`
+      only: `displaybootmenu No` and `bootmenupolicy Standard` stay, so a
+      computer with two systems loses its boot menu for good.
+    - `ApplyBootLock` writes `bootlock.json`, then stops at the first
+      failing `bcdedit` with no rollback (Linux's rolls back); the setting
+      stays "off" while half of it is on.
+    - Nothing puts no-escape back each cycle on Windows: `reagentc
+      /enable` or `bcdedit` by an administrator during a lock (BCD is
+      denied only while strict mode acts) is never undone or counted.
+  - Strict mode (§3.8, §3.10):
+    - `applyStrictExtras` saves its first state even when
+      `winapi.LocalAccounts` failed: `Accounts` is empty, so the next cycle
+      turns off every enabled account, the person's own included (turned
+      on again only when strict mode ends). Don't save, or don't judge
+      accounts, without the list.
+    - `RightsDone` is set before `removeStrictRights`; a right that failed
+      to go is never tried again.
+    - Task Scheduler's deny entries are checked only on PowerShell passes
+      (first, then every 5 minutes), and tasks under `\Microsoft\Windows\`
+      are never deleted: removing the deny entry leaves up to 5 minutes to
+      register a SYSTEM task there, which then stays.
+    - Software Restriction Policies: `ExecutableTypes` has LNK and URL and
+      the profiles are disallowed, so every shortcut on the Desktop (the
+      person's and Public's) refuses to open during strict mode.
+    - Profiles are assumed at `<system drive>\Users` (`srpRules`,
+      `userProgram`, `firefoxInstallDirs`); a moved `ProfilesDirectory`
+      escapes noexec.
+    - `userProgram` compares exempt folders as typed, `srpRules` as
+      `longPath`: an exempt folder typed with a short name (`RUNNER~1`)
+      starts under SRP and is then closed by `CloseNoexecPrograms`.
+  - PowerShell's output (Windows PowerShell 5.1 writes the console code
+    page when redirected, reads stdin in it too) is read as UTF-8:
+    - `netAdapters`: localized adapter names (Cyrillic, CJK, accents) come
+      back mangled and `Disable-NetAdapter -Name` finds nothing, so monk
+      mode's physical cut never acts there.
+    - `wmiConsumers` / `deleteWMIConsumer`: a WMI event consumer named
+      with non-ASCII letters is never deleted.
+  - Text lock challenge (R-LOCK-5): the window registers Raw Input with
+    `RIDEV_INPUTSINK` and doesn't check `RIM_INPUTSINK`, so injected input
+    meant for another window (PowerToys or AutoHotkey key remaps, an
+    on-screen keyboard elsewhere) ends the challenge as "synthetic".
+  - GUI locks (R-LOCK-6, R-LOCK-12):
+    - `SettingsPage.LockSetting`, `Device.LockSchedule` and `ModeView`'s
+      lock call `LockSpec.Waiting` without the locks already on (only
+      `BlockView` passes them; with one lock, not at all): a timer lock
+      "for" added behind a password or text lock is confirmed as "can't be
+      turned off until then" while it counts from their unlocking. The
+      GTK GUI's settings locks do the same.
+  - GUI fields (R-GUI-1):
+    - `Clock.Parse` and `Words.ParseDuration` match `\d`, which in .NET is
+      any Unicode digit (full-width digits from an IME), then
+      `int.Parse`/`double.Parse` throw: "Something went wrong in the
+      window" instead of the field's problem. Use `[0-9]`.
+    - `ParseDuration` casts a huge total to `long` unchecked; the timer
+      lock's length has no maximum.
+    - The logout and shutdown actions' length (`ListCards.AskSettings`,
+      `NepsisDialog`, `TriggerEditor`) stops at 1 day, saying "It goes
+      through Frozen Chicken, which lasts at most a week"; the CLI takes
+      a week (`MaxFreezeMinutes`). The GTK GUI's `lists.py` too.
+    - Values a person types go to the CLI as positional arguments with no
+      `--` before them: an entry, name or folder starting with "-" is read
+      as a flag and refused.
+  - Installer (§4.11): `CustomActions.Fail` escapes "[" before "]", so the
+    "]" of each "[\[]" is escaped again and a refusal with brackets shows
+    garbled.
+  Done when: each is fixed with a test (Go tests with fakes for
+  `reagentc`, PowerShell output and `LocalAccounts`; `Kc9k.Tests` for the
+  fields and `Waiting`) and `windows/gui/check.sh`, `make check` and a
+  filtered Windows run pass; the recovery environment and the challenge
+  window on a Windows VM.
 
 ### 0.2 Not yet confirmed in real use
 

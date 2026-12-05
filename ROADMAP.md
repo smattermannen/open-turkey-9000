@@ -63,6 +63,7 @@ its bypass prevention).
 | N6 | Android actions, bypass prevention, presets, recording, projects | §8.3 | android/CLAUDE.md | agent, owner |
 | N7 | Android protection, guided setup, circadian rhythm, accessibility layer | §8.4, R-ANDROID-4 | android/CLAUDE.md | agent, owner |
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
+| N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §8 | android/CLAUDE.md | agent, owner |
 | W1 | Windows service and agent: the console's raw mode | §3.13 | windows | win-vm |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
 | W3 | Windows apps and desktop: notifications, challenge window on a real keyboard, lock freeze | §3.1, §3.7, §3.8, §4.8, §4.13, R-LOCK-5 | windows-layers | win-vm, laptop |
@@ -143,6 +144,81 @@ items §3.1.
   (`blocker.ConfirmDesktop`, zenity) ran live: times out after 60 s with
   nothing locked; synthetic keys ignored. Left: a person clicks Lock and
   Cancel on an unlocked screen. (S)
+
+- [ ] `N9` **Android bugs, 2026-12-05** (found by reading
+  `android/app/src/main/java/org/kc9k/android/`; none reproduced on a
+  phone). Fix before more §3.1 work. (M)
+  - Weakening let through (R-WEAK-1, R-WEAK-4, R-WEAK-5, R-LOCK-9):
+    - `Commands.replacePhrase`: saving a phrase unchanged (or changed only
+      in case or spaces) deletes it, unchecked even while locked (`widens`
+      is true, then the duplicate-key branch drops the old phrase).
+    - `Commands.whySettingsLocked` and `whyDeviceLocked` ignore the
+      browser-setting locks (`Store.anythingLocked` counts them): with only
+      SafeSearch locked, tamper protection, strict mode and the other
+      browser setting can be turned off.
+    - `Weakening.strengthens` ignores what `both` means. Disabled by
+      default with `both`: adding the first place passes (it then needs
+      window and place). Enabled by default with `both`: removing every
+      place, or every window, passes (the other alone then lifts it).
+    - `WebSettings.turnOn`/`addLock`: browser-setting locks skip
+      `lockNeedsPassword`.
+    - `addAppExceptions` refuses `*` but takes `*.*` (every app).
+    - Wi-Fi off: `DISALLOW_CONFIG_WIFI` doesn't stop switching Wi-Fi on;
+      it stays usable until the next forced sync (up to 60 s), again and
+      again. Needs `DISALLOW_CHANGE_WIFI_STATE` (Android 13+).
+    - `RulesServer`: any local app (`curl` in Termux, another browser with
+      the extension) checks in with `X-KC9K-Extension: 1`, so IronFox
+      without the extension is never paused.
+  - Traps (R-ANDROID-5):
+    - Continuous automation plus a schedule lock is locked for good:
+      unticking a block's last place or window (allowed while locked, as
+      continuous strengthens), or `deletePlace`/`deleteSchedule`, makes it
+      always on, so its schedule lock never ends. Nokia mode without
+      "Home": every app and Settings paused for good.
+    - `Db.model`: an unreadable `kc9k.json` is overwritten by the 0.2
+      migration; every block and lock is lost.
+    - A Wi-Fi place stays "here" while scans come back empty, so a block
+      with Wi-Fi off never lifts when Wi-Fi scanning or location is off.
+      `WifiWatcher.inRange` reads Android's cached results as new
+      (`lastFix = now`).
+    - `DeviceOwnerEnforcer.never()` leaves out the keyboard, Clock and a
+      non-system default launcher: a `*` block may pause them (no typing,
+      no alarms, no home screen). Unchecked on a phone.
+  - Crashes:
+    - `GuardService.onCreate` starts a location foreground service; on
+      Android 14+ that throws without location permission (before Device
+      Owner), killing the app's process; the watchdog repeats it.
+    - `Foreground.top`: `queryEvents` returns null before the first unlock
+      (Android 11+): a NullPointerException every tick while a website
+      block is on.
+  - Android 16 (targetSdk 36): `onBackPressed` is never called (Back
+    closes the app and ends the session); no insets with forced
+    edge-to-edge (bottom bar, the challenge's Done/Cancel, the map's Save
+    under the system bars).
+  - Other:
+    - `setWifiPlace` defaults to 2 networks needed: a new Wi-Fi place with
+      one network in range always fails.
+    - `Commands.unlocked` returns `NEEDS_PASSWORD` without `needsPassword`
+      (a toast instead of asking).
+    - `ExtensionGuard`: `checkedIn` never resets, so every IronFox cold
+      start gets 5 s; likely paused at most launches. The pause notice
+      always says 2 minutes (it doubles to 1 h).
+    - `ChallengeActivity.onStop` finishes on rotation (the challenge is
+      cancelled); `MainActivity.unlocking` and `fileList` aren't saved
+      across recreation (a passed challenge or an import is lost).
+    - `PlaceWatcher` asks for GPS every 30 s even with no area place;
+      `Db.update` rewrites the whole file on every fix, scan read and
+      minute.
+    - The refused log shows a hidden block's entries (§3.11 block
+      password).
+    - Small: the Overview while lifted hides blocks that would be on; the
+      schedules page's "Used by" ignores modes; an autostart at 23:51–23:59
+      can miss its 10 minutes; notice IDs (`key.hashCode()`) can hit 1
+      and 2; `RulesServer.stop` leaks its thread pool; the tamper dialog
+      dismissed by tapping outside leaves its box ticked; the map's circle
+      is lost after panning round the world, the picked point on rotation.
+  Done when: each is fixed with a Kotlin test (or listed as a phone
+  check) and `testDebugUnitTest` passes.
 
 ### 0.2 Not yet confirmed in real use
 

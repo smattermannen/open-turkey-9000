@@ -28,6 +28,13 @@
   desktop and soak scripts, manifest test (`go test ./cmd/kc9k`), a WSL 1
   Ubuntu by `Vampire/setup-wsl`, service script) and `unit` (`go test
   ./...`, slow).
+  Dispatch inputs `filter` (`go test -run` for every Go step; empty:
+  none) and `ps1` (space-separated `desktop soak service`): either set is
+  a filtered run (build always, no vet, only those). `concurrency` per
+  workflow+ref cancels the older run; `paths-ignore` skips docs,
+  `windows/`, `android/`, `gui/`, Linux-only `ci/` scripts; `setup-go`
+  caches on `go.sum`. `test.yml`: same concurrency, skips docs,
+  `windows/`, `*_windows.go`, `ci/*.ps1`.
   Linux-only tests carry their file's tag. GitHub's provisioner runs from
   `AppData\Local\Temp`: exempted before strict mode or the job dies
   silently.

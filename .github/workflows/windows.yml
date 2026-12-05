@@ -4,9 +4,45 @@ name: Windows
 # runner: build and vet; the layers and the service for real (the runner
 # is a disposable administrator's machine); the unit tests.
 
+# A dispatched run with `filter` and/or `ps1` set is a filtered run:
+# the build always; every Go test step only with `-run <filter>`
+# (skipped when empty); of the scripts only those named in `ps1`
+# (desktop, soak, service); no vet. Both empty: the full run.
 on:
   push:
+    paths-ignore:
+      - '**.md'
+      - 'notes/**'
+      - 'windows/**'
+      - 'android/**'
+      - 'gui/**'
+      - 'packaging/**'
+      - 'ci/**.sh'
+      - 'ci/**.py'
+      - 'ci/**.js'
+      - 'ci/**.sql'
+      - '.github/workflows/test.yml'
+      - '.github/workflows/windows-gui.yml'
+      - '.github/workflows/windows-release.yml'
+      - '.github/workflows/linux-release.yml'
   workflow_dispatch:
+    inputs:
+      filter:
+        description: 'go test -run regexp for every Go test step (empty: no Go tests in a filtered run)'
+        default: ''
+      ps1:
+        description: 'Scripts to run, space-separated: desktop soak service (empty: none in a filtered run)'
+        default: ''
+
+# One live run per branch: a dispatched filtered run cancels the full run
+# its push started.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FILTERED: ${{ github.event_name == 'workflow_dispatch' && (inputs.filter != '' || inputs.ps1 != '') }}
+  FILTER: ${{ inputs.filter }}
 
 jobs:
   system:
@@ -17,26 +53,35 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
       - name: Build
         shell: bash
         run: |
           CGO_ENABLED=0 go build ./...
           CGO_ENABLED=0 go build -o kc9k.exe ./cmd/kc9k
       - name: Vet
+        if: env.FILTERED != 'true'
         shell: bash
         run: CGO_ENABLED=0 go vet ./...
       - name: Layers for real (firewall, policies, processes)
         shell: bash
         env:
           KC9K_TEST_WFP: "1"
-        run: CGO_ENABLED=0 go test -count=1 -v -run 'WFP|RegPolicy|WinProc|WinGuard|WinKill|WinDisplays|AgentEnd|Deny|ACE|UserProgram|AccelToVK|Wlan|RemoteControl|RecoveryBoot|WinGuest|WinHardwareClock|WinInstallBrowser|WinFirmware|WinBrowser|WinEdge|Strict|SameSecurity' ./internal/blocker ./internal/enforce ./internal/winagent
+        run: |
+          re='WFP|RegPolicy|WinProc|WinGuard|WinKill|WinDisplays|AgentEnd|Deny|ACE|UserProgram|AccelToVK|Wlan|RemoteControl|RecoveryBoot|WinGuest|WinHardwareClock|WinInstallBrowser|WinFirmware|WinBrowser|WinEdge|Strict|SameSecurity'
+          if [ "$FILTERED" = true ]; then re="$FILTER"; fi
+          if [ -z "$re" ]; then echo 'filtered run: no Go filter'; exit 0; fi
+          CGO_ENABLED=0 go test -count=1 -v -run "$re" ./internal/blocker ./internal/enforce ./internal/winagent
       - name: Desktop checks (agent, apps, titles, challenge window, hotkey, gamma, wallpaper, dark mode, winget as SYSTEM)
+        if: env.FILTERED != 'true' || contains(inputs.ps1, 'desktop')
         timeout-minutes: 15
         # Before the service checks: their strict mode takes this
         # account's restore privilege, which a reinstall needs.
         shell: pwsh
         run: pwsh ci/windows_desktop_test.ps1 (Resolve-Path kc9k.exe)
       - name: Soak, short (W50-W52; ci/windows_soak_test.ps1)
+        if: env.FILTERED != 'true' || contains(inputs.ps1, 'soak')
         timeout-minutes: 25
         # One minute a phase, idle six (past the service's once-a-minute and
         # five-minute checks). -Strict: the process start trace must see a
@@ -64,15 +109,23 @@ jobs:
           path: ${{ runner.temp }}/soak
           if-no-files-found: ignore
       - name: Manifest and challenge window (kc9k.exe's manifest, ROADMAP §4.3)
+        if: env.FILTERED != 'true' || env.FILTER != ''
         shell: bash
-        run: CGO_ENABLED=0 go test -count=1 -v ./cmd/kc9k
+        run: |
+          if [ "$FILTERED" = true ]; then
+            CGO_ENABLED=0 go test -count=1 -v -run "$FILTER" ./cmd/kc9k
+          else
+            CGO_ENABLED=0 go test -count=1 -v ./cmd/kc9k
+          fi
       - name: A real WSL distribution (W24, closed by strict mode in the service checks)
+        if: env.FILTERED != 'true' || contains(inputs.ps1, 'service')
         uses: Vampire/setup-wsl@v4
         continue-on-error: true
         with:
           distribution: Ubuntu-22.04
           wsl-version: 1
       - name: Service, pipe, install and uninstall
+        if: env.FILTERED != 'true' || contains(inputs.ps1, 'service')
         timeout-minutes: 12
         shell: pwsh
         run: pwsh ci/windows_service_test.ps1 (Resolve-Path kc9k.exe)
@@ -104,6 +157,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
       - name: Unit tests
+        if: env.FILTERED != 'true' || env.FILTER != ''
         shell: bash
-        run: CGO_ENABLED=0 go test -timeout 40m ./...
+        run: |
+          if [ "$FILTERED" = true ]; then
+            CGO_ENABLED=0 go test -count=1 -timeout 40m -run "$FILTER" ./...
+          else
+            CGO_ENABLED=0 go test -timeout 40m ./...
+          fi

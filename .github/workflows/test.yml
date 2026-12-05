@@ -2,7 +2,22 @@ name: Test
 
 on:
   push:
+    paths-ignore:
+      - '**.md'
+      - 'notes/**'
+      - 'windows/**'
+      - 'ci/**.ps1'
+      - '**/*_windows.go'
+      - '**/*_windows_test.go'
+      - '.github/workflows/windows.yml'
+      - '.github/workflows/windows-gui.yml'
+      - '.github/workflows/windows-release.yml'
   workflow_dispatch:
+
+# One live run per branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -13,6 +28,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
       - name: Unit tests
         run: CGO_ENABLED=0 go test ./...
       - name: Cloud schema's row-level security in a real Postgres (2.10, 2.13)
@@ -92,6 +109,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
       - name: Build the .deb
         run: |
           mkdir -p "$RUNNER_TEMP/out"

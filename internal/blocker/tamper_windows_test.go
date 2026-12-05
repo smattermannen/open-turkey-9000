@@ -9,24 +9,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func TestWithDeny(t *testing.T) {
-	denyFileACE := denyACEs("dir")[0]
-	cases := []struct{ in, want string }{
-		{"O:SYG:SYD:PAI(A;;FA;;;SY)(A;;0x1200a9;;;BU)", "O:SYG:SYD:PAI" + denyFileACE + "(A;;FA;;;SY)(A;;0x1200a9;;;BU)"},
-		// Inherited entries come back by themselves: not written as explicit.
-		{"O:BAD:AI(A;ID;FA;;;SY)(A;;FR;;;BU)", "O:BAD:AI" + denyFileACE + "(A;;FR;;;BU)"},
-		// Already there: once only, first.
-		{"D:(A;;FA;;;SY)" + denyFileACE, "D:" + denyFileACE + "(A;;FA;;;SY)"},
-		// A SACL stays after the DACL.
-		{"D:(A;;FA;;;SY)S:(AU;FA;FA;;;WD)", "D:" + denyFileACE + "(A;;FA;;;SY)S:(AU;FA;FA;;;WD)"},
-	}
-	for _, c := range cases {
-		if got := withDeny(c.in, denyFileACE); got != c.want {
-			t.Errorf("withDeny(%q) = %q; want %q", c.in, got, c.want)
-		}
-	}
-}
-
 func TestAccelToVK(t *testing.T) {
 	for accel, want := range map[string][2]uint32{
 		"<Primary><Alt>s": {0x3, 'S'}, "<Super>F9": {0x8, 0x78}, "<Shift>7": {0x4, '7'},
@@ -151,32 +133,9 @@ func TestWithoutACE(t *testing.T) {
 	if got := withoutACE("O:SYD:(A;;FA;;;SY)", denyFileACE); got != "O:SYD:(A;;FA;;;SY)" {
 		t.Errorf("without the entry: %q", got)
 	}
-}
-
-// Windows prints the deny entries in letters; both forms are found.
-func TestCanonDeny(t *testing.T) {
-	denyFileACE := denyACEs("dir")[0]
-	c := canonACE(denyFileACE)
-	if c == "" || c[0] != '(' {
-		t.Fatalf("canonACE = %q", c)
-	}
-	in := "O:SYD:" + c + "(A;;FA;;;SY)"
-	if got := withoutACE(in, denyFileACE); got != "O:SYD:(A;;FA;;;SY)" {
+	// Windows prints the deny entries in letters; both forms come out.
+	if got := withoutACE("O:SYD:"+canonACE(denyFileACE)+"(A;;FA;;;SY)", denyFileACE); got != "O:SYD:(A;;FA;;;SY)" {
 		t.Errorf("withoutACE(canonical) = %q", got)
-	}
-	if got := withDeny(in, denyFileACE); got != "O:SYD:"+denyFileACE+"(A;;FA;;;SY)" {
-		t.Errorf("withDeny(canonical) = %q", got)
-	}
-	t.Logf("%s prints as %s", denyFileACE, c)
-}
-
-func TestDenyNotForServices(t *testing.T) {
-	for _, kind := range []string{"dir", "file", "key"} {
-		for _, ace := range denyACEs(kind) {
-			if strings.Contains(ace, ";BA)") || strings.Contains(ace, ";SY)") || strings.Contains(ace, ";SU)") {
-				t.Errorf("%s denies the service itself", ace)
-			}
-		}
 	}
 }
 

@@ -9,6 +9,7 @@ package platform
 // 2026-11-21, By Opus).
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -25,6 +26,25 @@ var ShareDir = filepath.Join(programFiles(), "KC9K", "share")
 
 // InstallDir holds kc9k.exe.
 var InstallDir = filepath.Join(programFiles(), "KC9K")
+
+// StrictAdminsPath is strict mode's state on Windows (no administrators,
+// ROADMAP W60 (1)): which accounts it took out of Administrators. The
+// service's pipe reads it too: those accounts' commands still run.
+var StrictAdminsPath = filepath.Join(DataDir, "strict-admins.json")
+
+// StrictAdmins is that state's list of who was taken out (SIDs).
+type StrictAdmins struct {
+	Taken []string `json:"taken"`
+}
+
+// ReadStrictAdmins reads that state; none when strict mode took no one.
+func ReadStrictAdmins() StrictAdmins {
+	var s StrictAdmins
+	if data, err := os.ReadFile(StrictAdminsPath); err == nil {
+		_ = json.Unmarshal(data, &s)
+	}
+	return s
+}
 
 func programData() string {
 	if d := os.Getenv("ProgramData"); d != "" {

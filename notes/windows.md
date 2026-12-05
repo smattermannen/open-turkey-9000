@@ -39,7 +39,11 @@
   `AppData\Local\Temp`: exempted before strict mode or the job dies
   silently.
 - `ci/windows_service_test.ps1`: install, forwarding, exit codes,
-  caller-named files, data DACL, uninstall refused while locked.
+  caller-named files, data DACL, uninstall refused while locked; strict
+  mode with `kc9k-ci.exe` (`-tags kc9kci`: the runner's session is not
+  signed out): an admin test account `kc9kci`, started with
+  `Start-Process -Credential` (a new sign-in), has no Administrators and
+  still runs kc9k; membership back after the lock.
 - `ci/windows_desktop_test.ps1` (W27, signed-in runner): agent, hosts and
   firewall on a real site, Edge policy, app and title closed; the challenge
   window from `kc9k unlock` with no console (a `SendInput` key refused as
@@ -63,8 +67,10 @@
   starts. CI: idle 6 min, then the workflow reads `summary.csv` and fails
   on idle PowerShell or policy refreshes (W50). Never touches locks, passwords, monk mode, Frozen Chicken,
   strict mode, no-escape, firmware, network adapters, logout, lock screen.
-- `ci/windows_vm_test.ps1 kc9k.exe [-Reboots]`: checks needing a desktop
-  or person (`-Reboots`: Safe Mode, recovery). VM with snapshot only.
+- `ci/windows_vm_test.ps1 kc9k.exe [-Reboots] [-AfterStrict]`: checks
+  needing a desktop or person (`-Reboots`: Safe Mode, recovery). Strict
+  mode last, as it signs out; `-AfterStrict` after signing in again (a
+  plain console). VM with snapshot only.
 - Local: `GOOS=windows CGO_ENABLED=0 go build ./... && GOOS=windows go vet ./...`.
 - Manifest (§4.3): `cmd/kc9k/kc9k.manifest` (common controls v6,
   per-monitor v2 DPI aware, asInvoker, Windows 10+) linked through
@@ -110,7 +116,8 @@
   `FILE_FLAG_FIRST_PIPE_INSTANCE` (a name taken meanwhile is refused, not
   joined); a command's last frames are flushed for at most 5 s
   (`FlushWithin`), so a client that never reads frees its slot. Caller via `ImpersonateNamedPipeClient` (SID,
-  RID as uid, name, session; Administrators only). Child `kc9k.exe <args>`
+  RID as uid, name, session; Administrators only, or an account or group
+  strict mode took out of it: `platform.ReadStrictAdmins`, W60 (1)). Child `kc9k.exe <args>`
   as LocalSystem, env minus `KC9K_*` plus
   `KC9K_CALLER_SID/_UID/_USER/_SESSION/_TOKEN` (inherited impersonation
   token: `readcaller_windows.go` opens caller-named files as the caller)

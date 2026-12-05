@@ -1,6 +1,6 @@
 # Windows: tamper protection, strict mode, no-escape
 
-- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `noexec_windows.go`, `timesettings_windows.go`, `winagent/timesettings_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
+- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `strictlegacy_windows.go`, `strict_ci_windows.go`, `noexec_windows.go`, `timesettings_windows.go`, `winagent/timesettings_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
 - SPEC: §3.8, §3.10, §4.10 Device protection, R-ESCAPE-1, §6 2026-11-21
 - Connects to: [windows](windows.md) (service), [windows-layers](windows-layers.md), [device](device.md), [locks](locks.md), [browsers](browsers.md)
 
@@ -16,18 +16,37 @@
   registration (`SafeBoot\Minimal|Network\kc9k`); watchdog task
   `\KC9K\Watchdog` (SYSTEM, boot + every minute, `kc9k watchdog`
   starts/recreates the service; admins can delete it → recreated,
-  counted); program/data folder security (not while strict mode holds
-  them; compared structurally by `sameSecurity`, never as text). An agent
+  counted); program/data folder security (not while the earlier build's
+  strict mode deny entries remain; compared structurally by `sameSecurity`, never as text). An agent
   ended while its session lasts counts too.
-- Strict mode (`ApplyLockdown`): deny entries (`denyACEs`) for
-  Interactive, Network, Batch (S-1-5-3); never Administrators
-  (LocalSystem's token has it) or SYSTEM. Files `0xd0156` (write, delete,
-  permissions, owner; compared via `canonACE`), keys `0xd0006`. Targets:
-  service key, `Control\SafeBoot`, `BCD00000000`, `Recovery\ReAgent.xml`,
-  Chromium policy keys, hosts, program folder, Firefox `distribution`
-  folders, SRP key, `DisableMSI` key, `Services` tree. Original security in
-  `lockdown.json`, restored by `RemoveLockdown`; removed deny entries put
-  back and counted (`LockdownRepairs`).
+- Strict mode (`ApplyLockdown`, W60 (1), principle 3): no
+  administrators. Each cycle every member of Administrators (accounts and
+  groups, `winapi.AdministratorSIDs`) but the built-in Administrator is
+  taken out (`SetAdministratorsMember`), its SID noted first in
+  `strict-admins.json` (`platform.StrictAdmins.Taken`); the built-in
+  Administrator (RID 500, can't leave) turned off, noted (`AdminOff`)
+  first if it was on. A failed members read changes nothing. First
+  cycle: the sessions signed in (`deskSessions`) are told
+  (`NotifyDesktop`) and each signed out once 60 s later
+  (`WTSLogoffSession`): running tokens keep their groups until then.
+  Later, an account put back or the built-in Administrator turned on is
+  undone and counted (`StrictRepairs`). The pipe still takes the taken
+  accounts' commands (`isAdminToken`, [windows](windows.md)).
+  `RemoveLockdown`: `RemoveNoexec`, legacy undo, every taken SID put
+  back, the built-in Administrator on again if it was, file removed (kept
+  while any fails). Windows' own default ACLs then keep a non-admin from
+  KC9K's service, files and keys, other services, SYSTEM tasks, WMI,
+  installers and privileges. CI's `kc9k-ci.exe` (`-tags kc9kci`,
+  `strict_ci_windows.go`) logs the sign-out instead: the runner's session
+  runs the job. Tests: `TestWinStrictNoAdministrators*`, the service
+  checks (an admin account's new sign-in has no Administrators, still
+  runs kc9k).
+- Legacy (`strictlegacy_windows.go`): the earlier build's deny entries
+  (`lockdown.json`), extras (`strict-extras.json`: service manager DACL,
+  `DisableMSI`, LSA rights, accounts turned off) and heavy pass
+  (`strict-heavy`: service DACLs, Task Scheduler, WMI) are undone
+  whenever found, strict mode acting or not; `kc9k uninstall` waits
+  (`WaitStrictUndone`). `TestStrictLegacyDeniesOut`.
 - Downloaded/portable programs (`noexecScope.userProgram`: profile
   folders but AppData, `AppData\Local\Temp`, removable drives) closed
   (`CloseNoexecPrograms`) unless exempt; AppData installs run. Profiles
@@ -51,24 +70,6 @@
 - `refreshPolicy` (var; forced `RefreshPolicyEx`, needed since rules are
   plain registry): only after a rule really changed.
   `TestStrictSRPRefreshOnlyOnChange`.
-- Strict mode's ways to SYSTEM (W20–W22, `strict_windows.go`;
-  `applyStrictExtras`/`removeStrictExtras`, the latter first in
-  `RemoveLockdown`, failure logged and retried, never keeps deny entries).
-  State `strict-extras.json`. Each cycle: service manager DACL denies the
-  three logons `0xc0022`; `DisableMSI`=2; people's tokens lose backup,
-  restore, take ownership, debug, load driver, firmware vars, manage
-  volume, relabel, TCB (`SE_PRIVILEGE_REMOVED`); accounts not enabled at
-  start disabled. Once: those LSA rights removed from Administrators and
-  Backup Operators, restored after. Heavy pass every 30 s in a goroutine
-  (`strictHeavy`; PowerShell checks first pass, then every 5 min): each
-  service DACL denies `0xd0002` (`0xd0062` + stop/pause for BFE, Dnscache,
-  Winmgmt, Schedule, EventLog, WlanSvc, W32Time), not KC9K's; Task
-  Scheduler root denies `0xd0116`; new SYSTEM/service-account tasks
-  outside `\Microsoft\Windows\`, `\KC9K\` deleted; new WMI consumers in
-  `root\subscription` deleted with bindings. All counted. Ending: quick
-  parts and service DACLs at once, the rest after the running pass, which
-  stops between steps once ended (`startHeavyUndo`, `undoHeavy`, marker
-  `strict-heavy`); `kc9k uninstall` waits (`WaitStrictUndone`).
 - VMs (W24, `closeVirtualMachines`): people's VM, WSL, Sandbox, QEMU,
   Docker programs (`vmPrograms`, `isVMProcess`) closed with children,
   `vmwp` ended, `vmServices` stopped; logged, not counted.

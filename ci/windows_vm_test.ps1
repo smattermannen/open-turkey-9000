@@ -10,8 +10,10 @@
 # strict mode); this script keeps them for a VM run and adds what needs a
 # real browser, a real network, Hyper-V/Sandbox, a person or a reboot.
 # Each automatic check prints PASS or FAIL; steps marked ASK wait for you
-# to look and answer y or n. The end prints the failures.
-param([Parameter(Mandatory = $true)][string]$Exe, [switch]$Reboots)
+# to look and answer y or n. The end prints the failures. Strict mode
+# comes last: it signs you out (W60 (1)); sign in again and run the script
+# with -AfterStrict from a plain PowerShell (you are no administrator then).
+param([Parameter(Mandatory = $true)][string]$Exe, [switch]$Reboots, [switch]$AfterStrict)
 $ErrorActionPreference = 'Continue'
 $failures = @()
 function Check([string]$name, [scriptblock]$test) {
@@ -24,8 +26,51 @@ function Ask([string]$question) {
     if ($a -ne 'y') { Write-Host "FAIL: $question"; $script:failures += $question } else { Write-Host "PASS: $question" }
 }
 
-& $Exe install
+function Summary {
+    Write-Host ''
+    if ($failures.Count -gt 0) { Write-Host "$($failures.Count) failed:"; $failures | ForEach-Object { Write-Host "  $_" } }
+    else { Write-Host 'all checks passed' }
+}
+
 $k = Join-Path $env:ProgramFiles 'KC9K\kc9k.exe'
+if ($AfterStrict) {
+    # W60 (1): strict mode = no administrators, signed in again.
+    Ask 'a notice said you would be signed out in 60 seconds, and you were, once'
+    $groups = whoami.exe /groups | Out-String
+    Check 'strict mode: your new sign-in has no Administrators group' { $groups -notmatch 'S-1-5-32-544' }
+    & $k status | Out-Host
+    Check 'strict mode: you still run kc9k (through the service)' { $LASTEXITCODE -eq 0 }
+    Check 'strict mode: the built-in Administrator is off' { -not (Get-LocalUser | Where-Object { "$($_.SID)" -like '*-500' }).Enabled }
+    $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+    takeown /f $hosts | Out-Null
+    Check 'strict mode: you can not take the hosts file' { $LASTEXITCODE -ne 0 }
+    $w = $true; try { Add-Content $hosts '# vm test' -ErrorAction Stop } catch { $w = $false }
+    Check 'strict mode: you can not write the hosts file' { -not $w }
+    Ask "Start-Process cmd -Verb RunAs: Windows asks for an administrator, and no account you have is taken"
+    Copy-Item "$env:SystemRoot\System32\notepad.exe" "$env:USERPROFILE\Downloads\portable.exe"
+    try { Start-Process "$env:USERPROFILE\Downloads\portable.exe" -ErrorAction Stop } catch { Write-Host "  $_" }
+    Start-Sleep -Seconds 10
+    Check 'strict mode: programs from your own folders do not run' { -not (Get-Process portable -ErrorAction SilentlyContinue) }
+    # W24: Windows Sandbox, WSL and Hyper-V, where the VM has them (nested
+    # virtualisation on); a Hyper-V VM was started before strict mode.
+    if (Get-Command WindowsSandbox.exe -ErrorAction SilentlyContinue) {
+        Start-Process WindowsSandbox.exe; Start-Sleep -Seconds 20
+        Check 'strict mode closes Windows Sandbox' { -not (Get-Process WindowsSandbox*, WindowsSandboxClient -ErrorAction SilentlyContinue) }
+    } else { Write-Host 'SKIP: Windows Sandbox not enabled (Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM)' }
+    if (wsl.exe -l -q 2>$null) {
+        $w = Start-Process wsl.exe '-e sleep 300' -PassThru; Start-Sleep -Seconds 15
+        Check 'strict mode closes a WSL 2 distribution' { $w.HasExited }
+    }
+    if (Get-Service vmms -ErrorAction SilentlyContinue) {
+        Check 'strict mode stops Hyper-V (vmms stopped, no VM worker)' { (Get-Service vmms).Status -ne 'Running' -and -not (Get-Process vmwp -ErrorAction SilentlyContinue) }
+    }
+    Write-Host 'Wait for the lock to end (15 minutes from its start), sign out and in again.'
+    Ask "whoami /groups shows Administrators (S-1-5-32-544) again, and 'net user Administrator' is as active as before"
+    Summary
+    exit [int]($failures.Count -gt 0)
+}
+
+& $Exe install
 Start-Sleep -Seconds 8
 Check 'a session agent runs for you' { Get-Process kc9k -IncludeUserName -ErrorAction SilentlyContinue | Where-Object { $_.UserName -like "*$env:USERNAME" } }
 
@@ -116,37 +161,6 @@ Check 'an administrator can not stop the service' { (Get-Service kc9k).Status -e
 Stop-Process -Name kc9k -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 15
 Check 'the service and the agent are back after being killed' { (Get-Service kc9k).Status -eq 'Running' -and (Get-Process kc9k -IncludeUserName | Where-Object { $_.UserName -like "*$env:USERNAME" }) }
-& $k strict on | Out-Host
-& $k start vm-sites --for 5m --yes | Out-Host
-Start-Sleep -Seconds 8
-takeown /f "$env:SystemRoot\System32\drivers\etc\hosts" | Out-Null
-icacls "$env:SystemRoot\System32\drivers\etc\hosts" /reset | Out-Null
-Start-Sleep -Seconds 8
-$w = $true; try { Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" '# vm test' -ErrorAction Stop } catch { $w = $false }
-Check "strict mode put the hosts file's protection back after takeown and icacls /reset" { -not $w }
-Start-Process notepad -ArgumentList '' ; Copy-Item "$env:SystemRoot\System32\notepad.exe" "$env:USERPROFILE\Downloads\portable.exe"
-Start-Process "$env:USERPROFILE\Downloads\portable.exe"; Start-Sleep -Seconds 10
-Check 'strict mode closes programs run from your own folders' { -not (Get-Process portable -ErrorAction SilentlyContinue) }
-# W24: Windows Sandbox and a Hyper-V VM, where the VM has them (nested
-# virtualisation on).
-if (Get-Command WindowsSandbox.exe -ErrorAction SilentlyContinue) {
-    Start-Process WindowsSandbox.exe; Start-Sleep -Seconds 20
-    Check 'strict mode closes Windows Sandbox' { -not (Get-Process WindowsSandbox*, WindowsSandboxClient -ErrorAction SilentlyContinue) }
-} else { Write-Host 'SKIP: Windows Sandbox not enabled (Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM)' }
-if (Get-Command Get-VM -ErrorAction SilentlyContinue) {
-    $vm = Get-VM | Select-Object -First 1
-    if ($vm) {
-        Start-VM $vm -ErrorAction SilentlyContinue; Start-Sleep -Seconds 20
-        Check 'strict mode stops a Hyper-V VM (its worker ended, vmms stopped)' { (Get-Service vmms).Status -ne 'Running' -or (Get-VM $vm.Name).State -ne 'Running' }
-    } else { Write-Host 'SKIP: no Hyper-V VM made (New-VM -Name kc9kvm -MemoryStartupBytes 512MB)' }
-} else { Write-Host 'SKIP: Hyper-V not enabled' }
-if (wsl.exe -l -q 2>$null) {
-    $w = Start-Process wsl.exe '-e sleep 300' -PassThru; Start-Sleep -Seconds 15
-    Check 'strict mode closes a WSL 2 distribution' { $w.HasExited }
-}
-& $k status | Out-Host
-Ask "'kc9k status' or the GUI counts the takeown as a bypass (tamper event)"
-
 if ($Reboots) {
     Write-Host 'Reboot checks: take a snapshot first. Then run, one at a time:'
     Write-Host '  1. bcdedit /set {current} safeboot minimal; reboot: in Safe Mode, the block still holds (kc9k status, the hosts file), a freeze and strict mode do not (W13), and kc9k recover removes a settings password; bcdedit /deletevalue {current} safeboot; reboot.'
@@ -161,6 +175,15 @@ Ask 'the screen turned warm for a few seconds, then back'
 & $k circadian dark --help | Out-Null
 Ask "after 'kc9k circadian dark' to dark (see its help), apps and Windows turned dark"
 
+# W60 (1), last: strict mode = no administrators signs you out.
+Summary
+if (Get-Command Get-VM -ErrorAction SilentlyContinue) {
+    $vm = Get-VM | Select-Object -First 1
+    if ($vm) { Start-VM $vm -ErrorAction SilentlyContinue } else { Write-Host 'SKIP: no Hyper-V VM made (New-VM -Name kc9kvm -MemoryStartupBytes 512MB)' }
+}
 Write-Host ''
-if ($failures.Count -gt 0) { Write-Host "$($failures.Count) failed:"; $failures | ForEach-Object { Write-Host "  $_" }; exit 1 }
-Write-Host 'all checks passed'
+Write-Host 'Last, strict mode: you will be signed out 60 seconds after it starts. Sign in again and run:'
+Write-Host "  pwsh $PSCommandPath $Exe -AfterStrict"
+& $k strict on | Out-Host
+& $k start vm-sites --for 15m --yes | Out-Host
+exit [int]($failures.Count -gt 0)

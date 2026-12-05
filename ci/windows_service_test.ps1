@@ -3,6 +3,8 @@
 # named pipe and uninstall (ROADMAP W1). Never run it on a computer you
 # use: it installs a service and locks a block.
 #   pwsh ci/windows_service_test.ps1 path\to\kc9k.exe
+# Give it a kc9k built with -tags kc9kci: strict mode would sign out the
+# session running it.
 param([Parameter(Mandatory = $true)][string]$Exe)
 $ErrorActionPreference = 'Continue'
 $failures = 0
@@ -120,47 +122,66 @@ schtasks.exe /Query /TN '\KC9K\Watchdog' 2>$null | Out-Null
 Check 'the watchdog task deleted by an administrator is back within a cycle' { $LASTEXITCODE -eq 0 }
 Check 'the service runs in Safe Mode too' { Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\kc9k' }
 
-# Strict mode while locked: deny entries for administrators. It closes
-# programs run from people's own folders: the runner's are exempted (and
-# listed, for the log).
+# Strict mode while locked (W60 (1)): no administrators. Every account
+# leaves Administrators (the built-in Administrator, which can't, is turned
+# off) and is put back after; those taken out still run kc9k through the
+# pipe. This kc9k is CI's (-tags kc9kci): the runner's session is logged,
+# not signed out. Strict mode also closes programs run from people's own
+# folders: the runner's are exempted (and listed, for the log).
 $own = Get-Process | Where-Object { $_.Path -like "$env:SystemDrive\Users\*" -and $_.Path -notlike '*\AppData\*' -or $_.Path -like '*\AppData\Local\Temp\*' }
 $own | ForEach-Object { Write-Host "  own folder: $($_.Name) $($_.Path)" }
 $own | ForEach-Object { Split-Path $_.Path } | Sort-Object -Unique | ForEach-Object { K strict exempt add $_ | Out-Host }
+$adminsSid = 'S-1-5-32-544'
+$members = { @(Get-LocalGroupMember -SID $adminsSid | ForEach-Object { "$($_.SID)" }) }
+$builtin = Get-LocalUser | Where-Object { "$($_.SID)" -like '*-500' }
+net.exe user kc9kci 'Kc9k-ci-1!x' /add | Out-Host
+Add-LocalGroupMember -SID $adminsSid -Member kc9kci
+$ciSid = "$((Get-LocalUser kc9kci).SID)"
+$before = & $members
+Write-Host "  Administrators before: $($before -join ', '); the built-in Administrator on: $($builtin.Enabled)"
+New-Item -ItemType Directory -Force 'C:\kc9kci' | Out-Null
+icacls.exe C:\kc9kci /grant '*S-1-1-0:(OI)(CI)F' | Out-Null
+$cred = New-Object System.Management.Automation.PSCredential('kc9kci', (ConvertTo-SecureString 'Kc9k-ci-1!x' -AsPlainText -Force))
+# AsCi runs a program as kc9kci, a new sign-in (with the groups it has
+# now), and returns what it printed.
+function AsCi([string]$file, [string[]]$arguments) {
+    $o = "C:\kc9kci\out-$([guid]::NewGuid()).txt"
+    try {
+        Start-Process $file -ArgumentList $arguments -Credential $cred -LoadUserProfile -WorkingDirectory C:\kc9kci -RedirectStandardOutput $o -RedirectStandardError "$o.err" -WindowStyle Hidden -Wait -ErrorAction Stop
+    } catch { Write-Host "  as kc9kci: $_" }
+    $text = "$(Get-Content $o -Raw -ErrorAction SilentlyContinue)$(Get-Content "$o.err" -Raw -ErrorAction SilentlyContinue)"
+    Write-Host "  as kc9kci: $file $arguments"
+    Write-Host $text
+    $text
+}
 K strict on | Out-Host
 K start ci-block --for 3m --yes | Out-Host
-Start-Sleep -Seconds 12
+$lockedAt = Get-Date
+$during = & $members
+for ($i = 0; $i -lt 15 -and ($during | Where-Object { $_ -notlike '*-500' }); $i++) { Start-Sleep -Seconds 2; $during = & $members }
+Write-Host "  Administrators during strict mode: $($during -join ', ')"
+Check 'strict mode: every account but the built-in Administrator leaves Administrators' { -not ($during | Where-Object { $_ -notlike '*-500' }) }
+Check 'strict mode: the built-in Administrator is turned off' { -not (Get-LocalUser -Name $builtin.Name).Enabled }
+$groups = AsCi "$env:SystemRoot\System32\whoami.exe" @('/groups')
+Check "strict mode: an administrator's new sign-in has no Administrators group" { $groups -match 'S-1-5-' -and $groups -notmatch [regex]::Escape($adminsSid) }
+$forwarded = AsCi $k @('block', 'info', 'ci-block')
+Check 'strict mode: an account it took out still runs kc9k through the pipe' { $forwarded -match 'example\.com' }
 $hosts = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
-$wrote = $true
-try { Add-Content -Path $hosts -Value '# kc9k test' -ErrorAction Stop } catch { $wrote = $false }
-Check 'strict mode: an administrator can not write the hosts file' { -not $wrote }
+AsCi "$env:SystemRoot\System32\cmd.exe" @('/c', "echo # kc9kci>>`"$hosts`"") | Out-Null
+Check 'strict mode: an administrator taken out can not write the hosts file' { (Get-Content $hosts -Raw) -notmatch 'kc9kci' }
 Check 'strict mode: the service still writes the hosts file (the block is in it)' { (Get-Content $hosts -Raw) -match 'example\.com' }
-reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Services\kc9k' /v KC9KTest /d x /f 2>$null | Out-Null
-Check "strict mode: an administrator can not change the service's registry key" { $LASTEXITCODE -ne 0 }
+Add-LocalGroupMember -SID $adminsSid -Member kc9kci
+$back = $true
+for ($i = 0; $i -lt 15 -and $back; $i++) { Start-Sleep -Seconds 2; $back = (& $members) -contains $ciSid }
+Check 'strict mode: an account put in Administrators during it is taken out within a cycle' { -not $back }
 
-# Strict mode: Windows' ways to SYSTEM, privileges, accounts (W20-W22).
-sc.exe create kc9kci binPath= "$env:SystemRoot\System32\cmd.exe /c exit" | Out-Host
-$created = $LASTEXITCODE -eq 0
-if ($created) { sc.exe delete kc9kci | Out-Null }
-Check 'strict mode: an administrator can not create a service' { -not $created }
-sc.exe config Spooler start= demand | Out-Host
-Check "strict mode: an administrator can not reconfigure another service" { $LASTEXITCODE -ne 0 }
-reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Services\Spooler' /v KC9KTest /d x /f 2>$null | Out-Null
-Check "strict mode: an administrator can not write the Services key tree" { $LASTEXITCODE -ne 0 }
-Check 'strict mode: Windows Installer is off' { (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer' -ErrorAction SilentlyContinue).DisableMSI -eq 2 }
-$priv = whoami.exe /priv | Out-String
-Write-Host $priv
-Check "strict mode: people's programs lose the backup, restore, debug and take-ownership privileges" { $priv -notmatch 'SeBackupPrivilege|SeRestorePrivilege|SeDebugPrivilege|SeTakeOwnershipPrivilege' }
-New-Item -ItemType Directory -Force 'C:\kc9kci' | Out-Null
+# Strict mode: virtual machines and people's own programs (W24, W25).
 Copy-Item "$env:SystemRoot\System32\PING.EXE" 'C:\kc9kci\VirtualBoxVM.exe'
 $vm = Start-Process 'C:\kc9kci\VirtualBoxVM.exe' -ArgumentList '-n', '120', '127.0.0.1' -WindowStyle Hidden -PassThru
 # W24: a real WSL distribution where the workflow installed one.
 $distro = (wsl.exe -l -q 2>$null | ForEach-Object { ($_ -replace "`0", '').Trim() } | Where-Object { $_ } | Select-Object -First 1)
 $wsl = $null
 if ($distro) { Write-Host "  WSL distribution: $distro"; $wsl = Start-Process wsl.exe -ArgumentList '-d', $distro, '-e', 'sleep', '300' -WindowStyle Hidden -PassThru }
-net.exe user kc9kci 'Kc9k-ci-1!x' /add | Out-Host
-schtasks.exe /Create /TN kc9kci /TR "$env:SystemRoot\System32\cmd.exe /c exit" /SC ONCE /ST 23:59 /RU SYSTEM /F 2>&1 | Out-Host
-$taskRefused = $LASTEXITCODE -ne 0
-try { Set-WmiInstance -Namespace root/subscription -Class CommandLineEventConsumer -Arguments @{ Name = 'kc9kci'; CommandLineTemplate = 'cmd /c exit' } -ErrorAction Stop | Out-Null; $wmiRefused = $false } catch { Write-Host "  $_"; $wmiRefused = $true }
 Start-Sleep -Seconds 40
 Check 'strict mode: a virtual machine program is closed' { $vm.HasExited }
 if ($wsl) {
@@ -182,9 +203,6 @@ Write-Host "  from cmd: exit $LASTEXITCODE"
 Write-Host "  from this (older) shell: started $started"
 Check "strict mode: a program in your Downloads folder doesn't start from a new process or cmd (Software Restriction Policies)" { $fresh -like 'refused*' -and $LASTEXITCODE -ne 0 }
 Check "strict mode: Docker's engine is stopped (where installed)" { -not (Get-Service docker -ErrorAction SilentlyContinue) -or (Get-Service docker).Status -ne 'Running' }
-Check 'strict mode: an account made meanwhile is turned off' { -not (Get-LocalUser kc9kci -ErrorAction SilentlyContinue).Enabled }
-Check 'strict mode: a task as SYSTEM is refused, or deleted within a cycle' { $taskRefused -or -not (schtasks.exe /Query /TN kc9kci 2>$null) }
-Check 'strict mode: a WMI event consumer is refused, or deleted within a cycle' { $wmiRefused -or -not (Get-WmiObject -Namespace root/subscription -Class CommandLineEventConsumer -Filter "Name='kc9kci'") }
 
 # Tamper protection "block time and date changes" during a lock: the Date
 # and Time control panel is closed (SPEC §6 2026-12-05; Settings' Date &
@@ -202,25 +220,18 @@ Check 'tamper clock: the Date and Time control panel is closed during a lock' { 
 # Uninstall is refused while a block is locked.
 K uninstall 2>&1 | Out-Host
 Check 'uninstall is refused while locked' { $LASTEXITCODE -ne 0 -and (Get-Service kc9k -ErrorAction SilentlyContinue) }
-Start-Sleep -Seconds 105
+$left = 190 - ((Get-Date) - $lockedAt).TotalSeconds
+if ($left -gt 0) { Start-Sleep -Seconds ([int]$left) }
 K stop ci-block | Out-Host
-$wrote = $false
-for ($i = 0; $i -lt 30 -and -not $wrote; $i++) {
-    Start-Sleep -Seconds 2
-    try { Add-Content -Path $hosts -Value '# kc9k test' -ErrorAction Stop; $wrote = $true } catch { }
-}
-Check 'after the lock the hosts file is writable again' { $wrote }
-sc.exe create kc9kci binPath= "$env:SystemRoot\System32\cmd.exe /c exit" | Out-Null
-Check 'after the lock an administrator can create a service again' { $LASTEXITCODE -eq 0 }
-sc.exe delete kc9kci | Out-Null
-$reconfigured = $false
-for ($i = 0; $i -lt 75 -and -not $reconfigured; $i++) { sc.exe config Spooler start= auto | Out-Null; $reconfigured = $LASTEXITCODE -eq 0; if (-not $reconfigured) { Start-Sleep -Seconds 2 } }
-Check 'after the lock an administrator can reconfigure services again (put back beside the cycle)' { $reconfigured }
-Check 'after the lock Windows Installer is on again' { (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer' -ErrorAction SilentlyContinue).DisableMSI -ne 2 }
+$after = & $members
+for ($i = 0; $i -lt 30 -and ($before | Where-Object { $after -notcontains $_ }); $i++) { Start-Sleep -Seconds 2; $after = & $members }
+Write-Host "  Administrators after: $($after -join ', ')"
+Check 'after the lock every account strict mode took out is back in Administrators' { -not ($before | Where-Object { $after -notcontains $_ }) }
+Check 'after the lock the built-in Administrator is as it was' { (Get-LocalUser -Name $builtin.Name).Enabled -eq $builtin.Enabled }
 Check "after the lock KC9K's Software Restriction Policies rules are gone" { -not (Get-ChildItem 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Safer\CodeIdentifiers\0\Paths' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '{4B43394B-*' }) }
-Check 'after the lock the account made meanwhile is on again' { (Get-LocalUser kc9kci -ErrorAction SilentlyContinue).Enabled }
+$groups = AsCi "$env:SystemRoot\System32\whoami.exe" @('/groups')
+Check "after the lock an administrator's new sign-in is in Administrators again" { $groups -match [regex]::Escape($adminsSid) }
 net.exe user kc9kci /delete | Out-Null
-schtasks.exe /Delete /TN kc9kci /F 2>$null | Out-Null
 K strict off | Out-Host
 K tamper clock off | Out-Host
 $out = K uninstall 2>&1 | Out-String

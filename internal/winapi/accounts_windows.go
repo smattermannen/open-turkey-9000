@@ -1,8 +1,8 @@
 package winapi
 
-// accounts_windows.go — the computer's local accounts (netapi32): the
-// Guest account for "close guest profiles" (ROADMAP W14) and accounts made
-// or turned on during strict mode (W22).
+// accounts_windows.go — the computer's local accounts and its
+// Administrators group (netapi32): the Guest account for "close guest
+// profiles" (ROADMAP W14), strict mode's no administrators (W60 (1)).
 
 import (
 	"fmt"
@@ -171,4 +171,58 @@ func LocalAccountSID(rid uint32) (string, error) {
 		return sid.String(), nil
 	}
 	return "", fmt.Errorf("no local account with ID %d", rid)
+}
+
+var (
+	procNetLocalGroupAddMembers = netapi32.NewProc("NetLocalGroupAddMembers")
+	procNetLocalGroupDelMembers = netapi32.NewProc("NetLocalGroupDelMembers")
+)
+
+// SetAdministratorsMember puts an account or group (by SID) in the
+// Administrators group, or takes it out (strict mode, ROADMAP W60 (1)).
+// Already a member, or already not one, is no error.
+func SetAdministratorsMember(sidText string, add bool) error {
+	const errMemberNotInAlias, errMemberInAlias = 1377, 1378
+	group, err := AdministratorsName()
+	if err != nil {
+		return err
+	}
+	g, err := windows.UTF16PtrFromString(group)
+	if err != nil {
+		return err
+	}
+	sid, err := windows.StringToSid(sidText)
+	if err != nil {
+		return err
+	}
+	member := struct{ sid *windows.SID }{sid} // LOCALGROUP_MEMBERS_INFO_0
+	proc, ok := procNetLocalGroupDelMembers, uintptr(errMemberNotInAlias)
+	if add {
+		proc, ok = procNetLocalGroupAddMembers, errMemberInAlias
+	}
+	r, _, _ := proc.Call(0, uintptr(unsafe.Pointer(g)), 0, uintptr(unsafe.Pointer(&member)), 1)
+	if r != 0 && r != ok {
+		return fmt.Errorf("%s %s: %w", map[bool]string{true: "NetLocalGroupAddMembers", false: "NetLocalGroupDelMembers"}[add], sidText, windows.Errno(r))
+	}
+	return nil
+}
+
+// BuiltinAdministrator is the computer's own Administrator account (RID
+// 500, which can't leave Administrators), with its SID.
+func BuiltinAdministrator() (Account, string, error) {
+	accounts, err := LocalAccounts()
+	if err != nil {
+		return Account{}, "", err
+	}
+	for _, a := range accounts {
+		if a.RID != 500 {
+			continue
+		}
+		sid, _, _, err := windows.LookupSID("", a.Name)
+		if err != nil {
+			return Account{}, "", err
+		}
+		return a, sid.String(), nil
+	}
+	return Account{}, "", fmt.Errorf("no built-in Administrator")
 }

@@ -65,7 +65,7 @@ its bypass prevention).
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §3.4, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
-| W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, strict mode, monk mode, GUI | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
+| W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, monk mode, GUI | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
 | W59 | Third reading of the Windows code (2026-12-05): devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
 | W60 | Windows made simpler (2026-12-05): strict mode = no administrators, time rights, monk mode by WFP, places leave Wi-Fi alone, Firefox by registry, one boot sync, challenge window only, task manager policies, brightness IOCTL, LibreWolf overrides off, remote debugging policy, GUI words and parsing in the CLI | §6 2026-12-05 (later), R-MONK-2, R-GUI-1, R-ESCAPE-1, R-LOCK-5, §3.8, §3.10, §4.6, §4.10 | windows-tamper, windows-layers, windows, gui-windows, gui, automation, device, browsers | agent, win-ci, win-vm, laptop |
 | W1 | Windows service and agent: the console's raw mode (goes with W60) | §3.13 | windows | win-vm |
@@ -413,15 +413,9 @@ items §3.1.
       whichever starts second (the recovery environment never back on);
       `displaybootmenu`/`bootmenupolicy` never put back; a failing
       `bcdedit` with no rollback; nothing put back each cycle.
-  - Strict mode (§3.8, §3.10):
-    - Go with W60 (1), not fixed here: every account turned off when
-      `winapi.LocalAccounts` failed; `RightsDone` set before the rights
-      went; 5 minutes to register a SYSTEM task under
-      `\Microsoft\Windows\`.
   - PowerShell's output read as UTF-8 (5.1 writes the console code page):
-    localized adapter names (monk mode's physical cut never acts) and WMI
-    consumers with non-ASCII names (never deleted). Both go with W60 (3)
-    and (1).
+    localized adapter names (monk mode's physical cut never acts). Goes
+    with W60 (3).
   - GUI locks (R-LOCK-6, R-LOCK-12):
     - `SettingsPage.LockSetting`, `Device.LockSchedule` and `ModeView`'s
       lock call `LockSpec.Waiting` without the locks already on (only
@@ -466,19 +460,6 @@ items §3.1.
   has. The bugs listed go with the code; W57–W59 point here for them:
   don't fix them there. With W57–W59, before more §4 work; one step per
   merge. (L)
-  1. Strict mode = no administrators (§3.8, principle 3). While it acts
-     every account leaves Administrators (the built-in Administrator,
-     which can't, is turned off), each person signed out once, announced
-     60 s ahead; put back when it ends. The pipe (`winsvc`
-     `isAdminToken`) also takes the accounts strict mode took out.
-     Removed: the deny entries (`lockdownTargets`, `lockdown.json`,
-     `LockdownRepairs`, the SDDL text work `withDeny`/`withoutACE`/
-     `canonACE`) and `applyStrictExtras` (service manager and service
-     DACLs, Task Scheduler, WMI consumers, token privileges, user rights,
-     accounts, `DisableMSI`, the 30 s heavy pass). Kept: Software
-     Restriction Policies, VMs closed. Bugs gone (W58): every account
-     turned off when `LocalAccounts` failed; `RightsDone` too early; the
-     Task Scheduler window; non-ASCII WMI consumers.
   2. *Block time and date changes* (§4.10): while anything is locked,
      people lose `SeTimeZonePrivilege` and `SeSystemtimePrivilege` (user
      rights of Users and Administrators; running tokens stripped as
@@ -957,14 +938,16 @@ needs it and the Linux tests prove nothing changed.
   screen, clip curves dragged.
 - [ ] `W5` Tamper protection against an administrator (L). Built, checked
   on `windows-latest` (service can't be stopped/changed/deleted,
-  watchdog task back, strict deny entries, uninstall refused while
-  locked). Unchecked (win-vm, `ci/windows_vm_test.ps1 -Reboots`): Safe
+  watchdog task back, strict mode's no administrators: an admin
+  account's new sign-in has none and still runs kc9k, uninstall refused
+  while locked). Unchecked (win-vm, `ci/windows_vm_test.ps1 -Reboots`): Safe
   Mode boot, no-escape and the recovery environment on a real boot,
-  takeown against strict mode, Reset this PC failing during a lock; W39's
+  strict mode's sign-out and refused elevation (`-AfterStrict`), Reset
+  this PC failing during a lock; W39's
   per-level claims rest on this. Time settings closed (SPEC §6
   2026-12-05): checked on `windows-latest` (Settings' Date & time page
   found and closed, Date and Time control panel ended during a lock);
-  replaced by W60 (2). Strict mode's deny entries: replaced by W60 (1).
+  replaced by W60 (2).
   Firmware lock: `W19`.
 - [ ] `W6` Circadian rhythm and wallpapers (M). Built; on
   `windows-latest`: dark mode, a wallpaper of the person's own reaching

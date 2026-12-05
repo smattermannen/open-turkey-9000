@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -149,18 +150,33 @@ func clientCaller(h windows.Handle) (Caller, error) {
 }
 
 // isAdminToken reports whether token's user is in Administrators, elevated
-// or not (UAC's filtered token holds the group for deny only).
+// or not (UAC's filtered token holds the group for deny only), or was
+// until strict mode took it out (ROADMAP W60 (1)): strict mode takes
+// Windows' administrator rights, not kc9k.
 func isAdminToken(token windows.Token) bool {
-	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
-	if err != nil {
-		return false
-	}
 	groups, err := token.GetTokenGroups()
 	if err != nil {
 		return false
 	}
+	var sids []string
+	if u, err := token.GetTokenUser(); err == nil {
+		sids = append(sids, u.User.Sid.String())
+	}
 	for _, g := range groups.AllGroups() {
-		if g.Sid.Equals(admins) {
+		sids = append(sids, g.Sid.String())
+	}
+	return adminSIDs(sids, platform.ReadStrictAdmins().Taken)
+}
+
+// administratorsSID is the Administrators group's (WinBuiltinAdministratorsSid).
+const administratorsSID = "S-1-5-32-544"
+
+// adminSIDs reports whether a token's SIDs (its user's and its groups')
+// make it an administrator's: Administrators among them, or an account or
+// group strict mode took out of it (taken).
+func adminSIDs(sids, taken []string) bool {
+	for _, s := range sids {
+		if s == administratorsSID || slices.Contains(taken, s) {
 			return true
 		}
 	}

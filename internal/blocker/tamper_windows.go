@@ -12,13 +12,10 @@ package blocker
 //     Safe Mode registration (it runs in Safe Mode too) and the SYSTEM
 //     watchdog task that starts it again are checked each cycle; KC9K's
 //     folders keep their security.
-//   - Strict mode (ApplyLockdown, while anything is locked): deny entries
-//     for Administrators on what would stop KC9K: the service's registry
-//     key, the hosts file, the browsers' policy keys, Safe Mode's
-//     registration, the boot configuration (BCD) and the recovery
-//     environment's configuration; the originals are kept and put back
-//     when the lock ends. People's own programs (run from their profile
-//     or a removable drive) are closed, as noexec does on Linux.
+//   - Strict mode (ApplyLockdown, while anything is locked): no
+//     administrators (strict_windows.go); people's own programs (run from
+//     their profile or a removable drive) refused and closed, as noexec
+//     does on Linux.
 //   - No-escape (ApplyBootLock): the recovery environment off, automatic
 //     repair off, the boot menu hidden; undone by RemoveBootLock.
 // Nothing here hides from Windows Defender or any security software.
@@ -55,32 +52,6 @@ const (
 	dataSDDL    = "O:SYG:SYD:P(A;OICI;FA;;;SY)"
 	programSDDL = "O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BA)(A;OICI;0x1200a9;;;BU)"
 )
-
-// Deny entries strict mode adds. Not for Administrators: LocalSystem's
-// token holds that group too, and the service would deny itself. A person's
-// programs carry how they signed in instead (Interactive at the screen,
-// Network over SSH or remote PowerShell, Batch for scheduled tasks); a
-// service never does. On files and folders: writing, deleting, and
-// changing permissions or owner; on registry keys: setting values, adding
-// keys, deleting, and changing permissions or owner.
-var denyWho = []string{"IU", "NU", "S-1-5-3"}
-
-// denyACEs are the deny entries for one kind of object: "dir", "file" or
-// "key".
-func denyACEs(kind string) []string {
-	flags, mask := "OICI", "0xd0156"
-	switch kind {
-	case "file":
-		flags = ""
-	case "key":
-		flags, mask = "CI", "0xd0006"
-	}
-	var out []string
-	for _, who := range denyWho {
-		out = append(out, "(D;"+flags+";"+mask+";;;"+who+")")
-	}
-	return out
-}
 
 // watchdogTask is the scheduled task that starts the service again.
 const watchdogTask = `\KC9K\Watchdog`
@@ -162,7 +133,7 @@ func GuardService() []string {
 		}
 	}
 	for path, sddl := range map[string]string{platform.DataDir: dataSDDL, platform.InstallDir: programSDDL} {
-		if cur, err := pathSecurity(path, false); err == nil && !sameSecurity(cur, sddl) && !lockdownActive() {
+		if cur, err := pathSecurity(path, false); err == nil && !sameSecurity(cur, sddl) && !legacyDeniesLeft() {
 			note("the permissions of "+path, SetPathSecurity(path, sddl))
 		}
 	}
@@ -250,35 +221,6 @@ func setSecurity(path string, key bool, sddl string) error {
 	return windows.SetNamedSecurityInfo(path, kind, info, owner, group, dacl, nil)
 }
 
-// withDeny adds ace at the start of sddl's DACL (deny entries come first),
-// keeping only the explicit entries: inherited ones come back by
-// themselves.
-func withDeny(sddl, ace string) string {
-	i := strings.Index(sddl, "D:")
-	if i < 0 {
-		return sddl + "D:" + ace
-	}
-	rest := sddl[i+2:]
-	flags := ""
-	for len(rest) > 0 && rest[0] != '(' && rest[0] != 'S' {
-		flags += rest[:1]
-		rest = rest[1:]
-	}
-	end := strings.Index(rest, "S:")
-	dacl, sacl := rest, ""
-	if end >= 0 {
-		dacl, sacl = rest[:end], rest[end:]
-	}
-	var kept []string
-	canon := canonACE(ace)
-	for _, a := range splitACEs(dacl) {
-		if !strings.Contains(strings.SplitN(a, ";", 3)[1], "ID") && a != ace && a != canon {
-			kept = append(kept, a)
-		}
-	}
-	return sddl[:i] + "D:" + flags + ace + strings.Join(kept, "") + sacl
-}
-
 func splitACEs(dacl string) []string {
 	var out []string
 	for len(dacl) > 0 && dacl[0] == '(' {
@@ -291,220 +233,6 @@ func splitACEs(dacl string) []string {
 	}
 	return out
 }
-
-// canonACE is ace as Windows prints it back (rights in letters where they
-// have them: 0xd0156 reads DCLCRPDTCRSDWDWO), so entries compare.
-func canonACE(ace string) string {
-	sd, err := windows.SecurityDescriptorFromString("D:" + ace)
-	if err != nil {
-		return ace
-	}
-	out := sd.String()
-	if i := strings.Index(out, "D:"); i >= 0 {
-		out = out[i+2:]
-	}
-	if i := strings.IndexByte(out, '('); i >= 0 {
-		out = out[i:]
-	}
-	return out
-}
-
-// lockdownTarget is one object strict mode denies administrators.
-type lockdownTarget struct {
-	Path string `json:"path"`
-	Key  bool   `json:"key"`
-	SDDL string `json:"sddl"` // its security before, to put back
-}
-
-// lockdownPath keeps strict mode's targets and their old security.
-var lockdownPath = filepath.Join(platform.DataDir, "lockdown.json")
-
-var lockdownMu sync.Mutex
-
-func lockdownActive() bool {
-	_, err := os.Stat(lockdownPath)
-	return err == nil
-}
-
-// lockdownTargets are what strict mode denies administrators.
-func lockdownTargets() []lockdownTarget {
-	var out []lockdownTarget
-	add := func(path string, key bool) { out = append(out, lockdownTarget{Path: path, Key: key}) }
-	// The whole Services tree (W20): a service's ImagePath written there
-	// runs as SYSTEM at the next boot. Windows Installer's policy key too.
-	for _, k := range []string{`SYSTEM\CurrentControlSet\Services\` + serviceName, `SYSTEM\CurrentControlSet\Services`,
-		`SYSTEM\CurrentControlSet\Control\SafeBoot`, `BCD00000000`, msiPolicyKey, saferKey} {
-		add(`MACHINE\`+k, true)
-	}
-	for _, b := range chromiumBrowsers {
-		add(`MACHINE\`+b.key, true)
-	}
-	add(hostsPath, false)
-	add(filepath.Join(systemRoot(), "System32", "Recovery", "ReAgent.xml"), false)
-	add(platform.InstallDir, false)
-	for _, dir := range firefoxInstallDirs() {
-		add(filepath.Join(dir, "distribution"), false)
-	}
-	return out
-}
-
-// LockdownRepairs counts deny entries strict mode had to put back (an
-// administrator removed them); enforce reads and resets it.
-var LockdownRepairs struct {
-	sync.Mutex
-	What []string
-}
-
-// ApplyLockdown puts strict mode's deny entries in place, and back where
-// they were removed (user is Linux's; unused here).
-func ApplyLockdown(user string) error {
-	lockdownMu.Lock()
-	defer lockdownMu.Unlock()
-	saved := map[string]lockdownTarget{}
-	if data, err := os.ReadFile(lockdownPath); err == nil {
-		var list []lockdownTarget
-		_ = json.Unmarshal(data, &list)
-		for _, t := range list {
-			saved[t.Path] = t
-		}
-	}
-	fresh := len(saved) == 0
-	var list []lockdownTarget
-	var firstErr error
-	for _, t := range lockdownTargets() {
-		cur, err := pathSecurity(t.Path, t.Key)
-		if err != nil {
-			continue // not there (no Brave policy key, say)
-		}
-		kind := "dir"
-		if t.Key {
-			kind = "key"
-		} else if info, err := os.Stat(t.Path); err == nil && !info.IsDir() {
-			kind = "file"
-		}
-		if old, ok := saved[t.Path]; ok {
-			t.SDDL = old.SDDL
-		} else {
-			t.SDDL = cur
-		}
-		list = append(list, t)
-		next := cur
-		for _, ace := range denyACEs(kind) {
-			if !strings.Contains(next, canonACE(ace)) {
-				next = withDeny(next, ace)
-			}
-		}
-		if next == cur {
-			continue
-		}
-		if err := setSecurity(t.Path, t.Key, next); err != nil {
-			if firstErr == nil {
-				firstErr = fmt.Errorf("deny %s: %w", t.Path, err)
-			}
-			continue
-		}
-		if !fresh {
-			LockdownRepairs.Lock()
-			LockdownRepairs.What = append(LockdownRepairs.What, "strict mode's protection of "+t.Path)
-			LockdownRepairs.Unlock()
-		}
-	}
-	data, _ := json.Marshal(list)
-	if err := os.WriteFile(lockdownPath, data, 0o600); err != nil && firstErr == nil {
-		firstErr = err
-	}
-	if repaired := applyStrictExtras(); len(repaired) > 0 {
-		LockdownRepairs.Lock()
-		LockdownRepairs.What = append(LockdownRepairs.What, repaired...)
-		LockdownRepairs.Unlock()
-	}
-	return firstErr
-}
-
-// RemoveLockdown takes strict mode's deny entries out again. It removes
-// only its own entries from the security as it is now (an install or
-// Windows may have changed the rest meanwhile); the security found at the
-// start is kept in the state file for a person to compare.
-func RemoveLockdown() error {
-	lockdownMu.Lock()
-	defer lockdownMu.Unlock()
-	// Software Restriction Policies go first (what follows runs
-	// PowerShell); then strict mode's extras, on their own: one that can't
-	// be put back (logged, tried again next cycle) never keeps the deny
-	// entries on.
-	if err := removeSRP(); err != nil {
-		log.Printf("strict: software restriction policies: %v", err)
-	}
-	_ = removeStrictExtras()
-	data, err := os.ReadFile(lockdownPath)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	var list []lockdownTarget
-	_ = json.Unmarshal(data, &list)
-	var firstErr error
-	for _, t := range list {
-		cur, err := pathSecurity(t.Path, t.Key)
-		if err != nil {
-			continue // gone
-		}
-		next := cur
-		for _, kind := range []string{"dir", "file", "key"} {
-			for _, ace := range denyACEs(kind) {
-				next = withoutACE(next, ace)
-			}
-		}
-		// Entries of the first build (for Administrators, which denied
-		// the service too).
-		for _, ace := range []string{"(D;OICI;0xd0156;;;BA)", "(D;;0xd0156;;;BA)", "(D;CI;0xd0006;;;BA)"} {
-			next = withoutACE(next, ace)
-		}
-		if next == cur {
-			continue
-		}
-		if err := setSecurity(t.Path, t.Key, next); err != nil && firstErr == nil {
-			firstErr = fmt.Errorf("restore %s: %w", t.Path, err)
-		}
-	}
-	if firstErr != nil {
-		return firstErr
-	}
-	return os.Remove(lockdownPath)
-}
-
-// withoutACE removes ace from sddl's DACL, and the inherited entries
-// (they come back by themselves).
-func withoutACE(sddl, ace string) string {
-	canon := canonACE(ace)
-	if !strings.Contains(sddl, ace) && !strings.Contains(sddl, canon) {
-		return sddl
-	}
-	i := strings.Index(sddl, "D:")
-	rest := sddl[i+2:]
-	flags := ""
-	for len(rest) > 0 && rest[0] != '(' && rest[0] != 'S' {
-		flags += rest[:1]
-		rest = rest[1:]
-	}
-	end := strings.Index(rest, "S:")
-	dacl, sacl := rest, ""
-	if end >= 0 {
-		dacl, sacl = rest[:end], rest[end:]
-	}
-	var kept []string
-	for _, a := range splitACEs(dacl) {
-		if !strings.EqualFold(a, ace) && a != canon && !strings.Contains(strings.SplitN(a, ";", 3)[1], "ID") {
-			kept = append(kept, a)
-		}
-	}
-	return sddl[:i] + "D:" + flags + strings.Join(kept, "") + sacl
-}
-
-// LockdownInstalled reports whether strict mode's deny entries are on.
-func LockdownInstalled() bool { return lockdownActive() }
 
 // SafeModeBoot reports whether Windows was started in Safe Mode (with or
 // without networking): Windows writes SafeBoot\Option only then. A

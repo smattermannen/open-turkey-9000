@@ -88,10 +88,10 @@ var agentRestarts int64
 func guardPlatform(d *db.DB, trusted int64) {
 	var fixed []string
 	fixed = append(fixed, blocker.GuardService()...)
-	blocker.LockdownRepairs.Lock()
-	fixed = append(fixed, blocker.LockdownRepairs.What...)
-	blocker.LockdownRepairs.What = nil
-	blocker.LockdownRepairs.Unlock()
+	blocker.StrictRepairs.Lock()
+	fixed = append(fixed, blocker.StrictRepairs.What...)
+	blocker.StrictRepairs.What = nil
+	blocker.StrictRepairs.Unlock()
 	if m := winagent.Default; m != nil {
 		if n := m.Restarts.Load(); n > agentRestarts {
 			agentRestarts = n

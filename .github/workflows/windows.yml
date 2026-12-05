@@ -60,6 +60,9 @@ jobs:
         run: |
           CGO_ENABLED=0 go build ./...
           CGO_ENABLED=0 go build -o kc9k.exe ./cmd/kc9k
+          # The service checks' strict mode must not sign out the runner's
+          # session (internal/blocker/strict_ci_windows.go).
+          CGO_ENABLED=0 go build -tags kc9kci -o kc9k-ci.exe ./cmd/kc9k
       - name: Vet
         if: env.FILTERED != 'true'
         shell: bash
@@ -77,7 +80,7 @@ jobs:
         if: env.FILTERED != 'true' || contains(inputs.ps1, 'desktop')
         timeout-minutes: 15
         # Before the service checks: their strict mode takes this
-        # account's restore privilege, which a reinstall needs.
+        # account out of Administrators.
         shell: pwsh
         run: pwsh ci/windows_desktop_test.ps1 (Resolve-Path kc9k.exe)
       - name: Soak, short (W50-W52; ci/windows_soak_test.ps1)
@@ -128,14 +131,14 @@ jobs:
         if: env.FILTERED != 'true' || contains(inputs.ps1, 'service')
         timeout-minutes: 12
         shell: pwsh
-        run: pwsh ci/windows_service_test.ps1 (Resolve-Path kc9k.exe)
+        run: pwsh ci/windows_service_test.ps1 (Resolve-Path kc9k-ci.exe)
       - name: Service log
         if: always()
         shell: pwsh
         run: |
           $log = Join-Path $env:ProgramData 'kc9k\kc9k.log'
-          # Copied by a SYSTEM task: strict mode took this account's
-          # take-ownership privilege for the rest of the job.
+          # Copied by a SYSTEM task: the service checks may leave this
+          # account outside Administrators when they fail.
           $copy = Join-Path $env:RUNNER_TEMP 'kc9k.log'
           schtasks.exe /Create /TN kc9klog /RU SYSTEM /SC ONCE /ST 23:59 /F /TR "cmd /c copy /y $log $copy && icacls $copy /grant Everyone:R" | Out-Null
           schtasks.exe /Run /TN kc9klog | Out-Null

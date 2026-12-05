@@ -83,6 +83,10 @@
   `winapi` (Win32 x/sys lacks), `winsvc` (command pipe), `winagent`;
   `cli/windows_windows.go` (`service`, `agent`, `install`, `uninstall`,
   `finish-uninstall`; `forwardIfNeeded` first in `Execute`).
+- Service control loop (`kc9kService.Execute`) never waits on work
+  (W57, `cli/servicehooks.go`, tested on Linux): the sleep hook runs
+  beside it, one at a time, ended after 20 s; stop and the upgrade
+  restart (kc9k.exe replaced) both wait ≤ 10 s for the cycle to end.
 - Local commands (`service`, `agent`, `install`, `finish-uninstall`,
   `watchdog`) skip access passwords (they can't read the SYSTEM-only DB).
 - Wording (W16): `rewordForWindows` swaps Linux names via
@@ -101,7 +105,11 @@
   held by another process (an upgrade's old one) or a failed accept is
   logged once per run of failures and retried after 250 ms doubling to
   5 s (`retry.go`) until stop; `ci/windows_service_test.ps1` holds the
-  pipe across install, then lets go. Caller via `ImpersonateNamedPipeClient` (SID,
+  pipe across install, then lets go. W57: whenever none of the
+  listener's instances is open, the next is made with
+  `FILE_FLAG_FIRST_PIPE_INSTANCE` (a name taken meanwhile is refused, not
+  joined); a command's last frames are flushed for at most 5 s
+  (`FlushWithin`), so a client that never reads frees its slot. Caller via `ImpersonateNamedPipeClient` (SID,
   RID as uid, name, session; Administrators only). Child `kc9k.exe <args>`
   as LocalSystem, env minus `KC9K_*` plus
   `KC9K_CALLER_SID/_UID/_USER/_SESSION/_TOKEN` (inherited impersonation

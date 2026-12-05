@@ -6,6 +6,7 @@ package cli
 // Linux.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -88,6 +89,9 @@ func logToFile() {
 // kc9kService is the service: the daemon's cycle, the pipe, the agents.
 type kc9kService struct{}
 
+// sleepHook runs the sleep hook beside the service's control loop.
+var sleepHook = backgroundHook{name: "the sleep hook"}
+
 func (kc9kService) Execute(args []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}
 	stop := make(chan struct{})
@@ -117,22 +121,25 @@ func (kc9kService) Execute(args []string, requests <-chan svc.ChangeRequest, sta
 				const pbtAPMSuspend = 4
 				if c.EventType == pbtAPMSuspend && blocker.SleepHookOn() {
 					// The sleep hook (R-MODE-5): the wallpaper default
-					// before sleep; Windows waits a little for it.
-					if self, err := os.Executable(); err == nil {
-						out, err := exec.Command(self, "wallpaper", "before-sleep").CombinedOutput()
+					// before sleep, beside this loop and bounded (W57):
+					// Windows has its answer already, and a hung agent
+					// must not hold up stop or the next power event.
+					sleepHook.start(sleepHookLimit, func(ctx context.Context) error {
+						self, err := os.Executable()
 						if err != nil {
-							log.Printf("service: before sleep: %v: %s", err, out)
+							return err
 						}
-					}
+						out, err := exec.CommandContext(ctx, self, "wallpaper", "before-sleep").CombinedOutput()
+						if err != nil {
+							return fmt.Errorf("before sleep: %w: %s", err, out)
+						}
+						return nil
+					})
 				}
 			case svc.Stop, svc.Shutdown:
 				log.Printf("service: asked to stop (%v)", c.Cmd)
 				status <- svc.Status{State: svc.StopPending}
-				close(stop)
-				select {
-				case <-done:
-				case <-time.After(10 * time.Second):
-				}
+				stopCycle(stop, done, cycleStopLimit)
 				return false, 0
 			}
 		case err := <-done:
@@ -142,8 +149,10 @@ func (kc9kService) Execute(args []string, requests <-chan svc.ChangeRequest, sta
 			if now := programStamp(); now != program {
 				// An upgrade replaced kc9k.exe: exit as a failure so
 				// Windows starts the new one.
+				// The running cycle ends first (W57).
 				log.Printf("service: kc9k.exe was replaced; restarting")
-				close(stop)
+				status <- svc.Status{State: svc.StopPending}
+				stopCycle(stop, done, cycleStopLimit)
 				return false, 1
 			}
 		}

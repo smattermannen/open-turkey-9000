@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/smattermannen/kc9k/internal/platform"
@@ -37,6 +38,9 @@ const pipeSDDL = "D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;0x12019b;;;AU)"
 
 // maxCommands bounds the commands running at once.
 const maxCommands = 32
+
+// flushLimit bounds the wait for a client to read a command's last output.
+const flushLimit = 5 * time.Second
 
 // refusedForwards are commands that never run through the pipe: they are
 // the service, the agent, or install the service.
@@ -103,7 +107,9 @@ func Serve(stop <-chan struct{}) error {
 		go func() {
 			defer func() { <-slots }()
 			defer conn.Close()
-			defer windows.FlushFileBuffers(conn.Handle())
+			// The client's last frames read, but no longer than
+			// flushLimit: one that never reads must not keep its slot.
+			defer conn.FlushWithin(flushLimit)
 			handle(conn, conn.Handle())
 		}()
 	}

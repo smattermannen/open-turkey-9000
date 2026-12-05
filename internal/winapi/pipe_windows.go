@@ -19,6 +19,7 @@ import (
 type PipeConn struct {
 	h         windows.Handle
 	closeOnce sync.Once
+	onClose   func() // a server end: its listener counts it no more
 }
 
 // NewPipeConn wraps h, opened with FILE_FLAG_OVERLAPPED.
@@ -100,15 +101,43 @@ func (p *PipeConn) Connect() error {
 
 func (p *PipeConn) Close() error {
 	var err error
-	p.closeOnce.Do(func() { err = windows.CloseHandle(p.h) })
+	p.closeOnce.Do(func() {
+		err = windows.CloseHandle(p.h)
+		if p.onClose != nil {
+			p.onClose()
+		}
+	})
 	return err
+}
+
+// ErrFlushTimeout is FlushWithin's answer when the client did not read in
+// time.
+var ErrFlushTimeout = errors.New("the pipe's client did not read what was written")
+
+// FlushWithin waits up to limit for the client to read everything written
+// (FlushFileBuffers), then stops waiting (W57: a client that never reads
+// held its server's slot for ever). After ErrFlushTimeout the caller
+// closes the connection.
+func (p *PipeConn) FlushWithin(limit time.Duration) error {
+	done := make(chan error, 1)
+	go func() { done <- windows.FlushFileBuffers(p.h) }()
+	t := time.NewTimer(limit)
+	defer t.Stop()
+	select {
+	case err := <-done:
+		return err
+	case <-t.C:
+		_ = windows.CancelIoEx(p.h, nil)
+		return ErrFlushTimeout
+	}
 }
 
 // Listener makes server ends of one pipe name.
 type Listener struct {
-	name  *uint16
-	sa    *windows.SecurityAttributes
-	first bool
+	name *uint16
+	sa   *windows.SecurityAttributes
+	mu   sync.Mutex
+	live int // server ends of ours open (waiting or connected)
 }
 
 // Listen prepares server ends of name with the security descriptor sddl.
@@ -123,24 +152,36 @@ func Listen(name, sddl string) (*Listener, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Listener{name: n, first: true,
+	return &Listener{name: n,
 		sa: &windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}}, nil
 }
 
-// Accept makes a new instance and waits for a client on it.
+// Accept makes a new instance and waits for a client on it. Whenever none
+// of ours is open (the first, or all closed after a failed Connect or the
+// last command), the instance must be the pipe's first (W57): the name
+// may have been taken in between, and joining another's pipe would let it
+// answer in KC9K's place.
 func (l *Listener) Accept() (*PipeConn, error) {
 	flags := uint32(windows.PIPE_ACCESS_DUPLEX | windows.FILE_FLAG_OVERLAPPED)
-	if l.first {
+	l.mu.Lock()
+	if l.live == 0 {
 		flags |= windows.FILE_FLAG_FIRST_PIPE_INSTANCE
 	}
 	h, err := windows.CreateNamedPipe(l.name, flags,
 		windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT|windows.PIPE_REJECT_REMOTE_CLIENTS,
 		windows.PIPE_UNLIMITED_INSTANCES, 64<<10, 64<<10, 0, l.sa)
 	if err != nil {
+		l.mu.Unlock()
 		return nil, err
 	}
-	l.first = false
+	l.live++
+	l.mu.Unlock()
 	c := NewPipeConn(h)
+	c.onClose = func() {
+		l.mu.Lock()
+		l.live--
+		l.mu.Unlock()
+	}
 	if err := c.Connect(); err != nil {
 		c.Close()
 		return nil, err

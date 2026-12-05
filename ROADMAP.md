@@ -392,17 +392,6 @@ items §3.1.
       list partly empty.
   - Installer (§4.11): uninstall leaves the "Open at sign-in" shortcut in
     the Startup folder.
-  - Service (principle 1; Core):
-    - The sleep hook runs `wallpaper before-sleep` inside the service's
-      control loop with no timeout: a hung agent blocks stop and power
-      events.
-    - The upgrade check does `close(stop); return` without waiting for the
-      running cycle.
-    - `winsvc` `handle` defers `FlushFileBuffers` with no limit: a client
-      that doesn't read holds a pipe slot.
-    - `winapi.PipeConn.Accept`: after a failed Connect, later instances are
-      made without `FILE_FLAG_FIRST_PIPE_INSTANCE` (a squatted name; only
-      denial of service, clients check the server's PID).
   Done when: each is fixed with a test (`Kc9k.Tests`, a UI Automation test
   for the dialogs, Go tests for the service) and `windows/gui/check.sh`,
   `make check` and a filtered Windows run pass.

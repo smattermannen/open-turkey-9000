@@ -66,6 +66,7 @@ its bypass prevention).
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §3.4, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
 | W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, strict mode, monk mode, GUI | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
+| W59 | Third reading of the Windows code (2026-12-05): clock guard across restarts, devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
 | W1 | Windows service and agent: the console's raw mode | §3.13 | windows | win-vm |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
 | W3 | Windows apps and desktop: notifications, challenge window on a real keyboard, lock freeze | §3.1, §3.7, §3.8, §4.8, §4.13, R-LOCK-5 | windows-layers | win-vm, laptop |
@@ -496,6 +497,76 @@ items §3.1.
   fields and `Waiting`) and `windows/gui/check.sh`, `make check` and a
   filtered Windows run pass; the recovery environment and the challenge
   window on a Windows VM.
+
+- [ ] `W59` **A third reading of the Windows code, 2026-12-05** (what W57
+  and W58 left: `clockguard_windows.go`, `browser_windows.go`,
+  `extguard_windows.go`, `apps_windows.go`, `desktop_windows.go`,
+  `librewolfprefs_windows.go`, `winagent/desktop_windows.go`; none run on
+  Windows; Chrome's policy values checked against its policy list). Fix
+  with W57 and W58, before more §4 work. (M)
+  - Clock guard (§4.10 tamper clock, §3.10): `clock-guard.json` keeps
+    wall clock minus `DurationSinceBoot` and has no boot ID. A restart
+    (not Fast Startup) resets the boot clock, so the offset jumps by the
+    last session plus the time off. When internet time can't be had (the
+    service starts before the network; monk mode's WFP cut blocks the
+    service too; offline) `SyncClockGuard` sets the clock back by that
+    much, counted as tamper. Most restarts during a lock with the tamper
+    clock on set the clock days back and count a bypass. Take a new
+    reference on a new boot (`db` boot ID) and judge only within a boot.
+  - Chrome's developer tools (§3.13, `block-devtools`): `chromeSetupFor`
+    (and Linux's `chromeSetupPolicy`) writes `DeveloperToolsAvailability`
+    1 when `block-devtools` is off, commented "not on extensions installed
+    by policy". 1 is `DeveloperToolsAllowed`: the developer tools open on
+    KC9K's force-installed extension too (its worker, its storage and
+    rules). 0 is the value meant. Chrome, Chromium, Edge, Brave, Vivaldi.
+  - Extension guard (§3.13): `isBrowserProc` returns false for a
+    program named `thunderbird`, `betterbird` or `msedgewebview2` before
+    anything else is looked at. A portable Chrome or Firefox renamed to
+    one of those is never a browser, so it runs without the extension.
+    `browserVerdicts` keeps each path's verdict for the service's life:
+    a file replaced at a path judged "not a browser" (a portable browser
+    copied over a harmless program) is never judged again.
+  - Names of Windows' programs (§3.8 Frozen Chicken, §3.1 titles):
+    `systemProgram` takes any process named like one of
+    `essentialWindowsApps` (`dwm`, `svchost`, `explorer`, `kc9k`...) as
+    Windows' own, wherever it is (`matchProgram` and `sessionCritical`
+    check the folder too). A program renamed `dwm.exe` in Downloads
+    stays open through Frozen Chicken's allowed-apps-only
+    (`CloseAllExcept`) and is never closed by `TitleGuard`. One renamed
+    `explorer.exe` is taken as the file manager: asked to close, never
+    closed.
+  - Command lines over about 4,090 characters (§3.1 scripts, §3.10
+    remote control): `commandLine` asks `NtQueryInformationProcess` with
+    an 8 KB buffer and doesn't retry with the length it is told, so a
+    padded command line reads as none. Then a blocked script run by
+    `python`/`node`/`wscript` isn't matched (`procScript`), a fetch tool
+    naming a blocked site isn't closed (`KillNamingFor`), and a browser
+    started with `--remote-debugging-port` isn't seen as remote-controlled
+    (`remoteControlledWin`).
+  - Hotkeys (§4.13): `accelToVK` knows letters, digits, F1–F24 and ten
+    named keys, case-sensitive (`Return`, `space`). `ParseAccel` and the
+    GUI's `HotkeyProblem` take any `[A-Za-z0-9_]+` key (`Up`, `comma`,
+    `return`, `Space`). One such hotkey makes `SyncHotkeys` return before
+    it writes `hotkeys.json` or tells any agent, so no hotkey change
+    (added, changed, removed) reaches the desktop until it is removed.
+    Map the keys, refuse at add the ones Windows can't have, and skip
+    (not stop at) one that fails.
+  - Store apps (§3.1 titles, §3.7 use): a UWP app's top-level window
+    belongs to `ApplicationFrameHost.exe` (System32), not the app.
+    `TitleGuard` skips it as Windows' own (Netflix, TikTok, Xbox titles
+    never checked), and `ForegroundAppsByUser` names the app in front
+    `applicationframehost` for every Store app (statistics, foreground
+    use). Read the app's process from the frame's `Windows.UI.Core.CoreWindow`
+    child.
+  - LibreWolf overrides (§3.13): `overridesLines` loads a person's cleaned
+    `librewolf.overrides.cfg` only when `USERNAME` matches
+    `[A-Za-z0-9 ._-]{1,64}`; an account named with other letters (José,
+    Søren, Cyrillic or CJK names) silently gets none, though
+    `overridesName` escapes them.
+  Done when: each is fixed with a Go test (a fake boot ID and boot clock
+  for the clock guard; fakes for `processSnapshot`, `commandLine` and
+  window lists) and `make check` and a filtered Windows run pass; the
+  clock guard across a real restart on a Windows VM.
 
 ### 0.2 Not yet confirmed in real use
 

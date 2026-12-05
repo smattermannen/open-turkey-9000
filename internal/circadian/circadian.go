@@ -14,6 +14,7 @@ package circadian
 
 import (
 	"fmt"
+	"github.com/smattermannen/kc9k/internal/schedule"
 	"math"
 	"sort"
 	"strconv"
@@ -335,16 +336,17 @@ func (c Config) DarkAt(minute float64) (dark, decided bool) {
 	return false, false
 }
 
-// ParseClock reads "HH:MM" (or "24:00", the end of the day) as minutes.
+// ParseClock reads "HH:MM" (or "24:00", the end of the day) as minutes;
+// a 12-hour time too ("6:30 pm"; W60 (12): the GUIs pass times as typed).
 func ParseClock(text string) (int, error) {
-	h, m, ok := strings.Cut(strings.TrimSpace(text), ":")
-	hours, err1 := strconv.Atoi(h)
-	mins, err2 := strconv.Atoi(m)
-	if !ok || err1 != nil || err2 != nil || hours < 0 || hours > 24 || mins < 0 || mins > 59 ||
-		(hours == 24 && mins != 0) {
+	if strings.TrimSpace(text) == "24:00" {
+		return 24 * 60, nil
+	}
+	m, err := schedule.ParseTimeOfDay(text)
+	if err != nil {
 		return 0, fmt.Errorf("%q isn't a time of day (use HH:MM)", text)
 	}
-	return hours*60 + mins, nil
+	return m, nil
 }
 
 // Clock writes minutes as "HH:MM".

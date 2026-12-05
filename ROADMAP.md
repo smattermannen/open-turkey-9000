@@ -382,6 +382,11 @@ items §3.1.
       go. Bugs gone: W57 midnight, 24:00, `Entries.cs` overflow, clock
       and weekday not redrawing; W58 full-width digits, `ParseDuration`
       overflow, 1-day logout/shutdown lengths.
+      CLI side done (2026-12-05): `kc9k gui-parse` (fields' problems,
+      values and words; entries split), 12-hour times and the fields'
+      length words in every command (`TestGUIParse`). Left: the Windows
+      GUI and GTK use it (async, per field) and drop their parsing; the
+      sentences in `gui-state`/`stats --json`.
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.
   Done when: each step has Go tests (fakes for group membership, user

@@ -15,6 +15,7 @@ package schedule
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -254,31 +255,60 @@ func FormatDays(mask int) string {
 	return strings.Join(parts, ",")
 }
 
-// ParseTimeOfDay parses "HH:MM" (24-hour) into minutes since midnight.
-func ParseTimeOfDay(s string) (int, error) {
-	s = strings.TrimSpace(s)
-	parts := strings.SplitN(s, ":", 2)
-	if len(parts) != 2 {
-		return 0, fmt.Errorf("invalid time %q (want HH:MM)", s)
+// clockText is a typed time of day: "18:00", "18.00", "6:30 pm", "6pm",
+// "12:00 AM" (W60 (12): the GUIs pass times as typed, 12-hour ones too).
+var clockText = regexp.MustCompile(`^(\d{1,2})(?:[:.](\d{2}))?\s*([ap]\.?m\.?)?$`)
+
+// parseClock reads a typed time of day: minutes since midnight, and
+// whether it was written with AM or PM.
+func parseClock(s string) (minute int, twelve bool, err error) {
+	text := strings.ToLower(strings.TrimSpace(s))
+	m := clockText.FindStringSubmatch(text)
+	if m == nil || (m[2] == "" && m[3] == "") {
+		return 0, false, fmt.Errorf("invalid time %q (want HH:MM, or 6:30 pm)", s)
 	}
-	h, err := strconv.Atoi(parts[0])
-	if err != nil || h < 0 || h > 23 {
-		return 0, fmt.Errorf("invalid hour in %q", s)
+	h, _ := strconv.Atoi(m[1])
+	min := 0
+	if m[2] != "" {
+		min, _ = strconv.Atoi(m[2])
 	}
-	m, err := strconv.Atoi(parts[1])
-	if err != nil || m < 0 || m > 59 {
-		return 0, fmt.Errorf("invalid minute in %q", s)
+	if m[3] != "" {
+		if h < 1 || h > 12 {
+			return 0, false, fmt.Errorf("invalid hour in %q (1 to 12 with AM or PM)", s)
+		}
+		h %= 12
+		if m[3][0] == 'p' {
+			h += 12
+		}
 	}
-	return h*60 + m, nil
+	if h > 23 {
+		return 0, false, fmt.Errorf("invalid hour in %q", s)
+	}
+	if min > 59 {
+		return 0, false, fmt.Errorf("invalid minute in %q", s)
+	}
+	return h*60 + min, m[3] != "", nil
 }
 
-// ParseEndTime is ParseTimeOfDay for a window's end, which may also be "24:00"
-// (the end of the day), so a window can run up to midnight with no gap.
+// ParseTimeOfDay parses a time of day ("09:30", "9:30 pm", "6pm") into
+// minutes since midnight.
+func ParseTimeOfDay(s string) (int, error) {
+	m, _, err := parseClock(s)
+	return m, err
+}
+
+// ParseEndTime is ParseTimeOfDay for a window's end, which may also be
+// "24:00" or, on a 12-hour clock, "12:00 AM" (the end of the day), so a
+// window can run up to midnight with no gap.
 func ParseEndTime(s string) (int, error) {
 	if strings.TrimSpace(s) == "24:00" {
 		return 24 * 60, nil
 	}
-	return ParseTimeOfDay(s)
+	m, twelve, err := parseClock(s)
+	if err == nil && m == 0 && twelve {
+		return 24 * 60, nil
+	}
+	return m, err
 }
 
 // FormatMinutes renders minutes-since-midnight as "HH:MM".

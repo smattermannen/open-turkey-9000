@@ -41,6 +41,13 @@ func TestParseTimeOfDay(t *testing.T) {
 		"09:00": 540,
 		"17:30": 1050,
 		"23:59": 1439,
+		// W60 (12): typed as the GUIs show them.
+		"9:30 pm":  1290,
+		"6PM":      1080,
+		"12:00 AM": 0,
+		"12:15 pm": 735,
+		"18.00":    1080,
+		" 7:05 ":   425,
 	}
 	for s, want := range cases {
 		got, err := ParseTimeOfDay(s)
@@ -52,7 +59,7 @@ func TestParseTimeOfDay(t *testing.T) {
 			t.Errorf("ParseTimeOfDay(%q) = %d; want %d", s, got, want)
 		}
 	}
-	for _, bad := range []string{"", "9", "24:00", "12:60", "aa:bb", "-1:00"} {
+	for _, bad := range []string{"", "9", "24:00", "12:60", "aa:bb", "-1:00", "13 pm", "0am", "１８:００", "9:5", "99999999999999999999:00"} {
 		if _, err := ParseTimeOfDay(bad); err == nil {
 			t.Errorf("ParseTimeOfDay(%q) = nil error; want error", bad)
 		}
@@ -179,6 +186,12 @@ func TestParseEndTime(t *testing.T) {
 	}
 	if m, err := ParseEndTime("17:30"); err != nil || m != 1050 {
 		t.Errorf("ParseEndTime(17:30) = %d, %v", m, err)
+	}
+	if m, err := ParseEndTime("12:00 AM"); err != nil || m != 1440 {
+		t.Errorf("ParseEndTime(12:00 AM) = %d, %v", m, err)
+	}
+	if m, err := ParseEndTime("00:00"); err != nil || m != 0 {
+		t.Errorf("ParseEndTime(00:00) = %d, %v", m, err)
 	}
 	if _, err := ParseEndTime("24:01"); err == nil {
 		t.Error("ParseEndTime(24:01) should error")

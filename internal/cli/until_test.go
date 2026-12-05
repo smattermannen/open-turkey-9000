@@ -75,12 +75,15 @@ func TestParseUserDuration(t *testing.T) {
 		"2d 4h": 52 * time.Hour, "1w": 168 * time.Hour, "1w 2d 3h 4m": (9*24+3)*time.Hour + 4*time.Minute,
 		"100000m": 100000 * time.Minute, "1.5h": 90 * time.Minute, "0": 0, "-5m": -5 * time.Minute,
 		"30s": 30 * time.Second, " 45m ": 45 * time.Minute, "638000h": 638000 * time.Hour,
+		// W60 (12): as the GUIs' fields take them.
+		"2 days and 4 hours": 52 * time.Hour, "1,5h": 90 * time.Minute, "1.5 H": 90 * time.Minute,
+		"3 weeks": 21 * 24 * time.Hour, "1 hour, 30 mins": 90 * time.Minute, "2h+15m": 135 * time.Minute,
 	} {
 		if got, err := parseUserDuration(text); err != nil || got != want {
 			t.Errorf("%q = %v, %v; want %v", text, got, err, want)
 		}
 	}
-	for _, text := range []string{"", "5", "abc", "5x", "d", "2d 4", "1e3m", "999999999w", "5m-", "--5m"} {
+	for _, text := range []string{"", "5", "abc", "5x", "d", "2d 4", "1e3m", "999999999w", "5m-", "--5m", "１h", "2 parsecs", "and", "99999999999999999999999w"} {
 		if got, err := parseUserDuration(text); err == nil {
 			t.Errorf("%q accepted as %v", text, got)
 		}

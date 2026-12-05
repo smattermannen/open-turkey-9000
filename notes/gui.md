@@ -1,6 +1,6 @@
 # GUI
 
-- Covers: `gui/kc9k-gui.py`, `gui/kc9k_gui/*.py`, `gui/kc9k.desktop`, `ci/gui_*.py`, `ci/cloudfake/`, `cli/duration.go`
+- Covers: `gui/kc9k-gui.py`, `gui/kc9k_gui/*.py`, `gui/kc9k.desktop`, `ci/gui_*.py`, `ci/cloudfake/`, `cli/duration.go`, `cli/guiparse.go`
 - SPEC: §4.1–4.13, R-GUI-1–3
 - Connects to: every note (each GUI change runs a `kc9k` command); [testing](testing.md) (GUI smoke tests)
 
@@ -48,8 +48,20 @@
   holds it" → `--password-stdin --partner-holds`, no password typed;
   Settings > Passwords "Partner holds it…" → `password set
   --partner-holds`).
-  CLI side `cli/duration.go` (`parseUserDuration` with d/w,
-  `humanDuration`, `untilToday`).
+  CLI side `cli/duration.go` (`parseUserDuration` with d/w and the
+  fields' words: `2 days and 4 hours`, `1,5h`; `humanDuration`,
+  `untilToday`, which takes `YYYY-MM-DD 6:30 pm` too). Every time the CLI
+  reads takes 12-hour times (`schedule.ParseTimeOfDay`: `6:30 pm`, `6pm`,
+  `18.00`; `ParseEndTime`: `12:00 AM` is midnight, as `24:00`;
+  `circadian.ParseClock`).
+  `kc9k gui-parse` (`cli/guiparse.go`, hidden, no access password; W60
+  (12), R-GUI-1 once for both GUIs): one line of JSON on stdin, a list of
+  fields (`kind` length, number, time, end or entries; `text` as typed;
+  `min`, `max`, `zero`, `bare`, `why_max`, `phrases`), `--clock 12|24`;
+  answers a list of `problem` or `value`, `arg` (as the commands take it),
+  `words`, `entries` (split at spaces, word combinations whole, as
+  `Entries.Split`/`split_entries`). The GUIs don't use it yet (ROADMAP W60
+  (12)).
 - Locks: Start runs `kc9k start` at once (`start_block`, D2); once on, Add
   locks… (`add_locks`). Lock state follows unlock order (`lock_order`,
   R-LOCK-6): cards name the next lock to unlock, pills in that order;

@@ -10,6 +10,9 @@ namespace Kc9k.Core;
 public readonly record struct Reading<T>(T? Value, string? Problem) where T : struct
 {
     public bool Ok => Problem is null;
+    /// <summary>Not answered yet by `kc9k gui-parse`: no value, an empty problem.</summary>
+    public static Reading<T> Waiting => new(null, "");
+    public bool IsWaiting => Problem is "";
 }
 
 /// <summary>A length in days, hours and minutes (R-GUI-1). Minimum and
@@ -24,22 +27,20 @@ public sealed class DurationRule
     public int Bare { get; set; } = 60;
     public string WhyMax { get; set; } = "";
 
-    public Reading<long> Read(string? text)
-    {
-        var seconds = Words.ParseDuration(text, Bare);
-        if (seconds is null)
-            return new(null, Bare == 60 ? $"Type a length such as {Words.DurationExamples}." : "Type a length such as 30s, 90s or 2m.");
-        if (seconds == 0 && Zero is not null) return new(0, null);
-        if (seconds < Minimum) return new(null, $"At least {Words.Duration(Minimum)}.");
-        if (Bare == 60 && seconds % 60 != 0) return new(null, "Use whole minutes (the commands take minutes).");
-        if (Maximum is long max && seconds > max)
-            return new(null, $"At most {Words.Duration(max)}." + (WhyMax.Length > 0 ? " " + WhyMax : ""));
-        return new(seconds, null);
-    }
+    /// <summary>The text as `kc9k gui-parse` reads it, with this field's rules.</summary>
+    public ParseRequest Request(string? text) =>
+        new("length", text ?? "", Minimum, Maximum ?? 0, Zero, Bare == 60 ? 0 : Bare, WhyMax.Length > 0 ? WhyMax : null);
 
-    /// <summary>What a right value means, under the field.</summary>
-    public string Describe(long value, string text) =>
-        value == 0 && Zero is not null ? (text.Trim().Length == 0 ? "" : Zero) : Words.Duration(value);
+    /// <summary>The CLI's reading of the text (W60 (12)); Waiting until it answers.</summary>
+    public Reading<long> Read(string? text) => Parser.Known(Request(text)) switch
+    {
+        null => Reading<long>.Waiting,
+        { Problem: string p } => new(null, p),
+        var a => new(a.Value, null),
+    };
+
+    /// <summary>What a right value means, under the field (the CLI's words).</summary>
+    public string Describe(string? text) => Parser.Known(Request(text)) is { Problem: null, Words: string w } ? w : "";
 
     /// <summary>The value as a command takes it: '90m' or '45s'.</summary>
     public string Arg(long seconds) => Bare == 60 ? $"{seconds / 60}m" : $"{seconds}s";
@@ -53,15 +54,12 @@ public sealed class NumberRule(long minimum, long maximum)
     public long Minimum { get; set; } = minimum;
     public long Maximum { get; set; } = maximum;
 
-    public Reading<long> Read(string? text)
+    public Reading<long> Read(string? text) => Parser.Known(new("number", text ?? "", Minimum, Maximum)) switch
     {
-        text = (text ?? "").Trim().Replace(" ", "");
-        if (!Regex.IsMatch(text, @"^\d+$") || !long.TryParse(text, out var n))
-            return new(null, $"Type a whole number from {Minimum} to {Maximum}.");
-        if (n < Minimum) return new(null, $"At least {Minimum}.");
-        if (n > Maximum) return new(null, $"At most {Maximum}.");
-        return new(n, null);
-    }
+        null => Reading<long>.Waiting,
+        { Problem: string p } => new(null, p),
+        var a => new(a.Value, null),
+    };
 }
 
 /// <summary>R-GUI-2: no timer lock, one for a length, or one until a moment.</summary>
@@ -122,7 +120,7 @@ public sealed class LockSpec
 
     public DateTime? Until()
     {
-        var minute = Clock.Parse(UntilTime);
+        var minute = Clock.Read(UntilTime).Value;
         if (minute is null) return null;
         return UntilDay.Date.AddMinutes(minute.Value);
     }
@@ -132,8 +130,10 @@ public sealed class LockSpec
         if (Timer == TimerMode.For) return TimerRule.Read(TimerText).Problem;
         if (Timer == TimerMode.Until)
         {
+            var reading = Clock.Read(UntilTime);
+            if (reading.Problem is string p) return p;
             var moment = Until();
-            if (moment is null) return "Type a time of day such as 18:00.";
+            if (moment is null) return Reading<long>.Waiting.Problem;
             if (moment <= (now ?? DateTime.Now)) return "That moment has passed: pick a later date or time.";
         }
         return null;
@@ -156,14 +156,20 @@ public sealed class LockSpec
         return "";
     }
 
-    /// <summary>'mon,tue,wed 09:00-17:00', or null while it can't be read.</summary>
+    /// <summary>'mon,tue,wed 09:00-17:00', or null while it can't be read (the
+    /// end may be 24:00).</summary>
     public string? RangeSpec()
     {
         var days = Words.Weekdays.Where(d => RangeDays.Contains(d.Key)).Select(d => d.Key).ToList();
-        int? start = Clock.Parse(RangeFrom), end = Clock.Parse(RangeTo);
-        if (days.Count == 0 || start is null || end is null || start == end) return null;
-        return $"{string.Join(",", days)} {Clock.Text(start.Value)}-{Clock.Text(end.Value)}";
+        var start = Parser.Known(new("time", RangeFrom));
+        var end = Parser.Known(new("end", RangeTo));
+        if (days.Count == 0 || start is not { Problem: null, Arg: string from } || end is not { Problem: null, Arg: string to }
+            || start.Value == end.Value % 1440) return null;
+        return $"{string.Join(",", days)} {from}-{to}";
     }
+
+    /// <summary>Whether a range lock's times are still being read.</summary>
+    bool RangeWaiting => Clock.Read(RangeFrom).IsWaiting || Clock.Read(RangeTo, end: true).IsWaiting;
 
     long DelaySeconds => Kinds.Contains("delay") && DelayRule.Read(DelayText) is { Ok: true, Value: long d } ? d : 0;
 
@@ -174,17 +180,21 @@ public sealed class LockSpec
         if (Typing)
         {
             if (TextStyle == "custom" && CustomText.Trim().Length == 0) return "Type the text for the text lock.";
-            if (TextStyle != "custom" && CharsRule.Read(CharsText).Problem is string c) return "Text lock: " + c;
+            if (TextStyle != "custom" && CharsRule.Read(CharsText).Problem is string c) return Say("Text lock: ", c);
         }
-        if (Kinds.Contains("delay") && DelayRule.Read(DelayText).Problem is string d) return "Delay lock: " + d;
+        if (Kinds.Contains("delay") && DelayRule.Read(DelayText).Problem is string d) return Say("Delay lock: ", d);
         if (RangeOn && RangeSpec() is null)
         {
             if (RangeDays.Count == 0) return "Range lock: pick at least one day.";
+            if (RangeWaiting) return "";
             return "Range lock: two different times of day, such as 09:00 and 17:00.";
         }
-        if (RelockRule.Read(RelockText).Problem is string r) return "Re-lock: " + r;
+        if (RelockRule.Read(RelockText).Problem is string r) return Say("Re-lock: ", r);
         return null;
     }
+
+    /// <summary>A field's problem after what it is; "" (still being read) stays "".</summary>
+    static string Say(string what, string problem) => problem.Length == 0 ? "" : what + problem;
 
     public bool RelockAllowed()
     {

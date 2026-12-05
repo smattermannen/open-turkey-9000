@@ -59,7 +59,8 @@ public static class NepsisDialog
                     var have = chosen.GetValueOrDefault(key)?.Minutes ?? 0;
                     minutes = new DurationField(new DurationRule
                     {
-                        Minimum = 60, Maximum = key is "monk" or "mode" ? 30 * 86400 : 86400, Zero = needsTime ? null : "Just once",
+                        Minimum = 60, Maximum = key is "monk" or "mode" ? 30 * 86400 : key is "logout" or "shutdown" ? Tables.FreezeMax : 86400,
+                        Zero = needsTime ? null : "Just once",
                     }, (have > 0 ? have : needsTime ? 30 : 0) * 60L, width: 110);
                     minutes.Named($"Step {n}: {label}: how long", $"Step{n}_{key}_For");
                     minutes.Changed += Changed;

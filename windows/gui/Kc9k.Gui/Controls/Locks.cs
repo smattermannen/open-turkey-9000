@@ -39,7 +39,7 @@ public sealed partial class TimerLockField : StackPanel
         if (switcher.Children.LastOrDefault() is ToggleButton last) last.CornerRadius = new CornerRadius(0, 4, 4, 0);
         Children.Add(switcher);
 
-        duration = new DurationField(spec.TimerRule, Words.ParseDuration(spec.TimerText) ?? 3600, [3600, 86400, 7 * 86400, 30 * 86400]);
+        duration = new DurationField(spec.TimerRule, presets: [3600, 86400, 7 * 86400, 30 * 86400], text: spec.TimerText);
         duration.Named("Timer lock length", id + "_Length");
         duration.Changed += () => { spec.TimerText = duration.Text; Changed?.Invoke(); };
         forPanel = Ui.Column(0, duration);
@@ -51,7 +51,7 @@ public sealed partial class TimerLockField : StackPanel
             if (date.Date is DateTimeOffset d) spec.UntilDay = d.Date;
             Refresh();
         };
-        time = new ClockField(Clock.Parse(spec.UntilTime) ?? 18 * 60);
+        time = new ClockField(18 * 60, text: spec.UntilTime);
         time.Named("At what time", id + "_Time");
         time.Changed += () => { spec.UntilTime = time.Text; Refresh(); };
         untilPanel = Ui.Column(4, Ui.Row(8, date, Ui.Text("at"), time), untilNote);

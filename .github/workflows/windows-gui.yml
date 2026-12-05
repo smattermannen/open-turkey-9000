@@ -51,7 +51,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - name: Build the real kc9k.exe (Core)
+        working-directory: .
+        run: |
+          $env:CGO_ENABLED = "0"
+          go build -o "${{ runner.temp }}\parts\kc9k\kc9k.exe" ./cmd/kc9k
+      # The Core tests read typed fields through it (kc9k gui-parse, W60 (12)).
       - name: Unit tests
+        env:
+          KC9K_PARSE_EXE: ${{ runner.temp }}\parts\kc9k\kc9k.exe
         run: dotnet test Kc9k.Tests -c Release --logger "console;verbosity=normal"
       - name: Build the GUI
         run: dotnet publish Kc9k.Gui -c Release -r win-x64 -o ${{ runner.temp }}\gui
@@ -60,11 +68,6 @@ jobs:
           dotnet publish FakeKc9k -c Release -r win-x64 --self-contained false -o ${{ runner.temp }}\parts\fake
           if ($LASTEXITCODE -ne 0) { exit 1 }
           dotnet build Kc9k.UiTests -c Release -o ${{ runner.temp }}\parts\uitests
-      - name: Build the real kc9k.exe (Core)
-        working-directory: .
-        run: |
-          $env:CGO_ENABLED = "0"
-          go build -o "${{ runner.temp }}\parts\kc9k\kc9k.exe" ./cmd/kc9k
       - name: What was published
         run: |
           Get-ChildItem ${{ runner.temp }}\gui -Filter *.pri | Format-Table Name, Length

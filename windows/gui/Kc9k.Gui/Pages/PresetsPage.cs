@@ -201,7 +201,7 @@ public sealed class PresetsPage : IPage
         entries.SetItems(cluster?.Entries ?? [], Cluster);
         // A phrase preset takes one phrase per line, as typed.
         var phrases = cluster?.Phrases == true;
-        entries.Splitter = phrases ? t => t.Trim().Length > 0 ? [t.Trim()] : [] : Entries.Split;
+        entries.Splitter = phrases ? EditableList.Whole : EditableList.SplitEntries;
         entries.Placeholder = phrases ? "[eat, nice] [hello, grandpa]" : "reddit.com  *casino*";
     }
 

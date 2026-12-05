@@ -51,6 +51,7 @@ public sealed class Controller
         this.ui = ui;
         Dialogs = dialogs;
         Session = new CliSession(process ?? new ProcessCli(ProcessCli.Locate()));
+        Parser.Process = Session.Process; // typed fields read by the CLI (W60 (12))
         refreshTimer = ui.CreateTimer();
         refreshTimer.Interval = TimeSpan.FromSeconds(RefreshSeconds);
         refreshTimer.Tick += (_, _) => Refresh(tick: true);

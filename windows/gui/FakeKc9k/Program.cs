@@ -12,6 +12,8 @@
 //                   caller's KC9K_DB: a scratch database, nothing applied)
 //                   and its answer passed on (W32: the same test against
 //                   the fake and the real CLI)
+//   KC9K_PARSE_EXE  a real kc9k.exe that reads the GUI's typed fields
+//                   (gui-parse, W60 (12)); those calls aren't logged
 // An answer with "delay_ms" waits that long first (a slow kc9k); one with
 // only "delay_ms" (no "output") then goes on as if it weren't there.
 using System.Text;
@@ -37,6 +39,12 @@ public static class FakeCli
 
     public static (int Code, string Output) Run(string[] args, string stdin, string dir, string? log = null)
     {
+        // Typed fields are read by the real CLI, as they are in use: the
+        // fake answers commands, not parsing (W60 (12)).
+        if (args.Length > 0 && args[0] == "gui-parse")
+            return Environment.GetEnvironmentVariable("KC9K_PARSE_EXE") is { Length: > 0 } parser
+                ? RunReal(parser, args, stdin, db: Path.Combine(dir, "parse.db"))
+                : (1, "Error: the fake kc9k reads typed fields with a real kc9k: set KC9K_PARSE_EXE");
         log ??= Path.Combine(dir, "commands.log");
         var line = new JsonObject
         {
@@ -100,7 +108,7 @@ public static class FakeCli
         return root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
-    static (int Code, string Output) RunReal(string exe, string[] args, string stdin)
+    static (int Code, string Output) RunReal(string exe, string[] args, string stdin, string? db = null)
     {
         var info = new System.Diagnostics.ProcessStartInfo(exe)
         {
@@ -109,6 +117,7 @@ public static class FakeCli
         };
         foreach (var a in args) info.ArgumentList.Add(a);
         info.Environment.Remove("KC9K_FAKE_REAL");
+        if (db is not null) info.Environment["KC9K_DB"] = db; // runs here, not in the service
         using var p = System.Diagnostics.Process.Start(info)!;
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();

@@ -67,6 +67,9 @@ public sealed class GuiApp : IDisposable
         info.Environment["KC9K_FAKE_DIR"] = Dir;
         info.Environment["KC9K_GUI_PREFS"] = Path.Combine(Dir, "gui.json");
         if (multi) info.Environment["KC9K_GUI_MULTI"] = "1";
+        // W60 (12): the fake hands typed fields to a real kc9k.exe (gui-parse).
+        if (Environment.GetEnvironmentVariable("KC9K_SCRATCH_EXE") is { Length: > 0 } parser && File.Exists(parser))
+            info.Environment["KC9K_PARSE_EXE"] = parser;
         if (scratch)
         {
             info.Environment["KC9K_FAKE_REAL"] = ScratchExe;

@@ -6,28 +6,9 @@ using Xunit;
 
 namespace Kc9k.Tests;
 
+[Collection("Clock")]
 public class WordsTests
 {
-    [Theory]
-    [InlineData("2d 4h", 60, 187200L)]
-    [InlineData("2 days and 4 hours", 60, 187200L)]
-    [InlineData("1w", 60, 604800L)]
-    [InlineData("90m", 60, 5400L)]
-    [InlineData("1.5 h", 60, 5400L)]
-    [InlineData("1,5h", 60, 5400L)]
-    [InlineData("45", 60, 2700L)]
-    [InlineData("45", 1, 45L)]
-    [InlineData("", 60, 0L)]
-    [InlineData("300m", 60, 18000L)]
-    public void ParsesDurations(string text, int bare, long seconds) =>
-        Assert.Equal(seconds, Words.ParseDuration(text, bare));
-
-    [Theory]
-    [InlineData("2 4h")]
-    [InlineData("3 parsecs")]
-    [InlineData("h")]
-    public void RefusesDurations(string text) => Assert.Null(Words.ParseDuration(text));
-
     [Fact]
     public void WordsLengths()
     {
@@ -41,7 +22,6 @@ public class WordsTests
         var (gone, added) = Words.ListChange(["open a", "open b", "open d"], ["open a", "open d", "run c"]);
         Assert.Equal([2], gone);
         Assert.Equal(["run c"], added);
-        Assert.Equal(90, Words.ParseDuration(Words.DurationText(90), bare: 1));
         Assert.Equal("69 days 10 h", Words.Seconds(69 * 86400 + 10 * 3600 + 40 * 60));
         Assert.Equal("2 h 5 min", Words.Seconds(7500));
         Assert.Equal("1 min", Words.Seconds(10));
@@ -52,20 +32,15 @@ public class WordsTests
     }
 
     [Fact]
-    public void ReadsClocks()
+    public void ShowsClocks()
     {
-        Assert.Equal(18 * 60, Clock.Parse("18:00"));
-        Assert.Equal(18 * 60, Clock.Parse("18.00"));
-        Assert.Equal(18 * 60 + 30, Clock.Parse("6:30 pm"));
-        Assert.Equal(18 * 60, Clock.Parse("6pm"));
-        Assert.Equal(0, Clock.Parse("12am"));
-        Assert.Null(Clock.Parse("25:00"));
-        Assert.Null(Clock.Parse("13pm"));
         Clock.Use24 = false;
         try { Assert.Equal("6:30 PM", Clock.Show(18 * 60 + 30)); }
         finally { Clock.Use24 = true; }
         Assert.Equal("24:00", Clock.Show(1440, end: true));
         Assert.Equal("00:00", Clock.Show(1440));
+        Assert.Equal(1440, Clock.FromText("24:00"));
+        Assert.Null(Clock.FromText("6pm")); // the CLI's own HH:MM only
     }
 
     [Fact]
@@ -105,16 +80,6 @@ public class WordsTests
         Assert.Equal("weekdays 09:00–17:00, weekends 00:00–24:00 · 88 h a week", Words.ScheduleSummary([weekdays, weekend]));
         Assert.Equal("no windows yet", Words.ScheduleSummary([]));
         Assert.Equal("mon,tue,wed,thu,fri", Words.DaysArg(62));
-    }
-
-    [Fact]
-    public void SplitsEntries()
-    {
-        Assert.Equal(["a.com", "b.com"], Entries.Split("a.com  b.com"));
-        Assert.Equal(["cars (red, big)"], Entries.Split("cars (red, big)"));
-        Assert.Equal(["(red, big) cars"], Entries.Split("(red, big) cars"));
-        Assert.NotNull(Entries.ParseCombination("(red, big) (car, bike)"));
-        Assert.Null(Entries.ParseCombination("(red)"));
     }
 }
 
@@ -238,18 +203,108 @@ public class StateTests
     }
 }
 
+/// <summary>W60 (12): typed fields are read by a real kc9k (gui-parse),
+/// KC9K_PARSE_EXE (check.sh and CI build one).</summary>
+public static class RealParser
+{
+    public static void Use()
+    {
+        var exe = Environment.GetEnvironmentVariable("KC9K_PARSE_EXE");
+        Assert.True(exe is { Length: > 0 } && File.Exists(exe), "KC9K_PARSE_EXE (a built kc9k) is not set: windows/gui/check.sh builds one");
+        // A scratch database: on Windows the command then runs here, not in the service.
+        Environment.SetEnvironmentVariable("KC9K_DB", Path.Combine(Path.GetTempPath(), "kc9k-parse-test.db"));
+        Parser.Process ??= new ProcessCli(exe);
+    }
+
+    /// <summary>f once every field it reads has the CLI's answer.</summary>
+    public static async Task<T> Read<T>(Func<T> f)
+    {
+        Use();
+        for (var i = 0; i < 20; i++)
+        {
+            var r = f();
+            if (!Parser.Busy) return r;
+            await Parser.SettleAsync();
+        }
+        return f();
+    }
+}
+
+[Collection("Clock")]
+public class ParserTests
+{
+    [Fact]
+    public async Task LengthsAreReadByTheCli()
+    {
+        var rule = new DurationRule();
+        Assert.Equal(187200, (await RealParser.Read(() => rule.Read("2 days and 4 hours"))).Value);
+        Assert.Equal("2 days 4 hours", rule.Describe("2 days and 4 hours"));
+        Assert.Equal(5400, (await RealParser.Read(() => rule.Read("1,5h"))).Value);
+        Assert.Equal(2700, (await RealParser.Read(() => rule.Read("45"))).Value);
+        Assert.Equal(45, (await RealParser.Read(() => new DurationRule { Bare = 1, Minimum = 1 }.Read("45"))).Value);
+        foreach (var bad in new[] { "2 4h", "3 parsecs", "h", "１h", "999999999999999999w" })
+            Assert.Equal("Type a length such as 45m, 2h 30m, 3d or 1w.", (await RealParser.Read(() => rule.Read(bad))).Problem);
+    }
+
+    [Fact]
+    public async Task TimesAreReadByTheCli()
+    {
+        Assert.Equal(18 * 60 + 30, (await RealParser.Read(() => Clock.Read("6:30 pm"))).Value);
+        Assert.Equal(18 * 60, (await RealParser.Read(() => Clock.Read("18.00"))).Value);
+        Assert.Equal(0, (await RealParser.Read(() => Clock.Read("12am"))).Value);
+        Assert.Equal(1440, (await RealParser.Read(() => Clock.Read("12:00 AM", end: true))).Value); // W57: midnight ends a window
+        Assert.Equal(1440, (await RealParser.Read(() => Clock.Read("24:00", end: true))).Value);
+        Assert.NotNull((await RealParser.Read(() => Clock.Read("25:00"))).Problem);
+        Assert.NotNull((await RealParser.Read(() => Clock.Read("13pm"))).Problem);
+        Assert.NotNull((await RealParser.Read(() => Clock.Read("１８:００"))).Problem); // W58: full-width digits refused, not thrown
+    }
+
+    [Fact]
+    public async Task EntriesAreSplitByTheCli()
+    {
+        RealParser.Use();
+        Assert.Equal(["a.com", "b.com"], (await Parser.AskAsync(new ParseRequest("entries", "a.com  b.com"))).Entries);
+        Assert.Equal(["cars (red, big)"], (await Parser.AskAsync(new ParseRequest("entries", "cars (red, big)"))).Entries);
+        Assert.Equal(["(red, big) cars"], (await Parser.AskAsync(new ParseRequest("entries", "(red, big) cars"))).Entries);
+        // W57: no overflow, the entry is kept (and refused by the command if wrong).
+        Assert.Equal(["(a,b):99999999999"], (await Parser.AskAsync(new ParseRequest("entries", "(a,b):99999999999"))).Entries);
+    }
+
+    [Fact]
+    public void AFieldWaitsForItsAnswer()
+    {
+        var spec = new LockSpec { Timer = TimerMode.For, TimerText = "17h 3m (not asked yet)" };
+        var before = Parser.Process;
+        Parser.Process = new Silent();
+        try
+        {
+            Assert.True(spec.TimerRule.Read(spec.TimerText).IsWaiting);
+            Assert.Equal("", spec.Problem()); // not valid, nothing said yet
+            Assert.Empty(spec.TimerFlags());
+        }
+        finally { Parser.Process = before; }
+    }
+
+    sealed class Silent : ICliProcess
+    {
+        public Task<CliResult> RunAsync(IReadOnlyList<string> args, string? stdin = null, TimeSpan? timeout = null) =>
+            new TaskCompletionSource<CliResult>().Task;
+    }
+}
+
+[Collection("Clock")]
 public class LockSpecTests
 {
     [Fact]
-    public void FlagsInTheDialogsOrder()
+    public async Task FlagsInTheDialogsOrder()
     {
         var spec = new LockSpec(relockAny: true)
         {
             Timer = TimerMode.For, TimerText = "2d 4h", Restart = true, Password = "pw", PasswordAgain = "pw",
             Typing = true, TextStyle = "words", CharsText = "500", DelayText = "1h", RangeOn = true, RelockText = "30m",
         };
-        Assert.Null(spec.Problem());
-        var chosen = spec.Chosen();
+        Assert.Null(await RealParser.Read(() => spec.Problem()));
+        var chosen = await RealParser.Read(() => spec.Chosen());
         Assert.Equal(["--for", "3120m"], chosen[0].Flags);
         Assert.Equal(["--restart"], chosen[1].Flags);
         Assert.Equal(["--password-stdin"], chosen[2].Flags);
@@ -258,56 +313,61 @@ public class LockSpecTests
         Assert.Equal(["--range", "mon,tue,wed,thu,fri 09:00-17:00"], chosen[5].Flags);
         Assert.Equal(["--relock", "30m"], spec.RelockFlags());
         Assert.Equal("pw", spec.Secret);
+        // W57: a range lock to midnight, typed on a 12-hour clock.
+        spec.RangeFrom = "6 pm";
+        spec.RangeTo = "12:00 AM";
+        Assert.Equal("mon,tue,wed,thu,fri 18:00-24:00", await RealParser.Read(() => spec.RangeSpec()));
     }
 
     [Fact]
-    public void SaysWhatIsWrong()
+    public async Task SaysWhatIsWrong()
     {
         var spec = new LockSpec { Password = "a", PasswordAgain = "b" };
-        Assert.Equal("The two passwords differ.", spec.Problem());
+        Assert.Equal("The two passwords differ.", await RealParser.Read(() => spec.Problem()));
         spec = new LockSpec { Timer = TimerMode.For, TimerText = "30s" };
-        Assert.Equal("At least 1 minute.", spec.Problem());
+        Assert.Equal("At least 1 minute.", await RealParser.Read(() => spec.Problem()));
         spec = new LockSpec { Timer = TimerMode.Until, UntilDay = new DateTime(2000, 1, 1), UntilTime = "18:00" };
-        Assert.Equal("That moment has passed: pick a later date or time.", spec.Problem());
+        Assert.Equal("That moment has passed: pick a later date or time.", await RealParser.Read(() => spec.Problem()));
         spec = new LockSpec { Timer = TimerMode.Until, UntilDay = new DateTime(2099, 12, 24), UntilTime = "18:00" };
-        Assert.Null(spec.Problem());
+        Assert.Null(await RealParser.Read(() => spec.Problem()));
         Assert.Equal(["--until", "2099-12-24 18:00"], spec.TimerFlags());
         Assert.Equal("timer lock until Thursday 24 December 2099, 18:00", spec.TimerWords());
         spec = new LockSpec { RangeOn = true };
         spec.RangeDays.Clear();
-        Assert.Equal("Range lock: pick at least one day.", spec.Problem());
+        Assert.Equal("Range lock: pick at least one day.", await RealParser.Read(() => spec.Problem()));
     }
 
     [Fact]
-    public void SettingRelockOnlyWithPasswordOrText()
+    public async Task SettingRelockOnlyWithPasswordOrText()
     {
         var spec = new LockSpec(relockAny: false) { Timer = TimerMode.For, TimerText = "1h", RelockText = "30m" };
-        Assert.Empty(spec.RelockFlags());
+        Assert.Empty(await RealParser.Read(() => spec.RelockFlags()));
         spec.Typing = true;
-        Assert.Equal(["--relock", "30m"], spec.RelockFlags());
-        Assert.EndsWith(", re-lock 30 minutes after unlocking", spec.Chosen()[1].Words);
+        Assert.Equal(["--relock", "30m"], await RealParser.Read(() => spec.RelockFlags()));
+        Assert.EndsWith(", re-lock 30 minutes after unlocking", (await RealParser.Read(() => spec.Chosen()))[1].Words);
     }
 
     [Fact]
-    public void TimerBehindOtherLocksWaits()
+    public async Task TimerBehindOtherLocksWaits()
     {
         var spec = new LockSpec { Timer = TimerMode.For, TimerText = "1h" };
-        var waiting = LockSpec.Waiting(spec.Chosen(), ["password"]);
+        var chosen = await RealParser.Read(() => spec.Chosen());
+        var waiting = LockSpec.Waiting(chosen, ["password"]);
         Assert.Equal("timer lock for 1 hour, counting from when the locks before it are unlocked (time the computer is off doesn't count)", waiting[0].Words);
-        Assert.Equal(spec.Chosen()[0].Words, LockSpec.Waiting(spec.Chosen(), ["timer"])[0].Words);
+        Assert.Equal(chosen[0].Words, LockSpec.Waiting(chosen, ["timer"])[0].Words);
     }
 
     [Fact]
-    public void DurationRuleNeverClamps()
+    public async Task DurationRuleNeverClamps()
     {
         var rule = new DurationRule { Minimum = 60, Maximum = 86400, WhyMax = "A day at most." };
-        Assert.Equal("At most 1 day. A day at most.", rule.Read("2d").Problem);
-        Assert.Equal("Use whole minutes (the commands take minutes).", rule.Read("90s").Problem);
-        Assert.Equal(5400, rule.Read("90m").Value);
+        Assert.Equal("At most 1 day. A day at most.", (await RealParser.Read(() => rule.Read("2d"))).Problem);
+        Assert.Equal("Use whole minutes (the commands take minutes).", (await RealParser.Read(() => rule.Read("90s"))).Problem);
+        Assert.Equal(5400, (await RealParser.Read(() => rule.Read("90m"))).Value);
         var zero = new DurationRule { Zero = "No re-lock" };
-        Assert.Equal(0, zero.Read("").Value);
+        Assert.Equal(0, (await RealParser.Read(() => zero.Read(""))).Value);
         Assert.Equal("90m", zero.Arg(5400));
-        Assert.Equal("At most 5000.", new NumberRule(1, 5000).Read("6000").Problem);
+        Assert.Equal("At most 5000.", (await RealParser.Read(() => new NumberRule(1, 5000).Read("6000"))).Problem);
     }
 }
 

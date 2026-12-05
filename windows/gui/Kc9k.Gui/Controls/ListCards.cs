@@ -366,7 +366,7 @@ public sealed partial class PhraseSetCard : ActionCard
         entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), value)),
             () => ImportInto(),
             () => Files.Export(Window, ["phrase-set", "export", Block(), data.Name], data.Name),
-            searchBox: true, hidden: true, split: t => t.Trim().Length > 0 ? [t.Trim()] : [], entryBox: false, multi: true,
+            searchBox: true, hidden: true, split: EditableList.Whole, entryBox: false, multi: true,
             sizeKey: "phrase set", id: Id + "_Phrases", showTitle: false);
         entries.Activated += text => _ = EditPhrase(text);
         Body.Children.Add(entries);

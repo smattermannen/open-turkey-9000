@@ -28,6 +28,9 @@ public abstract partial class CheckedField : StackPanel
         NoteText = Ui.Note("");
         Children.Add(NoteText);
         Box.TextChanged += (_, _) => Check();
+        // W60 (12): the CLI reads the text; its answer comes a moment later.
+        Loaded += (_, _) => { Parser.Answered += Check; Check(); };
+        Unloaded += (_, _) => Parser.Answered -= Check;
     }
 
     protected void AddPreset(string label, string value)
@@ -52,6 +55,7 @@ public abstract partial class CheckedField : StackPanel
     protected void Check()
     {
         var (problem, describe) = Read(Box.Text);
+        // A problem of "" is a text still being read: not valid, nothing said.
         Problem = problem;
         NoteText.Text = problem ?? describe;
         NoteText.Style = Theme.Style(problem is null ? "Kc9kNote" : "Kc9kProblem");
@@ -69,8 +73,8 @@ public sealed partial class DurationField : CheckedField
     public DurationRule Rule { get; }
     public long? Seconds { get; private set; }
 
-    public DurationField(DurationRule rule, long seconds = 0, IEnumerable<long>? presets = null, double width = 140)
-        : base(seconds > 0 ? Words.DurationText(seconds) : "", width, rule.Placeholder)
+    public DurationField(DurationRule rule, long seconds = 0, IEnumerable<long>? presets = null, double width = 140, string? text = null)
+        : base(text ?? (seconds > 0 ? Words.DurationText(seconds) : ""), width, rule.Placeholder)
     {
         Rule = rule;
         foreach (var p in presets ?? []) AddPreset(Words.ShortLength(p), Words.DurationText(p));
@@ -81,7 +85,7 @@ public sealed partial class DurationField : CheckedField
     {
         var r = Rule.Read(text);
         Seconds = r.Value;
-        return (r.Problem, r.Value is long v ? Rule.Describe(v, text) : "");
+        return (r.Problem, r.Ok ? Rule.Describe(text) : "");
     }
 
     public string Arg() => Rule.Arg(Seconds ?? 0);
@@ -129,14 +133,14 @@ public sealed partial class NumberField : CheckedField
     }
 }
 
-/// <summary>A time of day, typed ('18:00', '6pm').</summary>
+/// <summary>A time of day, typed ('18:00', '6pm'), read by the CLI.</summary>
 public sealed partial class ClockField : CheckedField
 {
     public int? Minute { get; private set; }
     readonly bool allowEnd;
 
-    public ClockField(int minute, bool allowEnd = false, double width = 96)
-        : base(Clock.Show(minute, allowEnd), width, Clock.Use24 ? "18:00" : "6:00 PM")
+    public ClockField(int minute, bool allowEnd = false, double width = 96, string? text = null)
+        : base(text ?? Clock.Show(minute, allowEnd), width, Clock.Use24 ? "18:00" : "6:00 PM")
     {
         this.allowEnd = allowEnd;
         Check();
@@ -144,12 +148,8 @@ public sealed partial class ClockField : CheckedField
 
     protected override (string?, string) Read(string text)
     {
-        if (allowEnd && text.Trim() is "24:00" or "24")
-        {
-            Minute = 1440;
-            return (null, "");
-        }
-        Minute = Clock.Parse(text);
-        return (Minute is null ? "Type a time of day such as 18:00." : null, "");
+        var r = Clock.Read(text, allowEnd);
+        Minute = r.Value;
+        return (r.Problem, "");
     }
 }

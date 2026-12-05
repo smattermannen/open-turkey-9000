@@ -31,7 +31,7 @@ public sealed class Device
         freezeButton = Ui.Button("Start Frozen Chicken…", () => _ = Freeze(), "FreezeStart");
         schedules = new EditableList("", "daily 23:00 24:00", AddSchedule, (_, number) => C.Run(["freeze", "schedule", "remove", number.ToString(CultureInfo.InvariantCulture)]),
             help: "Freeze at set times in the way chosen above, for example every night. Days, start and end; for overnight add two (23:00 24:00 and 00:00 06:00). A locked schedule can't be removed from its lead time before it starts until it ends.",
-            split: t => t.Trim().Length > 0 ? [t.Trim()] : [], id: "FreezeSchedules", showTitle: false);
+            split: EditableList.Whole, id: "FreezeSchedules", showTitle: false);
         apps = new EditableList("", "WINWORD.EXE  notepad.exe",
             values => C.Run(CliArgs.Typed(["freeze", "apps", "add"], values)), (value, _) => C.Run(CliArgs.Typed(["freeze", "apps", "remove"], value)),
             help: "While an 'allowed apps only' freeze runs, every other program of yours is closed; the desktop keeps working. Adding an app isn't possible while a freeze runs or anything is locked.",

@@ -48,7 +48,8 @@ public sealed partial class TriggerEditor : StackPanel
                 var once = key is "logout" or "shutdown";
                 var field = new DurationField(new DurationRule
                 {
-                    Minimum = 60, Zero = once ? "once" : null, Maximum = key is "monk" or "mode" ? 30 * 86400 : 86400,
+                    Minimum = 60, Zero = once ? "once" : null, Maximum = key is "monk" or "mode" ? 30 * 86400 : once ? Tables.FreezeMax : 86400,
+                    WhyMax = once ? "It goes through Frozen Chicken, which lasts at most a week." : "",
                 }, s, width: 110);
                 field.Named($"{label}: how long", $"Trigger_{group}_{key}_For");
                 field.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) _ = TimeChanged(key); };

@@ -702,7 +702,7 @@ class ListCard(Gtk.Frame):
             title, detail, minimum, initial = details
             seconds = window.ask_duration(
                 title, detail, current.get("minutes", initial) * 60, minimum * 60 or 60,
-                30 * 86400 if name == "monk" else 86400, zero=None if name == "monk" else "Just once",
+                30 * 86400 if name == "monk" else 7 * 86400, zero=None if name == "monk" else "Just once",
                 presets=(3600, 86400) if name == "monk" else (3600, 8 * 3600),
                 why_max="" if name == "monk" else "It goes through Frozen Chicken, which lasts at most a week.")
             if seconds is not None:

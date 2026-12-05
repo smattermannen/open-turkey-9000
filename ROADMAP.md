@@ -65,7 +65,6 @@ its bypass prevention).
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §3.4, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
-| W58 | More Windows bugs found by reading the code (2026-12-05): GUI, installer | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
 | W59 | Third reading of the Windows code (2026-12-05): devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
 | W60 | Windows made simpler (2026-12-05): strict mode = no administrators, time rights, monk mode by WFP, places leave Wi-Fi alone, Firefox by registry, one boot sync, challenge window only, task manager policies, brightness IOCTL, LibreWolf overrides off, remote debugging policy, GUI words and parsing in the CLI | §6 2026-12-05 (later), R-MONK-2, R-GUI-1, R-ESCAPE-1, R-LOCK-5, §3.8, §3.10, §4.6, §4.10 | windows-tamper, windows-layers, windows, gui-windows, gui, automation, device, browsers | agent, win-ci, win-vm, laptop |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
@@ -320,25 +319,9 @@ items §3.1.
   The rest was fixed (GUI 2026-12-05: `NestedDialogTests`, `Kc9k.Tests`,
   `TestRevealReadsALinePerBlock`, `test-msi.ps1`'s Startup shortcut).
   Unchecked (win-vm): the tray icon back after Explorer restarts
-  (`TaskbarCreated`). Left, all going with W60 (12):
-  - 12-hour clock: midnight as a window's end ("12:00 AM") or the range
-    lock's "to" ("24:00") can't be saved.
+  (`TaskbarCreated`). Left, going with W60 (12):
   - The 12/24-hour clock and first weekday (`SettingsPage`) redraw nothing
     until something else changes: they then change `gui-state`'s JSON.
-  - `Entries.cs` overflows on `(a,b):99999999999`; Add silently does
-    nothing.
-- [ ] `W58` **More Windows bugs, 2026-12-05** (a second reading, of what
-  W57 left: `internal/blocker/*_windows.go`, `internal/winagent/`,
-  `internal/winapi/`, the GUI's Core, controls and pages, the MSI's custom
-  actions; none run on Windows). Fix with W57, before more §4 work. (M)
-  - GUI fields (R-GUI-1):
-    - Go with W60 (12), not fixed here: full-width digits (`\d`) throw in
-      `Clock.Parse`/`Words.ParseDuration`; `ParseDuration` overflows and
-      the timer lock's length has no maximum; logout and shutdown lengths
-      stop at 1 day (the CLI takes a week; GTK's `lists.py` too).
-  Done when: each left here is fixed with a test (`Kc9k.Tests` for
-  `Waiting`) and `windows/gui/check.sh`, `make check` and a filtered
-  Windows run pass; the challenge window on a Windows VM.
 
 - [ ] `W59` **A third reading of the Windows code, 2026-12-05** (what W57
   and W58 left: `browser_windows.go`,
@@ -382,11 +365,15 @@ items §3.1.
       go. Bugs gone: W57 midnight, 24:00, `Entries.cs` overflow, clock
       and weekday not redrawing; W58 full-width digits, `ParseDuration`
       overflow, 1-day logout/shutdown lengths.
-      CLI side done (2026-12-05): `kc9k gui-parse` (fields' problems,
-      values and words; entries split), 12-hour times and the fields'
-      length words in every command (`TestGUIParse`). Left: the Windows
-      GUI and GTK use it (async, per field) and drop their parsing; the
-      sentences in `gui-state`/`stats --json`.
+      Done (2026-12-05): `kc9k gui-parse` (fields' problems, values and
+      words; entries split), 12-hour times and the fields' length words in
+      every command (`TestGUIParse`); the Windows GUI reads its fields with
+      it (`Parser.cs`; `Words.ParseDuration`, `Clock.Parse`, `Entries.cs`
+      gone; W57 midnight, 24:00 and overflow, W58 full-width digits,
+      overflow and 1-day logout/shutdown fixed). Left: GTK uses it and
+      drops `parse_duration`, `parse_clock`, `split_entries`; the
+      sentences in `gui-state`/`stats --json` (clock and first weekday
+      redrawing).
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.
   Done when: each step has Go tests (fakes for group membership, user

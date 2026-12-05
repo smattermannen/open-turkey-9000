@@ -19,7 +19,7 @@ public sealed partial class EditableList : StackPanel
 {
     readonly Func<IReadOnlyList<string>, Task> onAdd;
     readonly Func<string, int, Task> onRemove;
-    Func<string, List<string>> split;
+    Func<string, Task<List<string>>> split;
     readonly ListView view;
     readonly TextBox? search;
     readonly TextBox entry;
@@ -37,7 +37,15 @@ public sealed partial class EditableList : StackPanel
     public IReadOnlyList<string> Items => items;
     /// <summary>The entry selected (the first of several), or null.</summary>
     /// <summary>How typed text becomes entries (a phrase preset takes one phrase per line).</summary>
-    public Func<string, List<string>> Splitter { get => split; set => split = value; }
+    public Func<string, Task<List<string>>> Splitter { get => split; set => split = value; }
+
+    /// <summary>Typed entries split as the CLI splits them (at spaces, word
+    /// combinations whole; W60 (12)).</summary>
+    public static async Task<List<string>> SplitEntries(string text) =>
+        text.Trim().Length == 0 ? [] : (await Parser.AskAsync(new ParseRequest("entries", text))) is { Problem: null, Entries: { } e } ? e : [];
+
+    /// <summary>The typed text as one entry.</summary>
+    public static Task<List<string>> Whole(string text) => Task.FromResult(text.Trim().Length > 0 ? new List<string> { text.Trim() } : []);
     public string Placeholder { get => entry.PlaceholderText; set => entry.PlaceholderText = value; }
 
     public string? SelectedEntry => view.SelectedItem as string;
@@ -45,14 +53,14 @@ public sealed partial class EditableList : StackPanel
 
     public EditableList(string title, string placeholder, Func<IReadOnlyList<string>, Task> onAdd, Func<string, int, Task> onRemove,
         Func<Task>? onImport = null, Func<Task>? onExport = null, string help = "", bool searchBox = false, bool hidden = false,
-        Func<string, List<string>>? split = null, bool entryBox = true, bool multi = false, string? sizeKey = null,
+        Func<string, Task<List<string>>>? split = null, bool entryBox = true, bool multi = false, string? sizeKey = null,
         string? id = null, bool showTitle = true)
     {
         Spacing = 6;
         Title = title;
         this.onAdd = onAdd;
         this.onRemove = onRemove;
-        this.split = split ?? Entries.Split;
+        this.split = split ?? SplitEntries;
         this.hidden = hidden;
         this.multi = multi;
         this.sizeKey = sizeKey ?? (title.Length > 0 ? title : placeholder);
@@ -294,8 +302,9 @@ public sealed partial class EditableList : StackPanel
 
     async Task Add()
     {
-        var values = split(entry.Text);
-        if (values.Count == 0) return;
+        var typed = entry.Text;
+        var values = await split(typed);
+        if (values.Count == 0 || entry.Text != typed) return;
         entry.Text = "";
         await onAdd(values);
         entry.Focus(FocusState.Programmatic); // §4.3: focus stays

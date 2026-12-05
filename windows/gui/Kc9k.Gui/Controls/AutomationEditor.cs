@@ -59,7 +59,7 @@ public sealed partial class AutomationEditor : StackPanel
         windowList = new EditableList("Windows", "weekdays 09:00 17:00",
             values => AddTyped(values), (_, number) => RemoveWindow(number - 1),
             help: "Days, start and end: weekdays 09:00 17:00, or mon,wed,fri 18:00 22:00.",
-            split: t => t.Trim().Length > 0 ? [t.Trim()] : [], id: kind + "_Windows");
+            split: EditableList.Whole, id: kind + "_Windows");
         windowList.Activated += text => _ = EditWindow(windowList.Items.ToList().IndexOf(text));
         Children.Add(windowList);
         if (kind != "schedule")

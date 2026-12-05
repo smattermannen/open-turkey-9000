@@ -141,8 +141,8 @@ public sealed class CircadianPage : IPage
         dark.SelectedIndex = v.Dark.Mode switch { "light" => 1, "dark" => 2, "scheduled" => 3, _ => 0 };
         if (lightFrom.FocusState == FocusState.Unfocused && lightTo.FocusState == FocusState.Unfocused)
         {
-            lightFrom.Text = Clock.Show(Clock.Parse(v.Dark.LightFrom) ?? 420);
-            lightTo.Text = Clock.Show(Clock.Parse(v.Dark.LightTo) ?? 1200);
+            lightFrom.Text = Clock.Show(Clock.FromText(v.Dark.LightFrom) ?? 420);
+            lightTo.Text = Clock.Show(Clock.FromText(v.Dark.LightTo) ?? 1200);
         }
         Ui.Set(darkPages, v.DarkPages);
         var ex = string.Join("|", v.DarkExempt);

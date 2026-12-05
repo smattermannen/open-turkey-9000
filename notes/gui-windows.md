@@ -44,9 +44,19 @@
 - **Drafts** (§4.3, `Core/Drafts.cs`, GTK's `DRAFT_EDITS`/`DRAFT_READS`):
   an edit to the opened block goes to `NAME (draft)`, the first making it.
 - **State** (`Core/State.cs`): typed `gui-state`/`stats --json`
-  (unknown fields ignored; `TimeWindow` = window type). GTK words and
-  typed values ported one to one (`Words.cs`, `Fields.cs`, `Entries.cs`,
-  `Phrases.cs`), tested against the fixtures.
+  (unknown fields ignored; `TimeWindow` = window type). GTK words ported
+  one to one (`Words.cs`, `Phrases.cs`), tested against the fixtures.
+- **Typed fields** (R-GUI-1, W60 (12), `Core/Parser.cs`): lengths,
+  numbers, times and list entries are read by `kc9k gui-parse` (notes/gui.md):
+  `Parser.Known` gives a kept answer or asks (fields changed within 30 ms
+  in one call) and `Parser.Answered` makes the fields (`CheckedField`,
+  subscribed while loaded) check again. Until then a rule's `Reading` is
+  `Waiting` (problem "": not valid, nothing said), so OK waits too.
+  `DurationRule`/`NumberRule`/`Clock.Read` (end: 24:00 and 12:00 AM are
+  midnight)/`LockSpec.RangeSpec` use the answers (words, `Arg`);
+  `EditableList.SplitEntries` splits Add's text. `Clock.FromText` reads only
+  the CLI's own `HH:MM` from its state. Logout and shutdown lengths go to
+  a week (`Tables.FreezeMax`, as `db.MaxFreezeMinutes`).
 - **Design** (`Theme.cs`, R-GUI-3): styles as a XAML string loaded at
   run time, so `{ThemeResource}` follows light/dark/high contrast live
   (code-drawn colours: `Theme.Brush(key, element)`); Mica, or the
@@ -110,7 +120,11 @@
 
 - `FakeKc9k` (built as `kc9k.exe`) replays `fixtures/gui-state.json` and
   `stats.json` from `KC9K_FAKE_DIR`, answers `responses.json` (by leading
-  arguments), logs each command and its stdin to `commands.log`. Fixtures
+  arguments), logs each command and its stdin to `commands.log`;
+  `gui-parse` goes, unlogged, to a real kc9k.exe (`KC9K_PARSE_EXE`, which
+  `GuiApp` sets from `KC9K_SCRATCH_EXE`), with `KC9K_DB`. `Kc9k.Tests`
+  read fields through a real kc9k too (`RealParser`, `KC9K_PARSE_EXE`:
+  `check.sh` builds one with Go, CI's build job before the unit tests). Fixtures
   from the real Linux CLI: `fixtures/make-fixtures.sh path/to/kc9k`, as a
   normal user.
 - `Kc9k.UiTests` (FlaUI, UIA3) run the published GUI against the fake

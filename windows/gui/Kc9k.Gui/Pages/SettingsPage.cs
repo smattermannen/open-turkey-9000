@@ -108,7 +108,7 @@ public sealed class SettingsPage : IPage
         strictExempt = new EditableList("", @"C:\Tools\", async dirs => { foreach (var d in dirs) await C.Run(CliArgs.Typed(["strict", "exempt", "add"], d)); },
             (d, _) => C.Run(CliArgs.Typed(["strict", "exempt", "remove"], d)),
             help: "Exempt folders: programs in them still start while strict mode holds (adding one weakens strict mode).",
-            split: t => t.Trim().Length > 0 ? [t.Trim()] : [], multi: true, id: "StrictExempt", showTitle: false);
+            split: EditableList.Whole, multi: true, id: "StrictExempt", showTitle: false);
         noEscape = Ui.Switch("No-escape", false, on => _ = NoEscape(on), "NoEscape");
         resetGuard = Ui.Switch("Installer media guard", false, on => _ = C.Run(["reset-guard", on ? "on" : "off"]), "ResetGuard");
         levelsNow = Ui.Strong("").Id("ProtectionNow");

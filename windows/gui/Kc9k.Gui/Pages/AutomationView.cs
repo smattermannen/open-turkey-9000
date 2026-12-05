@@ -30,7 +30,7 @@ public sealed class AutomationView
             async specs => { foreach (var s in specs) await C.Run(["autostart", name, "add", .. s.Split(' ', StringSplitOptions.RemoveEmptyEntries)]); },
             (_, number) => C.Run(["autostart", name, "remove", number.ToString(CultureInfo.InvariantCulture)]),
             help: "Switches the block on by itself, without locks: at 08:00 [days], once 2026-11-20 08:00, sign-in (also waking up), or next-window.",
-            split: t => t.Trim().Length > 0 ? [t.Trim()] : [], id: "Autostarts");
+            split: EditableList.Whole, id: "Autostarts");
         scheduleLock = new CheckBox { Content = "Schedule lock, from", MinWidth = 0 }.Named("Schedule lock", "ScheduleLock");
         lead = new DurationField(new DurationRule { Minimum = 60, Maximum = 7 * 86400, Zero = "Only while each window is open" }, 0, [900, 3600, 7200], width: 110);
         lead.Named("Schedule lock lead time", "ScheduleLead");

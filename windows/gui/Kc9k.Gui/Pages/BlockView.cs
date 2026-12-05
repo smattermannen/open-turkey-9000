@@ -632,7 +632,7 @@ public sealed class BlockView
         if (!await C.Dialogs.Ask($"Extend the timer lock of {block.Name}", body, "Extend", () => spec.TimerProblem() is null, w => field.Changed += w)) return;
         var flags = spec.TimerFlags();
         if (flags.Count == 0) return;
-        var what = flags[0] == "--for" ? $"{Words.Duration(Words.ParseDuration(spec.TimerText) ?? 0)} more" : $"until {Words.Date(spec.Until()!.Value)}";
+        var what = flags[0] == "--for" ? $"{spec.TimerRule.Describe(spec.TimerText)} more" : $"until {Words.Date(spec.Until()!.Value)}";
         var (ok, _) = await C.Dialogs.ConfirmLock([$"block '{block.Name}': timer lock extended, {what}"]);
         if (ok) await C.Run(["extend", block.Name, .. flags, "--yes"]);
     }

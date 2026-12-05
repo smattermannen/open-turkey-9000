@@ -44,21 +44,19 @@ public static class Clock
         return $"{(hour % 12 == 0 ? 12 : hour % 12)} {(hour < 12 ? "AM" : "PM")}";
     }
 
-    /// <summary>Minutes after midnight in a typed time of day ('18:00', '18.00', '6:30 pm', '6pm', '18'), or null.</summary>
-    public static int? Parse(string? text)
+    /// <summary>A typed time of day as the CLI reads it ('18:00', '6:30 pm';
+    /// end: 24:00 and 12:00 AM are midnight, 1440); Waiting until it answers.</summary>
+    public static Reading<int> Read(string? text, bool end = false) => Parser.Known(new(end ? "end" : "time", text ?? "")) switch
     {
-        text = (text ?? "").Trim().ToLowerInvariant().Replace(".", ":").Replace(" ", "");
-        var m = Regex.Match(text, @"^(\d{1,2})(?::(\d{2}))?(am|pm)?$");
-        if (!m.Success) return null;
-        int hour = int.Parse(m.Groups[1].Value), minute = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0;
-        if (m.Groups[3].Success)
-        {
-            if (hour < 1 || hour > 12) return null;
-            hour = hour % 12 + (m.Groups[3].Value == "pm" ? 12 : 0);
-        }
-        if (hour > 23 || minute > 59) return null;
-        return hour * 60 + minute;
-    }
+        null => Reading<int>.Waiting,
+        { Problem: string p } => new(null, p),
+        var a => new((int)a.Value, null),
+    };
+
+    /// <summary>Minutes after midnight in the CLI's own HH:MM (its state, not typed text).</summary>
+    public static int? FromText(string? hhmm) =>
+        hhmm is { Length: 5 } t && t[2] == ':' && int.TryParse(t[..2], NumberStyles.None, CultureInfo.InvariantCulture, out var h)
+        && int.TryParse(t[3..], NumberStyles.None, CultureInfo.InvariantCulture, out var m) && h <= 24 && m <= 59 ? h * 60 + m : null;
 
     /// <summary>The days of the week from the first day: (key, short title).</summary>
     public static IReadOnlyList<(string Key, string Title)> Weekdays
@@ -168,45 +166,6 @@ public static class Words
                 return $"{count} {(count == 1 ? one : many)}";
             }
         return seconds >= 60 ? $"{seconds / 60} min" : $"{seconds} s";
-    }
-
-    static readonly Dictionary<string, long> DurationUnits = new()
-    {
-        ["w"] = 604800, ["wk"] = 604800, ["wks"] = 604800, ["week"] = 604800, ["weeks"] = 604800,
-        ["d"] = 86400, ["day"] = 86400, ["days"] = 86400,
-        ["h"] = 3600, ["hr"] = 3600, ["hrs"] = 3600, ["hour"] = 3600, ["hours"] = 3600,
-        ["m"] = 60, ["min"] = 60, ["mins"] = 60, ["minute"] = 60, ["minutes"] = 60,
-        ["s"] = 1, ["sec"] = 1, ["secs"] = 1, ["second"] = 1, ["seconds"] = 1,
-    };
-    static readonly Regex DurationPart = new(@"\G\s*(\d+(?:\.\d+)?)\s*([a-z]*)\s*");
-    public const string DurationExamples = "45m, 2h 30m, 3d or 1w";
-
-    /// <summary>R-GUI-1: seconds in a typed length, or null when it can't be read:
-    /// '2d 4h', '2 days and 4 hours', '1w', '90m', '1.5 h', '1,5h'. A number alone
-    /// counts in `bare` seconds (minutes by default). Empty is 0.</summary>
-    public static long? ParseDuration(string? text, int bare = 60)
-    {
-        text = Regex.Replace((text ?? "").Trim().ToLowerInvariant(), @"(\d),(\d)", "$1.$2");
-        text = Regex.Replace(text, @"\band\b|,|\+", " ").Trim();
-        if (text.Length == 0) return 0;
-        double total = 0;
-        var pos = 0;
-        while (pos < text.Length)
-        {
-            var m = DurationPart.Match(text, pos);
-            if (!m.Success || m.Index != pos || m.Length == 0) return null;
-            var number = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-            var unit = m.Groups[2].Value;
-            if (unit.Length > 0)
-            {
-                if (!DurationUnits.TryGetValue(unit, out var size)) return null;
-                total += number * size;
-            }
-            else if (pos == 0 && m.Index + m.Length == text.Length) total += number * bare;
-            else return null; // "2 4h": which unit is the 2?
-            pos = m.Index + m.Length;
-        }
-        return (long)Math.Round(total, MidpointRounding.ToEven);
     }
 
     /// <summary>'Thursday 24 December 2099, 18:00' (by the clock preference).</summary>

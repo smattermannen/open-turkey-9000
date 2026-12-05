@@ -195,7 +195,7 @@ public abstract partial class ActionCard : UserControl
     async Task Rename()
     {
         var name = await Window.Controller.Dialogs.AskText(Kind == "list" ? "Rename list" : "Rename phrase set", initial: ItemName);
-        if (!string.IsNullOrEmpty(name) && name != ItemName) await Window.Controller.Run(Command("rename", name));
+        if (!string.IsNullOrEmpty(name) && name != ItemName) await Window.Controller.Run(CliArgs.Typed(Command("rename"), name));
     }
 
     async Task Delete()
@@ -241,8 +241,8 @@ public sealed partial class ListCard : ActionCard
         thresholds.Children.Add(Ui.Button("Save numbers", () => _ = SaveNumbers(), Id + "_SaveNumbers"));
         if (!list.IsExceptions) Body.Children.Add(thresholds);
         entries = new EditableList("", "reddit.com  *casino*  nsfw",
-            values => Window.Controller.Run(Command(["add", .. values])),
-            (value, _) => Window.Controller.Run(Command("remove", value)),
+            values => Window.Controller.Run(CliArgs.Typed(Command("add"), values)),
+            (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), value)),
             () => Files.ImportIntoList(Window, Block(), data.Name),
             () => Files.Export(Window, ["list", "export", Block(), data.Name], data.Name),
             searchBox: true, hidden: true, multi: true, sizeKey: "website list", id: Id + "_Entries", showTitle: false);
@@ -363,7 +363,7 @@ public sealed partial class PhraseSetCard : ActionCard
         thresholds = Ui.Column(6, Ui.Dim("Threshold: how many different phrases each action needs."), numbers,
             Ui.Button("Save thresholds", () => _ = SaveNumbers(), Id + "_SaveNumbers"));
         Body.Children.Add(thresholds);
-        entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => Window.Controller.Run(Command("remove", value)),
+        entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), value)),
             () => ImportInto(),
             () => Files.Export(Window, ["phrase-set", "export", Block(), data.Name], data.Name),
             searchBox: true, hidden: true, split: t => t.Trim().Length > 0 ? [t.Trim()] : [], entryBox: false, multi: true,
@@ -511,7 +511,7 @@ public sealed partial class PhraseSetCard : ActionCard
         saving = true;
         save.IsEnabled = false;
         savedAs = PhraseText.Key(text);
-        var ok = old is null ? await Window.Controller.Run(Command("add", text)) : await Window.Controller.Run(Command("change", old.Text, text));
+        var ok = old is null ? await Window.Controller.Run(CliArgs.Typed(Command("add"), text)) : await Window.Controller.Run(CliArgs.Typed(Command("change"), old.Text, text));
         // The command and its state read are done: Save works again even if
         // the state showed nothing new (savedAs still follows the phrase).
         saving = false;
@@ -524,7 +524,7 @@ public sealed partial class PhraseSetCard : ActionCard
         var old = editing;
         if (old is null || !await Window.Controller.Dialogs.Confirm("Delete this phrase?", old.Text + "\n\nDeleting a phrase weakens the block.", "Delete", destructive: true))
             return;
-        if (await Window.Controller.Run(Command("remove", old.Text)))
+        if (await Window.Controller.Run(CliArgs.Typed(Command("remove"), old.Text)))
             if (editing == old || (editing is null && PhraseText.Key(editor.Text) == PhraseText.Key(old.Text)))
                 await EditPhrase(null, ask: false);
     }

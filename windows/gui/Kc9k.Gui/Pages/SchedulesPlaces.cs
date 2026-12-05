@@ -89,13 +89,13 @@ public sealed class SchedulesPage : IPage
     {
         var name = await C.Dialogs.AskText("New schedule", "A name, such as Evening or Weekend. Then give it windows below.",
             problem: t => t.Length == 0 ? "Type a name." : null, ok: "Create");
-        if (!string.IsNullOrEmpty(name) && await C.Run(["schedule", "create", name])) Open(name);
+        if (!string.IsNullOrEmpty(name) && await C.Run(CliArgs.Typed(["schedule", "create"], name))) Open(name);
     }
 
     async Task Rename(string name)
     {
         var renamed = await C.Dialogs.AskText("Rename the schedule", initial: name);
-        if (!string.IsNullOrEmpty(renamed) && renamed != name && await C.Run(["schedule", "rename", name, renamed])) Open(renamed);
+        if (!string.IsNullOrEmpty(renamed) && renamed != name && await C.Run(CliArgs.Typed(["schedule", "rename", name], renamed))) Open(renamed);
     }
 
     async Task Delete(string name)

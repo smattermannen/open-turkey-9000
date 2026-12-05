@@ -124,7 +124,7 @@ namespace Kc9k.Installer
         static ActionResult Fail(Session session, string text)
         {
             var record = new Record(1);
-            record.FormatString = "Killer Chicken 9000: " + text.Replace("[", "[\\[]").Replace("]", "[\\]]");
+            record.FormatString = "Killer Chicken 9000: " + MsiText.Escape(text);
             // Shown in a full UI, written to the log when quiet.
             session.Message(InstallMessage.Error | (InstallMessage)MessageButtons.OK | (InstallMessage)MessageIcon.Error, record);
             return ActionResult.Failure;

@@ -67,8 +67,8 @@ public sealed class PresetsPage : IPage
             wherePanel.Children.Add(check);
         }
         entries = new EditableList("Entries", "reddit.com  *casino*",
-            values => Cluster is { } n ? C.Run(["list-preset", "add", n, .. values]) : Task.CompletedTask,
-            (value, _) => Cluster is { } n ? C.Run(["list-preset", "remove", n, value]) : Task.CompletedTask,
+            values => Cluster is { } n ? C.Run(CliArgs.Typed(["list-preset", "add", n], values)) : Task.CompletedTask,
+            (value, _) => Cluster is { } n ? C.Run(CliArgs.Typed(["list-preset", "remove", n], value)) : Task.CompletedTask,
             searchBox: true, multi: true, id: "ClusterEntries");
         page.Children.Add(Ui.Section("List and phrase set presets",
             Ui.Dim("One list or phrase set, edited here and copied into blocks."),
@@ -149,7 +149,7 @@ public sealed class PresetsPage : IPage
         if (p.Kind == "block")
         {
             var name = await C.Dialogs.AskText($"New block from {p.Name}", "A short name for the new block.", problem: t => t.Length == 0 ? "Type a name." : null, ok: "Create");
-            if (!string.IsNullOrEmpty(name) && await C.Run(["block", "create", name, "--preset", p.Name])) window.OpenBlock(name);
+            if (!string.IsNullOrEmpty(name) && await C.Run(CliArgs.Typed(["block", "create"], [name], ["--preset", p.Name]))) window.OpenBlock(name);
             return;
         }
         if (p.Kind == "hotkey")
@@ -179,7 +179,7 @@ public sealed class PresetsPage : IPage
     async Task Rename(Preset p)
     {
         var name = await C.Dialogs.AskText($"Rename {p.Name}", initial: p.Name);
-        if (!string.IsNullOrEmpty(name) && name != p.Name) await C.Run(["preset", "rename", p.Name, name, "--kind", p.Kind]);
+        if (!string.IsNullOrEmpty(name) && name != p.Name) await C.Run(CliArgs.Typed(["preset", "rename"], [p.Name, name], ["--kind", p.Kind]));
     }
 
     async Task Delete(Preset p)
@@ -212,7 +212,7 @@ public sealed class PresetsPage : IPage
         if (!await C.Dialogs.Ask("New list or phrase set preset", Ui.Column(10, Ui.Text("A name, such as study or shopping."), entry, phrases), "Create",
                 () => entry.Text.Trim().Length > 0, w => entry.TextChanged += (_, _) => w())) return;
         clusterWanted = entry.Text.Trim();
-        await C.Run(["list-preset", "create", clusterWanted, .. phrases.IsChecked == true ? new[] { "--phrases" } : []]);
+        await C.Run(CliArgs.Typed(["list-preset", "create"], [clusterWanted], phrases.IsChecked == true ? ["--phrases"] : []));
     }
 
     async Task RenameCluster()
@@ -221,7 +221,7 @@ public sealed class PresetsPage : IPage
         var name = await C.Dialogs.AskText($"Rename {old}", initial: old);
         if (string.IsNullOrEmpty(name) || name == old) return;
         clusterWanted = name;
-        await C.Run(["list-preset", "rename", old, name]);
+        await C.Run(CliArgs.Typed(["list-preset", "rename", old], name));
     }
 
     async Task DeleteCluster()

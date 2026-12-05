@@ -329,7 +329,7 @@ public sealed class BlocksPage : IPage
         var name = await C.Dialogs.AskText("New mode", "A name, such as Evening or Work. Then drag blocks onto it; one schedule and places switch them together.",
             problem: t => t.Length == 0 ? "Type a name." : state?.FindMode(t) is not null ? "A mode has that name already." : null, ok: "Create");
         if (string.IsNullOrEmpty(name)) return;
-        if (await C.Run(["mode", "create", name]))
+        if (await C.Run(CliArgs.Typed(["mode", "create"], name)))
         {
             if (block is not null) await MoveToMode(block, name);
             else OpenMode(name);

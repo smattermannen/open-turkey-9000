@@ -54,7 +54,9 @@
   locks… (`add_locks`). Lock state follows unlock order (`lock_order`,
   R-LOCK-6): cards name the next lock to unlock, pills in that order;
   `waiting_words` words a timer/restart lock behind a non-timer one as
-  waiting, as the CLI confirmation does. Extend timer… (`extend_timer`)
+  waiting, as the CLI confirmation does: once, after `choose_lock_order`
+  (which gives the order only), behind the locks already on (a block's,
+  a setting's, a freeze schedule's, a mode's blocks'). Extend timer… (`extend_timer`)
   runs `kc9k extend` while `lock_order` has a timer lock.
 - `EditableList` + `ResizeGrip` (drag taller, double-click resets); height
   in gui.json `list_heights` per `size_key`, applied live to same-key lists.

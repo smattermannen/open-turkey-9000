@@ -198,7 +198,7 @@ public static class Files
                 var words = (text ?? "").Split(',').Select(w => w.Trim()).Where(w => w.Length > 0).ToList();
                 if (words.Count == 0) return;
                 var where = c.State?.FindBlock(block)?.Lists.FirstOrDefault(l => l.Name == list)?.Where ?? [];
-                List<List<string>> steps = [["list", "add", block, list, .. words]];
+                List<List<string>> steps = [CliArgs.Typed(["list", "add", block, list], words)];
                 if (!where.Contains("url")) steps.Add(["list", "scope", block, list, "url", "on"]);
                 await RunSteps(window, steps);
                 return;

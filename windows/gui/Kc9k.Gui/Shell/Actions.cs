@@ -23,9 +23,7 @@ public static class Actions
             problem: t => t.Length == 0 ? "Type a name." : c.State?.FindBlock(t) is not null ? "A block has that name already." : null,
             ok: "Create");
         if (string.IsNullOrEmpty(name)) return;
-        List<string> args = ["block", "create", name];
-        if (template is not null) args.AddRange(["--preset", template]);
-        if (await c.Run(args)) window.OpenBlock(name);
+        if (await c.Run(CliArgs.Typed(["block", "create"], [name], template is not null ? ["--preset", template] : []))) window.OpenBlock(name);
     }
 
     /// <summary>§3.8 Monk mode for a while: a lock like any other (R-LOCK-12).</summary>

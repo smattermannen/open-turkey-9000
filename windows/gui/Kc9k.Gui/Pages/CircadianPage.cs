@@ -151,7 +151,7 @@ public sealed class CircadianPage : IPage
             exemptShown = ex;
             exempt.Children.Clear();
             foreach (var site in v.DarkExempt)
-                exempt.Children.Add(Ui.Row(8, Ui.Text(site), Ui.IconButton(Glyphs.Cancel, $"Dark pages change {site} again", () => _ = C.Run(["circadian", "exempt", "remove", site], then: _ => Read()))));
+                exempt.Children.Add(Ui.Row(8, Ui.Text(site), Ui.IconButton(Glyphs.Cancel, $"Dark pages change {site} again", () => _ = C.Run(CliArgs.Typed(["circadian", "exempt", "remove"], site), then: _ => Read()))));
         }
     }
 
@@ -297,6 +297,6 @@ public sealed class CircadianPage : IPage
     async Task AddExempt()
     {
         var site = exemptEntry.Text.Trim();
-        if (site.Length > 0) await C.Run(["circadian", "exempt", "add", site], then: _ => { exemptEntry.Text = ""; return Read(); });
+        if (site.Length > 0) await C.Run(CliArgs.Typed(["circadian", "exempt", "add"], site), then: _ => { exemptEntry.Text = ""; return Read(); });
     }
 }

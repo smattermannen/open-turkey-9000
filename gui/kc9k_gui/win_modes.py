@@ -426,6 +426,9 @@ class _ModesAndBlockView:
             chosen = self.choose_lock_order(chosen)
             if chosen is None:
                 return
+        # W58: behind the locks its blocks have (any of them).
+        on = [k for b in self.state.get("blocks", []) if b["name"] in mode["blocks"] for k in (b.get("lock_order") or [])]
+        chosen = waiting_words(chosen, on)
         args, locks = ["mode", "lock", mode["name"]], []
         for i, (flags, text) in enumerate(chosen):
             args += flags

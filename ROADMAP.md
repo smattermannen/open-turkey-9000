@@ -331,24 +331,11 @@ items §3.1.
   W57 left: `internal/blocker/*_windows.go`, `internal/winagent/`,
   `internal/winapi/`, the GUI's Core, controls and pages, the MSI's custom
   actions; none run on Windows). Fix with W57, before more §4 work. (M)
-  - GUI locks (R-LOCK-6, R-LOCK-12):
-    - `SettingsPage.LockSetting`, `Device.LockSchedule` and `ModeView`'s
-      lock call `LockSpec.Waiting` without the locks already on (only
-      `BlockView` passes them; with one lock, not at all): a timer lock
-      "for" added behind a password or text lock is confirmed as "can't be
-      turned off until then" while it counts from their unlocking. The
-      GTK GUI's settings locks do the same.
   - GUI fields (R-GUI-1):
     - Go with W60 (12), not fixed here: full-width digits (`\d`) throw in
       `Clock.Parse`/`Words.ParseDuration`; `ParseDuration` overflows and
       the timer lock's length has no maximum; logout and shutdown lengths
       stop at 1 day (the CLI takes a week; GTK's `lists.py` too).
-    - Values a person types go to the CLI as positional arguments with no
-      `--` before them: an entry, name or folder starting with "-" is read
-      as a flag and refused.
-  - Installer (§4.11): `CustomActions.Fail` escapes "[" before "]", so the
-    "]" of each "[\[]" is escaped again and a refusal with brackets shows
-    garbled.
   Done when: each left here is fixed with a test (`Kc9k.Tests` for
   `Waiting`) and `windows/gui/check.sh`, `make check` and a filtered
   Windows run pass; the challenge window on a Windows VM.

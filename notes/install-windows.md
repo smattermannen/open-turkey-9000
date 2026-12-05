@@ -14,7 +14,9 @@
   entry; `kc9k install` the rest ([windows](windows.md)).
 - Custom actions (`Actions/CustomActions.cs`, DTF, .NET Fx 4.7.2,
   SYSTEM): `RunKc9k` runs `"[optional|]path|arguments"`, stdin closed (a
-  question = refusal); non-zero exit shows kc9k's words and rolls back.
+  question = refusal); non-zero exit shows kc9k's words and rolls back
+  (`MsiText.Escape`: "[" and "]" as `[\[]`/`[\]]` in one pass;
+  `Kc9k.Tests` compiles it).
   `DetectSameOrNewer` sets `KC9K_GUARD` for same/newer installed version
   or repair.
 - Sequence: `Kc9kGuard` (after `InstallInitialize`, if `KC9K_GUARD`):

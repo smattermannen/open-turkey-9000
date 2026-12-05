@@ -72,7 +72,10 @@ public static class Drafts
     public static List<string>? ToDraft(IReadOnlyList<string> args, string block, bool edit)
     {
         var at = edit ? EditPosition(args) : ReadPosition(args);
-        if (at is not int i || i >= args.Count || args[i] != block) return null;
+        if (at is not int i) return null;
+        var dash = IndexOf(args, "--"); // W58: typed values after "--"
+        if (dash >= 0 && dash <= i) i++;
+        if (i >= args.Count || args[i] != block) return null;
         var moved = new List<string>(args) { [i] = NameOf(block) };
         return moved;
     }

@@ -176,6 +176,8 @@ Gtk.Dialog.run = move_up
 got = win.choose_lock_order([(["--for", "5m"], "timer lock"), (["--lock"], "text lock")])
 Gtk.Dialog.run = real_run
 check(got is not None and [f[0] for f, _t in got] == ["--lock", "--for"], "unlock order chosen: %s" % got)
+# W57: the order only; the confirmation words it once (waiting_words).
+check([t for _f, t in got] == ["text lock", "timer lock"], "the order's words unchanged: %s" % got)
 # §4.5 schedule grid: click a window to copy it to another day; drag to move.
 r = cli("block", "create", "grid"); r = cli("block", "add", "grid", "grid.example")
 r = cli("schedule", "add", "grid", "--days", "mon", "--from", "09:00", "--to", "10:00"); settle()

@@ -58,7 +58,7 @@ public sealed class HotkeysPage : IPage
         }
         var name = await C.Dialogs.AskText("Save as preset", "A name for a copy of this hotkey, to add again later.", problem: t => t.Length == 0 ? "Type a name." : null);
         if (!string.IsNullOrEmpty(name))
-            await C.Run(["preset", "save", "hotkey", ids[index].ToString(System.Globalization.CultureInfo.InvariantCulture), name], then: o => C.Dialogs.Message(o, "Saved"));
+            await C.Run(CliArgs.Typed(["preset", "save", "hotkey", ids[index].ToString(System.Globalization.CultureInfo.InvariantCulture)], name), then: o => C.Dialogs.Message(o, "Saved"));
     }
 
     static (TextBox Keys, TextBlock Note) KeysField()

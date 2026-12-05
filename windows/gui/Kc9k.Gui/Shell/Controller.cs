@@ -109,7 +109,7 @@ public sealed class Controller
         if (!result.Ok && result.LocksToConfirm is { } locks && !args.Contains("--yes"))
         {
             if (!(await Dialogs.ConfirmLock(locks)).Ok) return false;
-            return await Run([.. args, "--yes"], secret, then, timeout, quiet, refusalTitle);
+            return await Run(CliArgs.WithFlag(args, "--yes"), secret, then, timeout, quiet, refusalTitle);
         }
         if (!result.Ok && result.NeedsSettingsPassword)
         {

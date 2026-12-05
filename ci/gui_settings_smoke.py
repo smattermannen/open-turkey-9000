@@ -274,6 +274,15 @@ Gtk.Dialog.run = lock_dialogs
 win.lock_setting(None, "force-search", "Force search"); settle()
 out = cli("browser").stdout
 check("Unlock order" in asked and "force-search on" in out and "range" in out.lower(), "setting lock with range and order: %s %s" % (asked, out))
+# W58 (R-LOCK-6/12): a timer lock added behind the locks on is confirmed as
+# counting from their unlocking (not confirmed here, nothing set).
+lines = []
+real_lock_dialog, real_confirm = win.lock_dialog, win.confirm_lock
+win.lock_dialog = lambda *a, **k: ([(["--for", "3m"], "timer lock for 3 minutes (it can't be turned off until then)")], [], "")
+win.confirm_lock = lambda locks, *a, **k: (lines.extend(locks), False)[1]
+win.lock_setting(None, "force-search", "Force search"); settle()
+win.lock_dialog, win.confirm_lock = real_lock_dialog, real_confirm
+check(lines and "counting from when the locks before it are unlocked" in lines[0], "a setting's timer lock behind its locks: %s" % lines)
 
 # §4.10 Device protection: the guided setup lists every step, in order,
 # with Do it… on those not done; the firmware lock says the scratch

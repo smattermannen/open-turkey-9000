@@ -22,7 +22,10 @@
   or draft gone, no password any more, still hidden — is forgotten after
   the read, so it is asked again; a draft's is kept once `block draft`
   took it; a rename carries it). `CliResult.Stdout` is standard output
-  alone (exports); `Output` adds standard error (shown). A refusal "this
+  alone (exports); `Output` adds standard error (shown). Typed values go
+  through `CliArgs.Typed` (W58): `--` before them, flags first, when one
+  starts with "-" (else the command is unchanged; `Drafts.ToDraft` and
+  the `--yes` retry, `CliArgs.WithFlag`, allow for it). A refusal "this
   sets a lock; add --yes to confirm:" is confirmed with the CLI's lines
   (`ConfirmLock`) and run again with `--yes` (`LocksToConfirm`: a hotkey
   preset's locks).
@@ -74,7 +77,9 @@
   of that kind on screen; double-click or Enter: the usual 150, forgotten),
   `ListCards.cs`, `Locks.cs`
   (`LockPicker`, `TimerLockField`), `LockDialogs.ChooseOrder` (R-LOCK-6: the
-  order only; `LockDialogs.Lines` words each lock once by `LockSpec.Waiting`),
+  order only; `LockDialogs.Lines` words each lock once by `LockSpec.Waiting`, behind
+  the locks already on: a block's, a setting's, a freeze schedule's, a
+  mode's blocks'),
   `NepsisDialog` (`--step-json`), `AppPicker` (Start menu shortcuts and
   running programs; adds the program file's name), `WeekCalendar`
   (Canvas; keyboard way: the window list in `AutomationEditor`: a changed

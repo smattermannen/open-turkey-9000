@@ -105,8 +105,8 @@ public sealed class SettingsPage : IPage
             Ui.Wrap(6, dnsChoice, dnsServers, Ui.Button("Apply", () => _ = ApplyDns(), "DnsApply")));
 
         strict = Ui.Switch("Strict mode", false, on => _ = Strict(on), "Strict");
-        strictExempt = new EditableList("", @"C:\Tools\", async dirs => { foreach (var d in dirs) await C.Run(["strict", "exempt", "add", d]); },
-            (d, _) => C.Run(["strict", "exempt", "remove", d]),
+        strictExempt = new EditableList("", @"C:\Tools\", async dirs => { foreach (var d in dirs) await C.Run(CliArgs.Typed(["strict", "exempt", "add"], d)); },
+            (d, _) => C.Run(CliArgs.Typed(["strict", "exempt", "remove"], d)),
             help: "Exempt folders: programs in them still start while strict mode holds (adding one weakens strict mode).",
             split: t => t.Trim().Length > 0 ? [t.Trim()] : [], multi: true, id: "StrictExempt", showTitle: false);
         noEscape = Ui.Switch("No-escape", false, on => _ = NoEscape(on), "NoEscape");
@@ -309,7 +309,7 @@ public sealed class SettingsPage : IPage
             if (ordered is null) return;
             chosen = ordered;
         }
-        var (flags, lines) = LockDialogs.Lines(title, chosen, relock);
+        var (flags, lines) = LockDialogs.Lines(title, chosen, relock, LockInfo(name).LockOrder); // W58: behind the locks on
         lines.RemoveAll(l => l.Contains("re-lock, all its locks come back"));
         var (ok, _) = await C.Dialogs.ConfirmLock(lines);
         if (ok) await C.Run([.. SettingCommand(name, "on"), .. flags, "--yes"], secret.Length > 0 ? secret + "\n" : null);

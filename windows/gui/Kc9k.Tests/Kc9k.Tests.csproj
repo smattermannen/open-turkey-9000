@@ -15,5 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\fixtures\*.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <!-- W58: the MSI's text escaping, without DTF. -->
+    <Compile Include="..\..\installer\Actions\MsiText.cs" Link="MsiText.cs" />
   </ItemGroup>
 </Project>

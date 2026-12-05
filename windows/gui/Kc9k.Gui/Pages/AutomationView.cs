@@ -92,8 +92,7 @@ public sealed class AutomationView
         var preset = await c.Dialogs.AskText("Save as preset", $"A copy of the automation of {source}: its windows, schedules, places and settings.",
             problem: t => t.Length == 0 ? "Type a name." : null, ok: "Save");
         if (string.IsNullOrEmpty(preset)) return;
-        List<string> args = ["preset", "save", kind, source, preset];
-        if (mode) args.Add("--mode");
+        var args = CliArgs.Typed(["preset", "save", kind, source], [preset], mode ? ["--mode"] : []);
         await c.Run(args, then: o => c.Dialogs.Message(o, "Saved"));
     }
 

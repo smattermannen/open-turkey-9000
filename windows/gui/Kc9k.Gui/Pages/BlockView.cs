@@ -356,7 +356,7 @@ public sealed class BlockView
         if (!ReferenceEquals(tabScroll.Content, padded)) tabScroll.Content = padded;
     }
 
-    Task Cmd(string command, IReadOnlyList<string> values) => C.Run(["block", command, Name, .. values]);
+    Task Cmd(string command, IReadOnlyList<string> values) => C.Run(CliArgs.Typed(["block", command, Name], values));
 
     void Simple(List<string> args)
     {
@@ -665,19 +665,19 @@ public sealed class BlockView
         // W57: its block password goes with it (forgotten after the read
         // if the rename is refused: no block of that name opens with it).
         if (C.Session.BlockPasswords.TryGetValue(old, out var password)) C.Session.BlockPasswords[name] = password;
-        if (await C.Run(["block", "rename", old, name])) Name = name;
+        if (await C.Run(CliArgs.Typed(["block", "rename", old], name))) Name = name;
     }
 
     async Task Duplicate()
     {
         var name = await C.Dialogs.AskText("Duplicate block", "Name of the copy.");
-        if (!string.IsNullOrEmpty(name)) await C.Run(["block", "duplicate", Name, name]);
+        if (!string.IsNullOrEmpty(name)) await C.Run(CliArgs.Typed(["block", "duplicate", Name], name));
     }
 
     async Task SaveTemplate()
     {
         var name = await C.Dialogs.AskText("Save as block preset", "A name for a copy of this block, to make new blocks from.", initial: Name);
-        if (!string.IsNullOrEmpty(name)) await C.Run(["block-preset", "save", Name, name]);
+        if (!string.IsNullOrEmpty(name)) await C.Run(CliArgs.Typed(["block-preset", "save", Name], name));
     }
 
     /// <summary>§3.2: tick the accounts the block applies to; all (or none) means every account.</summary>
@@ -728,9 +728,9 @@ public sealed class BlockView
                 entry.TextChanged += (_, _) => w();
                 foreach (var c in checks.Values) c.Click += (_, _) => w();
             })) return;
-        List<string> args = ["list", "create", Name, entry.Text.Trim(), .. checks.Where(c => c.Value.IsChecked == true).Select(c => "--" + c.Key)];
-        if (kind == "exceptions") args.Add("--exceptions");
-        await C.Run(args);
+        List<string> flags = [.. checks.Where(c => c.Value.IsChecked == true).Select(c => "--" + c.Key)];
+        if (kind == "exceptions") flags.Add("--exceptions");
+        await C.Run(CliArgs.Typed(["list", "create", Name], [entry.Text.Trim()], flags));
     }
 
     async Task CreatePhraseSet()
@@ -748,7 +748,7 @@ public sealed class BlockView
             while (taken.Contains($"phrase set {n}")) n++;
             name = $"Phrase set {n}";
         }
-        await C.Run(["phrase-set", "create", Name, name, .. checks.Where(c => c.Value.IsChecked == true).Select(c => "--" + c.Key)]);
+        await C.Run(CliArgs.Typed(["phrase-set", "create", Name], [name], checks.Where(c => c.Value.IsChecked == true).Select(c => "--" + c.Key)));
     }
 
     /// <summary>Saves a copy as a preset: lists (which, with actions or not), or automation.</summary>

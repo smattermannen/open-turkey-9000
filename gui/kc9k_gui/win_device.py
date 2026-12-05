@@ -133,6 +133,9 @@ class _DevicePage:
             locks = self.choose_lock_order(locks)
             if locks is None:
                 return
+        on = (self.state.get("freeze_schedule_locks") or [])
+        on = (on[number - 1] if number - 1 < len(on) else {}).get("lock_order") or []
+        locks = waiting_words(locks, on)  # W58: behind the locks on
         args = ["freeze", "schedule", "lock", str(number)]
         lines = []
         for i, (flags, words) in enumerate(locks):

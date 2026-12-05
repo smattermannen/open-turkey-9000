@@ -33,7 +33,7 @@ public sealed class Device
             help: "Freeze at set times in the way chosen above, for example every night. Days, start and end; for overnight add two (23:00 24:00 and 00:00 06:00). A locked schedule can't be removed from its lead time before it starts until it ends.",
             split: t => t.Trim().Length > 0 ? [t.Trim()] : [], id: "FreezeSchedules", showTitle: false);
         apps = new EditableList("", "WINWORD.EXE  notepad.exe",
-            values => C.Run(["freeze", "apps", "add", .. values]), (value, _) => C.Run(["freeze", "apps", "remove", value]),
+            values => C.Run(CliArgs.Typed(["freeze", "apps", "add"], values)), (value, _) => C.Run(CliArgs.Typed(["freeze", "apps", "remove"], value)),
             help: "While an 'allowed apps only' freeze runs, every other program of yours is closed; the desktop keeps working. Adding an app isn't possible while a freeze runs or anything is locked.",
             id: "FreezeApps", showTitle: false);
         lockNew = new CheckBox { Content = "Lock new schedules from", MinWidth = 0 }.Named("Lock new freeze schedules", "FreezeLockNew");
@@ -163,7 +163,8 @@ public sealed class Device
         if (asked is not var (locks, relock, secret) || locks.Count == 0) return;
         if (locks.Count > 1 && await LockDialogs.ChooseOrder(window, locks) is { } ordered) locks = ordered;
         else if (locks.Count > 1) return;
-        var (flags, lines) = LockDialogs.Lines($"freeze schedule {text}", locks, relock);
+        var on = C.State?.FreezeScheduleLocks is { } all && number - 1 < all.Count ? all[number - 1].LockOrder : [];
+        var (flags, lines) = LockDialogs.Lines($"freeze schedule {text}", locks, relock, on); // W58: behind the locks on
         var (ok, _) = await C.Dialogs.ConfirmLock(lines);
         if (ok) await C.Run(["freeze", "schedule", "lock", number.ToString(CultureInfo.InvariantCulture), .. flags, "--yes"], secret.Length > 0 ? secret + "\n" : null);
     }

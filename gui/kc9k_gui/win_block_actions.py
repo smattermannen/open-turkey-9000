@@ -215,7 +215,8 @@ class _BlockActions:
         dialog.show_all()
         answer = dialog.run()
         dialog.destroy()
-        return waiting_words(order) if answer == Gtk.ResponseType.OK else None
+        # W57: the order only; each caller words it once (waiting_words).
+        return order if answer == Gtk.ResponseType.OK else None
 
     def reveal_block(self, _button):
         """Asks a block's password and shows its contents until the window closes."""

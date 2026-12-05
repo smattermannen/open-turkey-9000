@@ -463,6 +463,33 @@ public class CliTests
     }
 }
 
+// W58 (R-GUI-1): typed values starting with "-" go after "--", flags before.
+public class CliArgsTests
+{
+    [Fact]
+    public void TypedValuesAfterTheDashes()
+    {
+        Assert.Equal(["block", "add", "Work", "a.example"], CliArgs.Typed(["block", "add", "Work"], "a.example"));
+        Assert.Equal(["block", "add", "Work", "--", "-ads", "b.example"], CliArgs.Typed(["block", "add", "Work"], "-ads", "b.example"));
+        Assert.Equal(["block", "create", "--preset", "P", "--", "-x"], CliArgs.Typed(["block", "create"], ["-x"], ["--preset", "P"]));
+        Assert.Equal(["block", "create", "--yes", "--", "-x"], CliArgs.WithFlag(CliArgs.Typed(["block", "create"], "-x"), "--yes"));
+        Assert.Equal(["start", "W", "--yes"], CliArgs.WithFlag(["start", "W"], "--yes"));
+        // The opened block's draft still gets the edit.
+        Assert.Equal(["block", "add", "Work (draft)", "--", "-ads"], Drafts.ToDraft(CliArgs.Typed(["block", "add", "Work"], "-ads"), "Work", edit: true));
+    }
+}
+
+// W58: a refusal with brackets shown by the MSI as it was written.
+public class MsiTextTests
+{
+    [Fact]
+    public void BracketsAreEscapedOnce()
+    {
+        Assert.Equal(@"kc9k [\[]block[\]] Work: locked", Kc9k.Installer.MsiText.Escape("kc9k [block] Work: locked"));
+        Assert.Equal(@"[\]][\[]", Kc9k.Installer.MsiText.Escape("]["));
+    }
+}
+
 // Stability (ROADMAP §4.3): running kc9k never stops the GUI for long.
 public class ProcessCliTests
 {

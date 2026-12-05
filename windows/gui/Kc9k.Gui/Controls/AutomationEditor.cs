@@ -331,7 +331,7 @@ public sealed partial class AutomationEditor : StackPanel
         if (!await c.Dialogs.Ask("Save this place", body, "Save", () => entry.Text.Trim().Length > 0, w => entry.TextChanged += (_, _) => w())) return;
         var name = entry.Text.Trim();
         var withRule = rule?.IsChecked == true;
-        await c.Run(["place", "add", name], timeout: TimeSpan.FromSeconds(60), then: async output =>
+        await c.Run(CliArgs.Typed(["place", "add"], name), timeout: TimeSpan.FromSeconds(60), then: async output =>
         {
             if (withRule && target is not null)
                 await c.Run(["place", "rule", target, name, "on", .. flags ?? []], then: o => c.Dialogs.Message(output + "\n" + o, "Place saved"));

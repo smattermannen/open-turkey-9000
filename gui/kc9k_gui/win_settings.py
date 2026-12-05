@@ -610,6 +610,7 @@ class _SettingsPages:
                 chosen = self.choose_lock_order(chosen)
                 if chosen is None:
                     return None
+            chosen = waiting_words(chosen)
             flags = [f for flags_, _text in chosen for f in flags_] + relock_flags
             if flags:
                 action["lock_args"] = flags
@@ -727,6 +728,7 @@ class _SettingsPages:
             chosen = self.choose_lock_order(chosen)
             if chosen is None:
                 return
+        chosen = waiting_words(chosen)
         args = ["hotkey", "add", keys, block]
         locks = []
         for i, (flags, text) in enumerate(chosen):
@@ -989,6 +991,7 @@ class _SettingsPages:
             chosen = self.choose_lock_order(chosen)
             if chosen is None:
                 return
+        chosen = waiting_words(chosen, self.setting_lock_info(name).get("lock_order") or [])  # W58: behind the locks on
         args = self.setting_command(name, "on")
         locks = []
         for i, (flags, text) in enumerate(chosen):

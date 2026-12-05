@@ -246,3 +246,29 @@ public sealed class CliSession(ICliProcess process)
         return i > 0 ? output[i..] : output;
     }
 }
+
+/// <summary>W58 (R-GUI-1): values a person typed, as positional arguments.
+/// One that starts with "-" would be read as a flag and refused, so "--"
+/// goes before them then (flags first); otherwise the command is as before.</summary>
+public static class CliArgs
+{
+    public static List<string> Typed(IEnumerable<string> command, IEnumerable<string> typed, IEnumerable<string>? flags = null)
+    {
+        var values = typed.ToList();
+        List<string> args = [.. command, .. flags ?? []];
+        if (values.Any(v => v.StartsWith('-'))) args.Add("--");
+        args.AddRange(values);
+        return args;
+    }
+
+    public static List<string> Typed(IEnumerable<string> command, params string[] typed) => Typed(command, typed, null);
+
+    /// <summary>A flag added to a command, before its "--" if it has one.</summary>
+    public static List<string> WithFlag(IReadOnlyList<string> args, string flag)
+    {
+        var list = new List<string>(args);
+        var dash = list.IndexOf("--");
+        list.Insert(dash >= 0 ? dash : list.Count, flag);
+        return list;
+    }
+}

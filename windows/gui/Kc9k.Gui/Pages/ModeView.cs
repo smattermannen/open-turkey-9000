@@ -181,7 +181,9 @@ public sealed class ModeView
             if (ordered is null) return;
             chosen = ordered;
         }
-        var (flags, lines) = LockDialogs.Lines($"mode '{m.Name}' (each of its blocks)", chosen, relock);
+        // W58: behind the locks its blocks have (any of them).
+        var on = m.Blocks.SelectMany(b => C.State?.FindBlock(b)?.LockOrder ?? []).Distinct().ToList();
+        var (flags, lines) = LockDialogs.Lines($"mode '{m.Name}' (each of its blocks)", chosen, relock, on);
         var (ok, _) = await C.Dialogs.ConfirmLock(lines);
         if (ok) await C.Run(["mode", "lock", m.Name, .. flags, "--yes"], secret.Length > 0 ? secret + "\n" : null);
     }
@@ -206,7 +208,7 @@ public sealed class ModeView
         {
             var created = await C.Dialogs.AskText($"New block in {name}", "A short name, such as Social media. It gets the mode's automation.",
                 problem: t => t.Length == 0 ? "Type a name." : s.FindBlock(t) is not null ? "A block has that name already." : null, ok: "Create");
-            if (!string.IsNullOrEmpty(created) && await C.Run(["block", "create", created])) await C.Run(["mode", "add", name, created]);
+            if (!string.IsNullOrEmpty(created) && await C.Run(CliArgs.Typed(["block", "create"], created))) await C.Run(CliArgs.Typed(["mode", "add", name], created));
             return;
         }
         var chosen = names.Zip(checks).Where(x => x.Second.IsChecked == true).Select(x => x.First.Name).ToList();
@@ -225,7 +227,7 @@ public sealed class ModeView
     async Task Rename()
     {
         var renamed = await C.Dialogs.AskText("Rename the mode", initial: name);
-        if (!string.IsNullOrEmpty(renamed) && renamed != name && await C.Run(["mode", "rename", name, renamed])) Open(renamed);
+        if (!string.IsNullOrEmpty(renamed) && renamed != name && await C.Run(CliArgs.Typed(["mode", "rename", name], renamed))) Open(renamed);
     }
 
     async Task Delete()

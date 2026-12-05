@@ -306,7 +306,8 @@ func isBrowserProgram(exe string) bool {
 	if windowsOwnProgram(exe) {
 		return false
 	}
-	if orig := exeBase(originalFilename(exe)); orig != "" {
+	if name := originalFilename(exe); name != "" {
+		orig := exeBase(name)
 		if notBrowsers[orig] {
 			return false
 		}

@@ -49,8 +49,10 @@
 - **Typed fields** (R-GUI-1, W60 (12), `Core/Parser.cs`): lengths,
   numbers, times and list entries are read by `kc9k gui-parse` (notes/gui.md):
   `Parser.Known` gives a kept answer or asks (fields changed within 30 ms
-  in one call) and `Parser.Answered` makes the fields (`CheckedField`,
-  subscribed while loaded) check again. Until then a rule's `Reading` is
+  in one call); a waiting `CheckedField` looks again once they come
+  (`Parser.WhenAnswered`, one-shot: no Loaded/Unloaded subscription, whose
+  order WinUI doesn't keep when a dialog moves its content), before
+  `Parser.Answered`. Until then a rule's `Reading` is
   `Waiting` (problem "": not valid, nothing said). A dialog's OK stays
   enabled while answers are due (`Dialogs.Guard`: a press or Enter waits
   for them, then closes only if valid); page actions await

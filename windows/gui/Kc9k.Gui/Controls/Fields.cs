@@ -28,9 +28,6 @@ public abstract partial class CheckedField : StackPanel
         NoteText = Ui.Note("");
         Children.Add(NoteText);
         Box.TextChanged += (_, _) => Check();
-        // W60 (12): the CLI reads the text; its answer comes a moment later.
-        Loaded += (_, _) => { Parser.Answered += Check; Check(); };
-        Unloaded += (_, _) => Parser.Answered -= Check;
     }
 
     protected void AddPreset(string label, string value)
@@ -63,11 +60,19 @@ public abstract partial class CheckedField : StackPanel
 
     protected abstract (string? Problem, string Describe) Read(string text);
 
+    bool waiting;
+
     protected void Check()
     {
         var (problem, describe) = Read(Box.Text);
         // A problem of "" is a text still being read: not valid, nothing said.
+        // W60 (12): the CLI's answer comes a moment later; look again then.
         Problem = problem;
+        if (problem is "" && !waiting)
+        {
+            waiting = true;
+            Parser.WhenAnswered(() => { waiting = false; Check(); });
+        }
         NoteText.Text = problem ?? describe;
         NoteText.Style = Theme.Style(problem is null ? "Kc9kNote" : "Kc9kProblem");
         NoteText.Visibility = NoteText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

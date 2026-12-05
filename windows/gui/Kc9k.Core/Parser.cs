@@ -48,6 +48,7 @@ public static class Parser
     static readonly Dictionary<string, ParseAnswer> known = [];
     static readonly Dictionary<string, ParseRequest> waiting = [];
     static readonly HashSet<string> asked = [];
+    static readonly List<Action> onAnswer = [];
     static bool flushing;
     static Task flush = Task.CompletedTask;
 
@@ -68,6 +69,13 @@ public static class Parser
             }
         }
         return null;
+    }
+
+    /// <summary>Runs once, on the asking thread, when the next answers come
+    /// in (before Answered): a field still waiting looks again then.</summary>
+    public static void WhenAnswered(Action again)
+    {
+        lock (gate) onAnswer.Add(again);
     }
 
     /// <summary>Whether answers are still being asked for.</summary>
@@ -110,8 +118,14 @@ public static class Parser
             flushing = false;
         }
         await Fetch(batch);
+        List<Action> again;
         lock (gate)
+        {
             foreach (var r in batch) asked.Remove(KeyOf(r));
+            again = [.. onAnswer];
+            onAnswer.Clear();
+        }
+        foreach (var a in again) a();
         Answered?.Invoke();
     }
 

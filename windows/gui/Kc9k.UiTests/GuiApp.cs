@@ -156,12 +156,15 @@ public sealed class GuiApp : IDisposable
     public void Invoke(string id)
     {
         // An element found while its page is still being shown can go stale
-        // (UIA_E_ELEMENTNOTAVAILABLE): find it again and press it again.
+        // (UIA_E_ELEMENTNOTAVAILABLE): find it again and press it again. Not
+        // waited for then: one the press took away (Save edits) is gone, and
+        // its next one (a new draft's) must not be pressed instead.
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                Invoke(Find(id));
+                if ((attempt == 1 ? Find(id) : ById(id)) is not { } e) return;
+                Invoke(e);
                 return;
             }
             catch (Exception e) when (attempt < 3 && e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException)

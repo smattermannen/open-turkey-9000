@@ -378,6 +378,12 @@ items §3.1.
       `block_pills`, `lock_words`, `breaks_words` go).
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.
+  Bug from (6), found by the Windows GUI run's installer job (failing on
+  main since 617f604): `kc9k uninstall` from the MSI (SYSTEM) refuses
+  with "the recovery environment and boot menu could not all be put back
+  yet: bcdedit /v /enum {current}: … A required privilege is not held";
+  `PutBootBack` runs `bcdedit` though no-escape was never on (nothing to
+  put back), so `test-msi.ps1`'s removal exits 1603. Core's to fix.
   Done when: each step has Go tests (fakes for group membership, user
   rights, `reagentc`/`bcdedit`, per-person policies), `make check`,
   `windows/gui/check.sh` (12), a filtered Windows run and its notes

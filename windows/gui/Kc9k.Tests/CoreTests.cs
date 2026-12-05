@@ -275,20 +275,41 @@ public class ParserTests
     {
         var spec = new LockSpec { Timer = TimerMode.For, TimerText = "17h 3m (not asked yet)" };
         var before = Parser.Process;
-        Parser.Process = new Silent();
+        var silent = new Silent();
+        Parser.Process = silent;
         try
         {
             Assert.True(spec.TimerRule.Read(spec.TimerText).IsWaiting);
             Assert.Equal("", spec.Problem()); // not valid, nothing said yet
             Assert.Empty(spec.TimerFlags());
         }
-        finally { Parser.Process = before; }
+        finally
+        {
+            Parser.Process = before;
+            silent.Answer.SetResult(new CliResult(false, "")); // no flush left waiting for the tests after
+        }
+    }
+
+    [Fact]
+    public async Task AWaitingFieldLooksAgainOnceAnswered()
+    {
+        RealParser.Use();
+        var rule = new DurationRule();
+        const string text = "3h 7m (looked at again)";
+        Assert.True(rule.Read(text).IsWaiting);
+        var again = 0;
+        Parser.WhenAnswered(() => { again++; Assert.False(rule.Read(text).IsWaiting); });
+        for (var i = 0; i < 20 && again == 0; i++) await Parser.SettleAsync();
+        Assert.Equal(1, again);
+        Assert.False(rule.Read(text).Ok);
+        await Parser.SettleAsync();
+        Assert.Equal(1, again); // once, not on every answer after
     }
 
     sealed class Silent : ICliProcess
     {
-        public Task<CliResult> RunAsync(IReadOnlyList<string> args, string? stdin = null, TimeSpan? timeout = null) =>
-            new TaskCompletionSource<CliResult>().Task;
+        public readonly TaskCompletionSource<CliResult> Answer = new();
+        public Task<CliResult> RunAsync(IReadOnlyList<string> args, string? stdin = null, TimeSpan? timeout = null) => Answer.Task;
     }
 }
 

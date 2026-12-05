@@ -50,6 +50,17 @@ public abstract partial class CheckedField : StackPanel
 
     public void FocusBox() => Box.Focus(FocusState.Programmatic);
 
+    /// <summary>W60 (12): whether the text reads right, once the CLI has answered.</summary>
+    public async Task<bool> ReadyAsync()
+    {
+        for (var i = 0; i < 10 && Problem is ""; i++)
+        {
+            await Parser.SettleAsync();
+            Check();
+        }
+        return IsValid;
+    }
+
     protected abstract (string? Problem, string Describe) Read(string text);
 
     protected void Check()

@@ -73,7 +73,7 @@ public sealed class AutomationView
         var b = C.State?.FindBlock(name);
         if (scheduleLock.IsChecked == true)
         {
-            if (!lead.IsValid)
+            if (!await lead.ReadyAsync())
             {
                 await C.Dialogs.Message($"Schedule lock: {lead.Problem}", "Not saved");
                 return;

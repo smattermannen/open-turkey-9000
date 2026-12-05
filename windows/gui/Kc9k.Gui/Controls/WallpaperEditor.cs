@@ -82,7 +82,7 @@ public sealed partial class WallpaperEditor : StackPanel
             Grid.SetColumn(name, 1);
             g.Children.Add(name);
             var controls = Ui.Row(6, from, Ui.Text("to"), to,
-                Ui.Button("Set", () => { if (from.IsValid && to.IsValid) _ = Run("time", index, Clock.Text(from.Minute!.Value), to.Minute >= 1440 ? "24:00" : Clock.Text(to.Minute!.Value)); }, "WallpaperSet" + p.Index),
+                Ui.Button("Set", async () => { if (await from.ReadyAsync() && await to.ReadyAsync()) await Run("time", index, Clock.Text(from.Minute!.Value), to.Minute >= 1440 ? "24:00" : Clock.Text(to.Minute!.Value)); }, "WallpaperSet" + p.Index),
                 Ui.Button("Remove", () => _ = Run("remove", index), "WallpaperRemove" + p.Index));
             Grid.SetColumn(controls, 2);
             g.Children.Add(controls);

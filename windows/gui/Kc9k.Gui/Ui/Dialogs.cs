@@ -36,8 +36,24 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
                 var focused = FocusManager.GetFocusedElement(dialog.XamlRoot) as DependencyObject;
                 Log.Write($"dialog Enter: {dialog.Title} focus {focused?.GetType().Name ?? "none"}, OK {(dialog.IsPrimaryButtonEnabled ? "on" : "off")}");
                 if (!dialog.IsPrimaryButtonEnabled || string.IsNullOrEmpty(dialog.PrimaryButtonText) || !TakesEnter(focused)) return;
-                accepted = true;
                 e.Handled = true;
+                if (confirmers.TryGetValue(dialog, out var confirm))
+                {
+                    // W60 (12): typed fields still being read by the CLI: OK once they read right.
+                    async void AfterAnswers()
+                    {
+                        try
+                        {
+                            if (!await confirm()) return;
+                            accepted = true;
+                            dialog.Hide();
+                        }
+                        catch (Exception x) { Log.Write("dialog Enter: " + x.Message); }
+                    }
+                    AfterAnswers();
+                    return;
+                }
+                accepted = true;
                 dialog.Hide();
             };
             while (true)
@@ -215,8 +231,7 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
         field.Named(title, "AskDuration");
         var d = New(title, Ui.Column(12, Ui.Text(detail), field), "OK");
         d.PrimaryButtonStyle = Theme.Style("AccentButtonStyle");
-        field.Changed += () => d.IsPrimaryButtonEnabled = field.IsValid;
-        d.IsPrimaryButtonEnabled = field.IsValid;
+        Guard(d, () => field.IsValid, w => field.Changed += w);
         d.Opened += (_, _) => field.FocusBox();
         return await Show(d) == ContentDialogResult.Primary && field.Seconds is long s ? s : null;
     }
@@ -228,12 +243,41 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
         var d = New(title, scroll ? Scrolling(content) : content, ok);
         d.PrimaryButtonStyle = Theme.Style("AccentButtonStyle");
         if (width > 0) d.Resources["ContentDialogMaxWidth"] = width;
-        if (valid is not null)
-        {
-            d.IsPrimaryButtonEnabled = valid();
-            watch?.Invoke(() => d.IsPrimaryButtonEnabled = valid());
-        }
+        if (valid is not null) Guard(d, valid, watch);
         return await Show(d) == ContentDialogResult.Primary;
+    }
+
+    readonly Dictionary<ContentDialog, Func<Task<bool>>> confirmers = [];
+
+    /// <summary>W60 (12): the main button waits until valid, but stays usable
+    /// while typed fields are being read by the CLI (Parser.Busy); pressed
+    /// then (or Enter), it waits for the answers and goes on only if valid.</summary>
+    public void Guard(ContentDialog d, Func<bool> valid, Action<Action>? watch)
+    {
+        void Update() => d.IsPrimaryButtonEnabled = valid() || Parser.Busy;
+        async Task<bool> Confirm()
+        {
+            for (var i = 0; i < 10 && !valid() && Parser.Busy; i++) await Parser.SettleAsync();
+            var ok = valid();
+            Update();
+            return ok;
+        }
+        Update();
+        watch?.Invoke(Update);
+        Parser.Answered += Update;
+        confirmers[d] = Confirm;
+        d.Closed += (_, _) =>
+        {
+            Parser.Answered -= Update;
+            confirmers.Remove(d);
+        };
+        d.PrimaryButtonClick += async (_, args) =>
+        {
+            if (valid()) return;
+            var deferral = args.GetDeferral();
+            try { args.Cancel = !await Confirm(); }
+            finally { deferral.Complete(); }
+        };
     }
 
     /// <summary>Picks one of several; null when cancelled.</summary>

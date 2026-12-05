@@ -46,7 +46,7 @@ public class ParityTests
         length.Text = "5 parsecs";
         gui.WaitFor(() => !gui.FindButton("Extend").IsEnabled, "Extend greyed out for a length it can't read");
         Assert.Equal("5 parsecs", length.Text);
-        Assert.False(string.IsNullOrEmpty(length.HelpText));
+        gui.WaitFor(() => !string.IsNullOrEmpty(length.HelpText), "the problem under the length");
         gui.Shot("duration-problem");
         length.Text = "1d 2h";
         gui.WaitFor(() => gui.FindButton("Extend").IsEnabled, "Extend for 1d 2h");

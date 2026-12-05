@@ -128,7 +128,7 @@ public sealed class HotkeysPage : IPage
         }
         if (key is "mode-run" or "monk" or "freeze" or "lock-screen" or "logout" or "shutdown")
         {
-            if (!length.IsValid)
+            if (!await length.ReadyAsync())
             {
                 await C.Dialogs.Message($"How long: {length.Problem}", "Not added");
                 return null;

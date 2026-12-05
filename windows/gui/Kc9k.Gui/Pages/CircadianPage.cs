@@ -290,7 +290,7 @@ public sealed class CircadianPage : IPage
 
     async Task SetDarkTimes()
     {
-        if (!lightFrom.IsValid || !lightTo.IsValid) return;
+        if (!await lightFrom.ReadyAsync() || !await lightTo.ReadyAsync()) return;
         await C.Run(["circadian", "dark", "light-between", Clock.Text(lightFrom.Minute!.Value), Clock.Text(lightTo.Minute!.Value)], then: _ => Read());
     }
 

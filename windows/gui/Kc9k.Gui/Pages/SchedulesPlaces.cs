@@ -159,8 +159,8 @@ public sealed class PlacesPage : IPage
         top.Children.Add(more);
         var need = new NumberField(Math.Max(p.Need, 1), 1, Math.Max(p.Networks, 1), width: 70);
         need.Named($"{name}: networks needed", "PlaceNeed_" + name);
-        var save = Ui.Button("Save", () => _ = C.Run(["place", "need", name, (need.Value ?? 1).ToString(System.Globalization.CultureInfo.InvariantCulture)]), "PlaceNeedSave_" + name);
-        need.Changed += () => save.IsEnabled = need.IsValid;
+        var save = Ui.Button("Save", async () => { if (await need.ReadyAsync()) await C.Run(["place", "need", name, (need.Value ?? 1).ToString(System.Globalization.CultureInfo.InvariantCulture)]); }, "PlaceNeedSave_" + name);
+        need.Changed += () => save.IsEnabled = need.IsValid || need.Problem is "";
         var modeBlocks = s.Modes.Where(m => p.Modes.Contains(m.Name)).SelectMany(m => m.Blocks).ToHashSet();
         var used = p.Blocks.Where(b => !modeBlocks.Contains(b)).Concat(p.Modes.Select(m => $"mode {m}")).ToList();
         return Ui.Card(Ui.Column(6, top,

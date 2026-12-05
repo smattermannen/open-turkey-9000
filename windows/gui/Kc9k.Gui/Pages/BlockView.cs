@@ -816,7 +816,7 @@ public sealed class BlockView
     async Task<bool> FieldsOk(params (string Name, CheckedField? Field)[] fields)
     {
         foreach (var (name, f) in fields)
-            if (f is not null && !f.IsValid)
+            if (f is not null && !await f.ReadyAsync())
             {
                 await C.Dialogs.Message($"{name}: {f.Problem}", "Not saved");
                 return false;

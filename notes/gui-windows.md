@@ -51,7 +51,10 @@
   `Parser.Known` gives a kept answer or asks (fields changed within 30 ms
   in one call) and `Parser.Answered` makes the fields (`CheckedField`,
   subscribed while loaded) check again. Until then a rule's `Reading` is
-  `Waiting` (problem "": not valid, nothing said), so OK waits too.
+  `Waiting` (problem "": not valid, nothing said). A dialog's OK stays
+  enabled while answers are due (`Dialogs.Guard`: a press or Enter waits
+  for them, then closes only if valid); page actions await
+  `CheckedField.ReadyAsync()` before reading a field.
   `DurationRule`/`NumberRule`/`Clock.Read` (end: 24:00 and 12:00 AM are
   midnight)/`LockSpec.RangeSpec` use the answers (words, `Arg`);
   `EditableList.SplitEntries` splits Add's text. `Clock.FromText` reads only

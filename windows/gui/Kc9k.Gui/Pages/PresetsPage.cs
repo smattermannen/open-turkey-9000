@@ -264,7 +264,7 @@ public sealed class PresetsPage : IPage
 
     async Task StopRecording()
     {
-        if (!recordCut.IsValid)
+        if (!await recordCut.ReadyAsync())
         {
             await C.Dialogs.Message($"Cut: {recordCut.Problem}", "Not stopped");
             return;

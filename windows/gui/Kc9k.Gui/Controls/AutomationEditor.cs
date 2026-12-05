@@ -218,12 +218,13 @@ public sealed partial class AutomationEditor : StackPanel
             Title = "Window", Content = body, PrimaryButtonText = "Save", SecondaryButtonText = "Remove", CloseButtonText = "Cancel",
             PrimaryButtonStyle = Theme.Style("AccentButtonStyle"),
         };
-        void Check() => d.IsPrimaryButtonEnabled = from.IsValid && to.IsValid && (brk?.IsValid ?? true) && from.Minute < to.Minute && checks.Any(c => c.Box.IsChecked == true);
-        from.Changed += Check;
-        to.Changed += Check;
-        if (brk is not null) brk.Changed += Check;
-        foreach (var (_, b) in checks) b.Click += (_, _) => Check();
-        Check();
+        C.Dialogs.Guard(d, () => from.IsValid && to.IsValid && (brk?.IsValid ?? true) && from.Minute < to.Minute && checks.Any(c => c.Box.IsChecked == true), check =>
+        {
+            from.Changed += check;
+            to.Changed += check;
+            if (brk is not null) brk.Changed += check;
+            foreach (var (_, b) in checks) b.Click += (_, _) => check();
+        });
         var answer = await C.Dialogs.Show(d);
         if (answer == ContentDialogResult.Secondary)
         {

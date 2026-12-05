@@ -72,7 +72,7 @@ public sealed class Device
 
     async Task Freeze()
     {
-        if (!minutes.IsValid)
+        if (!await minutes.ReadyAsync())
         {
             await C.Dialogs.Message($"Frozen Chicken: {minutes.Problem}", "Not started");
             return;
@@ -121,7 +121,7 @@ public sealed class Device
             return;
         }
         var locked = lockNew.IsChecked == true;
-        if (locked && !lead.IsValid)
+        if (locked && !await lead.ReadyAsync())
         {
             await C.Dialogs.Message($"Lead time: {lead.Problem}", "Not added");
             return;

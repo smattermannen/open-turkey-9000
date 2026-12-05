@@ -106,7 +106,7 @@ public sealed partial class TriggerEditor : StackPanel
         List<string> args = ["block", "trigger", block!, group, name, on ? "on" : "off"];
         if (on && times.TryGetValue(name, out var field))
         {
-            if (!field.IsValid)
+            if (!await field.ReadyAsync())
             {
                 await c.Dialogs.Message($"{checks[name].Content}: {field.Problem}", "Not done");
                 return null;

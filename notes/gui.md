@@ -60,8 +60,11 @@
   `min`, `max`, `zero`, `bare`, `why_max`, `phrases`), `--clock 12|24`;
   answers a list of `problem` or `value`, `arg` (as the commands take it),
   `words`, `entries` (split at spaces, word combinations whole, as
-  `Entries.Split`/`split_entries`). The GUIs don't use it yet (ROADMAP W60
-  (12)).
+  `Entries.Split` did). Both GUIs read their fields with it: GTK's
+  `gui_parse` (`base.py`, synchronous, answers kept per text and clock)
+  behind `DurationField.read`, `NumberField.read`, `parse_clock(text,
+  end)`, `LockPicker.range_spec`, `split_entries`; the Windows GUI's
+  `Parser.cs` (notes/gui-windows.md).
 - Locks: Start runs `kc9k start` at once (`start_block`, D2); once on, Add
   locks… (`add_locks`). Lock state follows unlock order (`lock_order`,
   R-LOCK-6): cards name the next lock to unlock, pills in that order;

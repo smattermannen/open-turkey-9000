@@ -382,6 +382,42 @@ def run_cli(args, secret=None, timeout=120):
     return result.returncode == 0, (result.stdout + result.stderr).strip()
 
 
+# Typed fields read by the CLI (R-GUI-1, W60 (12)): lengths, numbers, times
+# and list entries go to `kc9k gui-parse` as typed, which says what's wrong
+# or gives the value, its words and its argument, as for the Windows GUI.
+# Answers are kept per text and clock.
+_PARSED = {}
+COULD_NOT_READ = "Killer Chicken 9000 couldn't read this field (kc9k gui-parse didn't answer)."
+
+
+def gui_parse(*requests):
+    """The CLI's answers (dicts: problem, or value, arg, words, entries) for
+    fields given as dicts (kind, text, min, max, zero, bare, why_max)."""
+    clock = "24" if CLOCK_24 else "12"
+    keys = [clock + json.dumps(r, sort_keys=True) for r in requests]
+    missing = {k: r for k, r in zip(keys, requests) if k not in _PARSED}
+    if missing:
+        ok, out = run_cli(["gui-parse", "--clock", clock], json.dumps(list(missing.values())) + "\n", timeout=30)
+        try:
+            answers = json.loads(out[out.index("["):]) if ok else None
+        except ValueError:
+            answers = None
+        if not isinstance(answers, list) or len(answers) != len(missing):
+            answers = [{"problem": COULD_NOT_READ}] * len(missing)
+        if len(_PARSED) > 2000:
+            _PARSED.clear()
+        _PARSED.update(zip(missing, answers))
+    return [_PARSED[k] for k in keys]
+
+
+def parse_clock(text, end=False):
+    """Minutes after midnight in a typed time of day as the CLI reads it
+    ('18:00', '6:30 pm'; end: 24:00 and 12:00 AM are midnight, 1440), or
+    None."""
+    answer = gui_parse({"kind": "end" if end else "time", "text": text or ""})[0]
+    return None if answer.get("problem") else answer.get("value", 0)
+
+
 def cli_with_access(passwords, args, secret=None, timeout=120):
     """run_cli with the access passwords given so far as the first lines of
     standard input, announced with --access-lines."""

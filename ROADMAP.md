@@ -370,10 +370,10 @@ items §3.1.
       every command (`TestGUIParse`); the Windows GUI reads its fields with
       it (`Parser.cs`; `Words.ParseDuration`, `Clock.Parse`, `Entries.cs`
       gone; W57 midnight, 24:00 and overflow, W58 full-width digits,
-      overflow and 1-day logout/shutdown fixed). Left: GTK uses it and
-      drops `parse_duration`, `parse_clock`, `split_entries`; the
-      sentences in `gui-state`/`stats --json` (clock and first weekday
-      redrawing).
+      overflow and 1-day logout/shutdown fixed); GTK too (`gui_parse`;
+      `parse_duration` and its own clock and entry parsing gone). Left:
+      the sentences in `gui-state`/`stats --json` (clock and first weekday
+      redrawing; `Words.cs`' and GTK's `fmt_*` wording).
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.
   Done when: each step has Go tests (fakes for group membership, user

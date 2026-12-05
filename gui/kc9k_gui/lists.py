@@ -148,35 +148,12 @@ def parse_combination(text):
 
 
 def split_entries(text):
-    """Splits typed entries at spaces, keeping word combinations whole: a
-    space inside brackets doesn't split, nor one between two boxes, and a
-    box standing alone joins the word before it ("cars (red, big)") or, at
-    the start, the one after it ("(red, big) cars")."""
-    parts, current, depth = [], "", 0
-    for char in text:
-        if char.isspace() and depth == 0:
-            if current:
-                parts.append(current)
-            current = ""
-            continue
-        depth = max(depth + {"(": 1, ")": -1}.get(char, 0), 0)
-        current += char
-    if current:
-        parts.append(current)
-
-    def lone(part):
-        """A single box that isn't a combination on its own."""
-        return re.fullmatch(r"\([^()]*\)(:\d+)?", part) is not None and \
-            parse_combination(part) is None
-
-    out = []
-    for part in parts:
-        if out and ((part.startswith(("(", ":")) and ")" in out[-1]) or lone(out[-1]) or
-                    (lone(part) and "(" not in out[-1])):
-            out[-1] += " " + part
-        else:
-            out.append(part)
-    return out
+    """Typed entries split as the CLI splits them (kc9k gui-parse): at
+    spaces, word combinations kept whole ("cars (red, big)")."""
+    if not text.strip():
+        return []
+    answer = gui_parse({"kind": "entries", "text": text})[0]
+    return [] if answer.get("problem") else answer.get("entries", [])
 
 
 class ResizeGrip(Gtk.EventBox):

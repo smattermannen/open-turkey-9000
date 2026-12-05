@@ -9,43 +9,6 @@
 # field says why under the box, keeps the text, and the dialog's main button
 # waits until it reads right.
 
-_DURATION_UNITS = {
-    "w": 604800, "wk": 604800, "wks": 604800, "week": 604800, "weeks": 604800,
-    "d": 86400, "day": 86400, "days": 86400,
-    "h": 3600, "hr": 3600, "hrs": 3600, "hour": 3600, "hours": 3600,
-    "m": 60, "min": 60, "mins": 60, "minute": 60, "minutes": 60,
-    "s": 1, "sec": 1, "secs": 1, "second": 1, "seconds": 1,
-}
-_DURATION_PART = re.compile(r"\s*(\d+(?:\.\d+)?)\s*([a-z]*)\s*")
-DURATION_EXAMPLES = "45m, 2h 30m, 3d or 1w"
-
-
-def parse_duration(text, bare=60):
-    """Seconds in a typed length, or None when it can't be read: '2d 4h',
-    '2 days and 4 hours', '1w', '90m', '1.5 h', '1,5h'. A number alone
-    counts in `bare` seconds (minutes by default). Empty is 0."""
-    text = re.sub(r"(\d),(\d)", r"\1.\2", (text or "").strip().lower())
-    text = re.sub(r"\band\b|,|\+", " ", text).strip()
-    if not text:
-        return 0
-    total, pos, parts = 0.0, 0, 0
-    while pos < len(text):
-        match = _DURATION_PART.match(text, pos)
-        if not match or match.end() == pos:
-            return None
-        number, unit = float(match.group(1)), match.group(2)
-        if unit:
-            if unit not in _DURATION_UNITS:
-                return None
-            total += number * _DURATION_UNITS[unit]
-        elif pos == 0 and match.end() == len(text):
-            total += number * bare  # a number alone
-        else:
-            return None  # "2 4h": which unit is the 2?
-        pos, parts = match.end(), parts + 1
-    return int(round(total))
-
-
 def duration_words(seconds):
     """A length for reading: '69 days 10 hours 40 minutes', '1 hour',
     '45 seconds'."""
@@ -185,19 +148,20 @@ class DurationField(CheckedField):
                          [(short_length(p), duration_text(p)) for p in presets])
 
     def read(self, text):
-        seconds = parse_duration(text, self.bare)
-        if seconds is None:
-            return None, f"Type a length such as {DURATION_EXAMPLES}." if self.bare == 60 else \
-                "Type a length such as 30s, 90s or 2m."
-        if seconds == 0 and self.zero is not None:
-            return 0, None
-        if seconds < self.minimum:
-            return None, f"At least {duration_words(self.minimum)}."
-        if self.bare == 60 and seconds % 60:
-            return None, "Use whole minutes (the commands take minutes)."
-        if self.maximum is not None and seconds > self.maximum:
-            return None, f"At most {duration_words(self.maximum)}." + (f" {self.why_max}" if self.why_max else "")
-        return seconds, None
+        request = {"kind": "length", "text": text, "min": self.minimum}
+        if self.maximum is not None:
+            request["max"] = self.maximum
+        if self.zero is not None:
+            request["zero"] = self.zero
+        if self.bare != 60:
+            request["bare"] = self.bare
+        if self.why_max:
+            request["why_max"] = self.why_max
+        answer = gui_parse(request)[0]
+        if answer.get("problem"):
+            return None, answer["problem"]
+        self.words = answer.get("words", "")
+        return answer.get("value", 0), None
 
     def describe(self, value):
         if value == 0 and self.zero is not None:
@@ -205,7 +169,7 @@ class DurationField(CheckedField):
                 return self.zero
             # The placeholder already says it while empty.
             return "" if not self.entry.get_text().strip() else self.zero
-        return duration_words(value)
+        return self.words
 
     @property
     def seconds(self):
@@ -265,15 +229,10 @@ class NumberField(CheckedField):
         super().__init__(str(value), width, hint=hint)
 
     def read(self, text):
-        text = text.strip().replace(" ", "")
-        if not re.fullmatch(r"\d+", text):
-            return None, f"Type a whole number from {self.minimum} to {self.maximum}."
-        number = int(text)
-        if number < self.minimum:
-            return None, f"At least {self.minimum}."
-        if number > self.maximum:
-            return None, f"At most {self.maximum}."
-        return number, None
+        answer = gui_parse({"kind": "number", "text": text, "min": self.minimum, "max": self.maximum})[0]
+        if answer.get("problem"):
+            return None, answer["problem"]
+        return answer.get("value", 0), None
 
     def describe(self, value):
         return self.hint
@@ -291,23 +250,6 @@ class NumberField(CheckedField):
 
     def has_focus(self):
         return self.entry.has_focus()
-
-
-def parse_clock(text):
-    """Minutes after midnight in a typed time of day ('18:00', '18.00',
-    '6:30 pm', '6pm', '18'), or None."""
-    text = (text or "").strip().lower().replace(".", ":").replace(" ", "")
-    match = re.fullmatch(r"(\d{1,2})(?::(\d{2}))?(am|pm)?", text)
-    if not match:
-        return None
-    hour, minute = int(match.group(1)), int(match.group(2) or 0)
-    if match.group(3):
-        if not 1 <= hour <= 12:
-            return None
-        hour = hour % 12 + (12 if match.group(3) == "pm" else 0)
-    if hour > 23 or minute > 59:
-        return None
-    return hour * 60 + minute
 
 
 def top_align(box):
@@ -843,10 +785,11 @@ class LockPicker(Gtk.Box):
     def range_spec(self):
         """'mon,tue,wed 09:00-17:00', or None while it can't be read."""
         days = [key for key, _title in WEEKDAYS if self.range_days[key].get_active()]
-        start, end = parse_clock(self.range_from.get_text()), parse_clock(self.range_to.get_text())
-        if not days or start is None or end is None or start == end:
+        start, end = gui_parse({"kind": "time", "text": self.range_from.get_text()},
+                               {"kind": "end", "text": self.range_to.get_text()})
+        if not days or start.get("problem") or end.get("problem") or start.get("value", 0) == end.get("value", 0) % 1440:
             return None
-        return f"{','.join(days)} {clock_text(start)}-{clock_text(end)}"
+        return f"{','.join(days)} {start['arg']}-{end['arg']}"
 
     def problem(self):
         if not self.timer.is_valid():

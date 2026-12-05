@@ -39,22 +39,34 @@ def check(ok, what):
     ok or fails.append(what)
 
 
-# Typed lengths ------------------------------------------------------------
-P = gui.parse_duration
+# Typed lengths, read by the CLI (kc9k gui-parse, W60 (12)) ----------------
+
+
+def P(text, bare=1):
+    """Seconds the CLI reads in text (a number alone in bare seconds), or None."""
+    answer = gui.gui_parse({"kind": "length", "text": text, "zero": "none", "bare": bare})[0]
+    return None if answer.get("problem") else answer.get("value", 0)
+
+
 for text, want in (("2d 4h", 52 * 3600), ("2 days and 4 hours", 52 * 3600), ("1w", 604800),
-                   ("90m", 5400), ("1.5h", 5400), ("1,5h", 5400), ("300", 18000), ("100000m", 6000000),
-                   ("100000", 6000000), ("1h30m", 5400), ("", 0), ("0", 0), ("45 min", 2700),
+                   ("90m", 5400), ("1.5h", 5400), ("1,5h", 5400), ("100000m", 6000000),
+                   ("1h30m", 5400), ("", 0), ("0", 0), ("45 min", 2700),
                    ("2 weeks 3 days", 17 * 86400), ("10s", 10), ("  3d  ", 3 * 86400)):
     check(P(text) == want, f"parse {text!r} = {P(text)} (want {want})")
-for text in ("abc", "2 4h", "5x", "-5m", "h", "1e5m", "3d -2h", "5 m 3", "1..5h"):
+check(P("300", 60) == 18000 and P("100000", 60) == 6000000, "a number alone in minutes")
+for text in ("abc", "2 4h", "5x", "-5m", "h", "1e5m", "3d -2h", "5 m 3", "1..5h", "１h", "99999999999999999999w"):
     check(P(text) is None, f"refuse {text!r}: {P(text)}")
-check(P("90", bare=1) == 90, "bare seconds")
+check(P("90") == 90, "bare seconds")
 check(gui.duration_words(6000000) == "69 days 10 hours 40 minutes", gui.duration_words(6000000))
 check(gui.duration_words(3600) == "1 hour" and gui.duration_words(86400 + 60) == "1 day 1 minute",
       "singular words")
 check(gui.duration_text(52 * 3600 + 1800) == "2d 4h 30m", gui.duration_text(52 * 3600 + 1800))
 check(gui.parse_clock("6:30 pm") == 18 * 60 + 30 and gui.parse_clock("18.00") == 1080
       and gui.parse_clock("24:00") is None and gui.parse_clock("13pm") is None, "clock parsing")
+check(gui.parse_clock("24:00", end=True) == 1440 and gui.parse_clock("12:00 AM", end=True) == 1440
+      and gui.parse_clock("１８:００") is None, "a window's end at midnight; full-width digits refused")
+check(gui.split_entries("a.com  cars (red, big) (x, y):2") == ["a.com", "cars (red, big) (x, y):2"]
+      and gui.split_entries("(a,b):99999999999") == ["(a,b):99999999999"], "entries split by the CLI")
 
 # R-GUI-1: never changed silently. ---------------------------------------
 f = gui.DurationField(3600, minimum=60, maximum=40 * 86400)

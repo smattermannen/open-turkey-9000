@@ -518,7 +518,7 @@ class AutomationEditor(Gtk.Box):
             return
         if answer != Gtk.ResponseType.OK:
             return
-        new_start, new_end = parse_clock(frm), (1440 if to == "24:00" else parse_clock(to))
+        new_start, new_end = parse_clock(frm), parse_clock(to, end=True)
         if new_start is None or new_end is None or new_start >= new_end:
             self.window.message("Times are HH:MM, the start before the end, e.g. 09:00 and 17:00.",
                                 Gtk.MessageType.INFO)

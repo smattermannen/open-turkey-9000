@@ -13,6 +13,7 @@
 - `enforceMonk` in `Tick` holds three cuts within seconds (nmcli radio,
   `ip link set down` on real Ethernet, nft/iptables drop all but loopback;
   `ApplyFirewallCut`), restores at end; Wi-Fi that was off stays off.
+  Windows: the WFP cut alone (W60 (3), [windows-layers](windows-layers.md)).
   Vars `wifiRadio`, `setLink`, `cutFirewall` faked in `TestMain`;
   `KC9K_DB` cuts nothing (`monkDeviceless`).
 

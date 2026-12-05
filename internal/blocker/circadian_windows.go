@@ -8,9 +8,11 @@ package blocker
 // no interface for it, and its settings blob is not KC9K's to rewrite.
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -525,4 +527,12 @@ func SyncSleepHook(on bool) error {
 func SleepHookOn() bool {
 	_, err := os.Stat(sleepHookPath)
 	return err == nil
+}
+
+// powershell runs a Windows PowerShell script, for at most 90 s.
+func powershell(script string) ([]byte, error) {
+	ps := filepath.Join(systemRoot(), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, ps, "-NoProfile", "-NonInteractive", "-Command", script).Output()
 }

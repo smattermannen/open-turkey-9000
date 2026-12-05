@@ -167,8 +167,6 @@ broadcast, and the allowed rate:
 |---|---|---|
 | `RefreshPolicyEx` (forced) | `noexec_windows.go` `refreshPolicy` | after SRP rules changed |
 | PowerShell brightness | `circadian_windows.go` `panel` | look once (again after wake/failure); read ≤ 1/min; set ≤ 1/s (newest kept); one at a time |
-| PowerShell `Get-NetAdapter` | `netcut_windows.go` | ≤ 1/min, while monk mode cuts or places keep Wi-Fi on |
-| PowerShell `Enable/Disable-NetAdapter` | `netcut_windows.go` | on change |
 | `schtasks /Query`, `/Create` | `GuardService` | task file checked each cycle, put back at once; after a failure waits a minute |
 | PowerShell (Task Scheduler, WMI security) | `strictlegacy_windows.go` | only while an earlier build's strict mode is left to undo |
 | `NetLocalGroupDelMembers`, `NetUserSetInfo` | `strict_windows.go` | strict mode: on change |

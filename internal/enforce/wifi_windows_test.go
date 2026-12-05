@@ -1,10 +1,6 @@
 package enforce
 
-import (
-	"testing"
-
-	"github.com/smattermannen/kc9k/internal/blocker"
-)
+import "testing"
 
 // W10: the Native Wifi API on a real Windows. GitHub's runner has no WLAN
 // service: nothing is seen, with an error, and nothing breaks; a computer
@@ -18,6 +14,4 @@ func TestWlanScanForReal(t *testing.T) {
 		}
 	}
 	startWifiRescan()
-	on, known := blocker.WifiRadio() // the real one (TestMain fakes wifiRadio)
-	t.Logf("Wi-Fi on %v, known %v", on, known)
 }

@@ -119,10 +119,9 @@
   warning, the rest synced (W59).
 - Places (W10, `enforce/wifi_windows.go`, `winapi/wlan*.go`): Native Wifi
   (`ParseBSSList` tested on Linux). No WLAN service → at every place.
-  Wi-Fi on = enabled adapter + radio switch on (airplane mode keeps the
-  adapter enabled); `SetWifiRadio(true)` sets both, so `keepWifiOn` holds.
-- Monk mode's physical cut (`netcut_windows.go`): `Get-NetAdapter
-  -Physical`, `Enable-/Disable-NetAdapter`.
+- Monk mode: the WFP cut alone (W60 (3), R-MONK-2); `netcut_windows.go`'s
+  `WifiRadio`, `SetWifiRadio`, `EthernetLinks`, `SetLink` do nothing
+  (Wi-Fi unknown, no adapters switched).
 - Challenge window (`winagent/challenge_windows.go`): Win32 window (topmost,
   fixed frame, close only = cancel, system window brush), 900×560 and
   Consolas 16 px at 100 %, scaled to its screen's DPI and again on

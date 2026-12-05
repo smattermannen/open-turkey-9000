@@ -19,6 +19,12 @@ on:
 permissions:
   contents: write
 
+# W55: one run per tag or branch; a newer hand-run build cancels the older
+# one, a tag's release is never cancelled halfway.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
 jobs:
   release:
     runs-on: windows-latest

@@ -75,13 +75,29 @@ public static class FakeCli
         }
         if (Environment.GetEnvironmentVariable("KC9K_FAKE_REAL") is { Length: > 0 } real) return RunReal(real, args, stdin);
         if (rest.Count > 0 && rest[0] == "gui-state") return (0, File.ReadAllText(Path.Combine(dir, "gui-state.json")));
-        if (rest.Count > 0 && rest[0] == "stats" && rest.Contains("--json")) return (0, File.ReadAllText(Path.Combine(dir, "stats.json")));
+        if (rest.Count > 0 && rest[0] == "stats" && rest.Contains("--json")) return (0, StatsUpToToday(File.ReadAllText(Path.Combine(dir, "stats.json"))));
         if (rest.Count > 0 && rest[0] is "--version" or "version") return (0, "kc9k fake (windows/amd64)");
         // Other reads the GUI makes, each from its fixture.
         foreach (var (want, file) in new[] { (new[] { "circadian", "show", "--json" }, "circadian.json"),
                      (["guided-setup", "--json"], "guided-setup.json"), (["firmware-lock", "--json"], "firmware-lock.json") })
             if (rest.SequenceEqual(want) && File.Exists(Path.Combine(dir, file))) return (0, File.ReadAllText(Path.Combine(dir, file)));
         return (0, "Done (fake kc9k): kc9k " + string.Join(' ', rest));
+    }
+
+    /// <summary>The recorded fortnight moved so its last day is today: the
+    /// fixture's dates are fixed, the GUI's "last 7 days" are not.</summary>
+    static string StatsUpToToday(string json)
+    {
+        var root = JsonNode.Parse(json)!.AsObject();
+        if (root["until"]?.GetValue<string>() is not { } until || !DateOnly.TryParse(until, System.Globalization.CultureInfo.InvariantCulture, out var last)) return json;
+        var shift = DateOnly.FromDateTime(DateTime.Today).DayNumber - last.DayNumber;
+        string Move(string day) => DateOnly.TryParse(day, System.Globalization.CultureInfo.InvariantCulture, out var d)
+            ? d.AddDays(shift).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : day;
+        foreach (var key in new[] { "since", "until" })
+            if (root[key]?.GetValue<string>() is { } v) root[key] = Move(v);
+        foreach (var row in root["rows"]?.AsArray() ?? [])
+            if (row?["day"]?.GetValue<string>() is { } v) row["day"] = Move(v);
+        return root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
     static (int Code, string Output) RunReal(string exe, string[] args, string stdin)

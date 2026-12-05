@@ -68,10 +68,12 @@
 
 ## CI runners (GitHub)
 
-- Time: Windows GUI full run ~35 min (one job, ~130 UI tests serially,
-  then the display-scale passes); a `filter` run 5–10 min. Iterate with
-  `filter`, full run once at the end (CLAUDE.md "CI and long tasks").
-  Faster split: ROADMAP `W55`.
+- Time: Windows GUI full run: one build job, then seven UI test jobs in
+  parallel (desktop, fake, real, geometry, 150 %, 175 %, 200 %; see
+  [gui-windows](gui-windows.md)); a `filter` run is build plus one job.
+  Iterate with `filter`, full run once at the end (CLAUDE.md "CI and long
+  tasks"). A newer run on the same branch cancels the older one
+  (`concurrency`); commits that change only `*.md` start no run.
 - `windows-latest` quirks (handled in `GuiApp` and `windows-gui.yml`;
   details in [gui-windows](gui-windows.md)):
   - screen is 1024×768 (the workflow sets 1920×1080);

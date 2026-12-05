@@ -107,10 +107,18 @@
   Enter); `GuiApp.Drag` drags through SendInput (FlaUI's SetCursorPos moves
   are no drag to WinUI); `Front` before clicks and keys (the runner's own
   console comes forward now and then); `Show` scrolls into view (an element
-  out of view has no rectangle). The workflow sets the display to
-  1920×1080 first and runs `DesktopTests` in a step of their own before
-  the rest (after the whole suite the runner loses a drag's start); its
-  `filter` input runs only some tests by hand. `DesktopTests.cs` (W4): a block dragged onto a mode, a window
+  out of view has no rectangle). The workflow (W55) builds the GUI, the
+  fake, the UI test assembly and the real kc9k.exe once (job `build`,
+  artifacts `kc9k-gui`, `ui-test-parts`; the `installer` job takes the
+  GUI from it) and runs the UI tests in parallel jobs `ui (part)`, each on
+  a fresh runner set to 1920×1080: `desktop` (`DesktopTests`: after the
+  whole suite the runner loses a drag's start), `real` (`*RealTests`,
+  `*ImportTests`), `geometry` (geometry, accessibility), `fake` (every
+  other test), `scale-150`, `scale-175`, `scale-200`; screenshots per part
+  (`windows-gui-screenshots-<part>`). Its `filter` input runs only those
+  tests, as one part (`filtered`, 100 %). A newer run on the same branch
+  cancels the older one. The fake moves `stats.json`'s days so the last
+  is today (the page shows the last 7 days). `DesktopTests.cs` (W4): a block dragged onto a mode, a window
   drawn on the week, the tray menu (its callback message posted), Open at
   sign-in's shortcut, the challenge window opened by Unlock… (installed
   kc9k.exe; leaves the runner's block locked). `WindowsTests.cs`: W30–W43.
@@ -124,10 +132,11 @@
   reads not piling up, kc9k.exe missing (banner, no dialogs), two
   refusals one after the other; the fake waits `delay_ms` per answer
   (`GuiApp.Slow`). The workflow also sets the runner's display itself to
-  150 % and 200 % (`tools/display-scale.ps1`: largest resolution, then the
+  150 %, 175 % and 200 % (`tools/display-scale.ps1`: largest resolution, then the
   scale as Settings sets it, live) and runs the geometry, page and
-  accessibility tests again there (screenshots `display-150/200`); a scale
-  the display can't reach is said in that step. Tests are per-monitor DPI aware (`DpiAware.cs`): physical pixels,
+  accessibility tests again there (parts `scale-150/175/200`); a scale the
+  display can't reach is said in that step and its tests are skipped
+  (the runner reaches 100–175 % at 1920×1080: 200 % is the laptop's). Tests are per-monitor DPI aware (`DpiAware.cs`): physical pixels,
   as gui.json.
 
 ## Built behaviour

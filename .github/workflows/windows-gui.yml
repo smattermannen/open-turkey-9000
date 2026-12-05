@@ -3,12 +3,17 @@ name: Windows GUI
 # W4 (GUI) and W7 (installer): build and test windows/ on windows-latest.
 # The GUI runs against the fake kc9k (fixtures from the real CLI); the
 # screenshots are uploaded for a person to look at.
+# W55 (CI time): the GUI, the fake, the UI tests and the real kc9k.exe are
+# built once (job build) and passed on as artifacts; the UI tests run in
+# parallel jobs (matrix part), each on a fresh runner and desktop.
 on:
   push:
     paths:
       - "windows/**"
       - "internal/cli/**"
       - ".github/workflows/windows-gui.yml"
+      - "!**/*.md"
+      - "!internal/cli/**/*_test.go"
   workflow_dispatch:
     inputs:
       filter:
@@ -16,10 +21,15 @@ on:
         required: false
         default: ""
 
+# One live run per branch: a newer push or dispatch cancels the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  gui:
+  build:
     runs-on: windows-latest
-    timeout-minutes: 80
+    timeout-minutes: 30
     env:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -32,86 +42,130 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - uses: actions/cache@v4
+        with:
+          path: ~\.nuget\packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('windows/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - name: Unit tests
         run: dotnet test Kc9k.Tests -c Release --logger "console;verbosity=normal"
       - name: Build the GUI
         run: dotnet publish Kc9k.Gui -c Release -r win-x64 -o ${{ runner.temp }}\gui
-      - name: Build the fake kc9k
-        run: dotnet publish FakeKc9k -c Release -r win-x64 --self-contained false -o ${{ runner.temp }}\fake
+      - name: Build the fake kc9k and the UI tests
+        run: |
+          dotnet publish FakeKc9k -c Release -r win-x64 --self-contained false -o ${{ runner.temp }}\parts\fake
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet build Kc9k.UiTests -c Release -o ${{ runner.temp }}\parts\uitests
+      - name: Build the real kc9k.exe (Core)
+        working-directory: .
+        run: |
+          $env:CGO_ENABLED = "0"
+          go build -o "${{ runner.temp }}\parts\kc9k\kc9k.exe" ./cmd/kc9k
       - name: What was published
         run: |
           Get-ChildItem ${{ runner.temp }}\gui -Filter *.pri | Format-Table Name, Length
           Get-ChildItem ${{ runner.temp }}\gui | Measure-Object | Select-Object Count
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kc9k-gui
+          path: ${{ runner.temp }}\gui
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-parts
+          path: ${{ runner.temp }}\parts
+          retention-days: 1
+
+  ui:
+    # Each part on its own runner. With the dispatch input filter, one part
+    # (filtered) runs those tests at 100 %. desktop: drag and drop and the
+    # desktop's own parts, on a fresh desktop (after the whole suite a drag's
+    # start is lost on the runner). real: the real CLI's (ParityRealTests,
+    # RealTests, ImportTests, ProjectImportTests). geometry: geometry and
+    # accessibility. fake: every other test. scale-150/175/200 (W4/W54):
+    # the display itself at 150 %, 175 % and 200 % (as the owner's laptop), the
+    # geometry and page tests again at that DPI; a scale the runner's display
+    # can't reach is said in the step's log.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.filter != '' && '["filtered"]' || '["desktop","fake","real","geometry","scale-150","scale-175","scale-200"]') }}
+    name: ui (${{ matrix.part }})
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      PART: ${{ matrix.part }}
+      INPUT_FILTER: ${{ inputs.filter }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows/gui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/download-artifact@v4
+        with:
+          name: kc9k-gui
+          path: ${{ runner.temp }}\gui
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-test-parts
+          path: ${{ runner.temp }}\parts
+      - name: Which tests
+        run: |
+          $geometry = "FullyQualifiedName~GeometryTests|FullyQualifiedName~AccessibilityTests"
+          $filter, $scale = switch ($env:PART) {
+            "filtered"  { $env:INPUT_FILTER, 100 }
+            "desktop"   { "FullyQualifiedName~DesktopTests", 100 }
+            "real"      { "FullyQualifiedName~RealTests|FullyQualifiedName~ImportTests", 100 }
+            "geometry"  { $geometry, 100 }
+            "fake"      { "FullyQualifiedName!~DesktopTests&FullyQualifiedName!~RealTests&FullyQualifiedName!~ImportTests&FullyQualifiedName!~GeometryTests&FullyQualifiedName!~AccessibilityTests", 100 }
+            "scale-150" { "$geometry|FullyQualifiedName~SmokeTests.EveryPageOpens", 150 }
+            "scale-175" { "$geometry|FullyQualifiedName~SmokeTests.EveryPageOpens", 175 }
+            "scale-200" { "$geometry|FullyQualifiedName~SmokeTests.EveryPageOpens", 200 }
+            default     { throw "unknown part $env:PART" }
+          }
+          @("KC9K_UI_FILTER=$filter", "KC9K_UI_SCALE=$scale",
+            "KC9K_GUI_EXE=$env:RUNNER_TEMP\gui\kc9k-gui.exe",
+            "KC9K_FAKE_EXE=$env:RUNNER_TEMP\parts\fake\kc9k.exe",
+            "KC9K_SCREENSHOTS=$env:GITHUB_WORKSPACE\screenshots") | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$env:PART`: $filter at $scale %"
       - name: Screen
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::AllScreens | Format-List
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Build and install the real kc9k.exe (Core)
+      - name: Install the real kc9k.exe (Core)
         continue-on-error: true
-        shell: pwsh
-        working-directory: .
         run: |
-          $env:CGO_ENABLED = "0"
-          go build -o "${{ runner.temp }}\kc9k\kc9k.exe" ./cmd/kc9k
+          $exe = "${{ runner.temp }}\parts\kc9k\kc9k.exe"
           # W32: the same exe on a scratch database (KC9K_DB), for the parity tests.
-          "KC9K_SCRATCH_EXE=${{ runner.temp }}\kc9k\kc9k.exe" | Out-File -FilePath $env:GITHUB_ENV -Append
-          & "${{ runner.temp }}\kc9k\kc9k.exe" install
+          "KC9K_SCRATCH_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $exe install
           "KC9K_REAL_EXE=$env:ProgramFiles\KC9K\kc9k.exe" | Out-File -FilePath $env:GITHUB_ENV -Append
       # The runner's 1024×768 holds little of a page: 1920×1080 at 100 %, so
       # the window (1280×900 in the tests) is all on screen.
       - name: Display at 1920×1080
         run: pwsh tools/display-scale.ps1 -Percent 100 -Width 1920 -Height 1080
-      # Drag and drop and the desktop's own parts first, on a fresh desktop
-      # (after the whole suite a drag's start is lost on the runner).
-      - name: UI Automation desktop tests (drag and drop, tray, dialogs)
-        if: inputs.filter == ''
-        env:
-          KC9K_GUI_EXE: ${{ runner.temp }}\gui\kc9k-gui.exe
-          KC9K_FAKE_EXE: ${{ runner.temp }}\fake\kc9k.exe
-          KC9K_SCREENSHOTS: ${{ github.workspace }}\screenshots
-        run: dotnet test Kc9k.UiTests -c Release --filter "FullyQualifiedName~DesktopTests" --logger "console;verbosity=normal" --logger "trx;LogFileName=ui-desktop.trx" --results-directory "${{ runner.temp }}\ui-results"
-      - name: UI Automation smoke tests
-        if: always()
-        env:
-          KC9K_GUI_EXE: ${{ runner.temp }}\gui\kc9k-gui.exe
-          KC9K_FAKE_EXE: ${{ runner.temp }}\fake\kc9k.exe
-          KC9K_SCREENSHOTS: ${{ github.workspace }}\screenshots
-          KC9K_UI_FILTER: ${{ inputs.filter != '' && inputs.filter || 'FullyQualifiedName!~DesktopTests' }}
-        run: dotnet test Kc9k.UiTests -c Release $(if ($env:KC9K_UI_FILTER) { "--filter", $env:KC9K_UI_FILTER }) --logger "console;verbosity=normal" --logger "trx;LogFileName=ui.trx" --results-directory "${{ runner.temp }}\ui-results"
-      # W4/W54: the display itself at 150 % and 200 % (as the owner's laptop),
-      # not only the text size: the geometry and page tests again at that DPI.
-      # A scale the runner's display can't reach is said in the step's log.
-      - name: Display at 150 %
-        id: scale150
-        if: always()
+      - name: Display scale
+        id: scale
+        if: env.KC9K_UI_SCALE != '100'
         continue-on-error: true
-        run: pwsh tools/display-scale.ps1 -Percent 150
-      - name: UI tests at 150 % display scale
-        if: always() && steps.scale150.outcome == 'success' && inputs.filter == ''
-        env:
-          KC9K_GUI_EXE: ${{ runner.temp }}\gui\kc9k-gui.exe
-          KC9K_FAKE_EXE: ${{ runner.temp }}\fake\kc9k.exe
-          KC9K_SCREENSHOTS: ${{ github.workspace }}\screenshots\display-150
-        run: dotnet test Kc9k.UiTests -c Release --no-build --filter "FullyQualifiedName~GeometryTests|FullyQualifiedName~SmokeTests.EveryPageOpens|FullyQualifiedName~AccessibilityTests" --logger "console;verbosity=normal" --logger "trx;LogFileName=ui-150.trx" --results-directory "${{ runner.temp }}\ui-results"
-      - name: Display at 200 %
-        id: scale200
-        if: always()
-        continue-on-error: true
-        run: pwsh tools/display-scale.ps1 -Percent 200
-      - name: UI tests at 200 % display scale
-        if: always() && steps.scale200.outcome == 'success' && inputs.filter == ''
-        env:
-          KC9K_GUI_EXE: ${{ runner.temp }}\gui\kc9k-gui.exe
-          KC9K_FAKE_EXE: ${{ runner.temp }}\fake\kc9k.exe
-          KC9K_SCREENSHOTS: ${{ github.workspace }}\screenshots\display-200
-        run: dotnet test Kc9k.UiTests -c Release --no-build --filter "FullyQualifiedName~GeometryTests|FullyQualifiedName~SmokeTests.EveryPageOpens|FullyQualifiedName~AccessibilityTests" --logger "console;verbosity=normal" --logger "trx;LogFileName=ui-200.trx" --results-directory "${{ runner.temp }}\ui-results"
+        run: pwsh tools/display-scale.ps1 -Percent $env:KC9K_UI_SCALE
+      - name: UI Automation tests
+        if: steps.scale.outcome != 'failure'
+        run: dotnet test "${{ runner.temp }}\parts\uitests\Kc9k.UiTests.dll" $(if ($env:KC9K_UI_FILTER) { "--filter", $env:KC9K_UI_FILTER }) --logger "console;verbosity=normal" --logger "trx;LogFileName=ui-$env:PART.trx" --results-directory "${{ runner.temp }}\ui-results"
       - name: Uninstall the real kc9k.exe
         if: always()
         continue-on-error: true
-        shell: pwsh
         run: if ($env:KC9K_REAL_EXE -and (Test-Path $env:KC9K_REAL_EXE)) { & $env:KC9K_REAL_EXE uninstall --yes; & $env:KC9K_REAL_EXE uninstall }
       - name: GUI log
         if: always()
@@ -121,18 +175,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-gui-screenshots
+          name: windows-gui-screenshots-${{ matrix.part }}
           path: screenshots/
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: kc9k-gui
-          path: ${{ runner.temp }}\gui
-          retention-days: 7
       - name: Failed UI tests (last, so a log tail shows them)
         if: failure()
-        shell: pwsh
         run: |
           $all = Get-ChildItem "${{ runner.temp }}\ui-results" -Filter *.trx -ErrorAction SilentlyContinue
           if (-not $all) { "no trx"; exit 0 }
@@ -147,6 +194,8 @@ jobs:
   installer:
     # W7: the MSI built (twice, to test a reinstall), installed, removed,
     # and refused while locked, on a disposable runner.
+    # The GUI from the build job (built once).
+    needs: build
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -166,10 +215,20 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - uses: actions/cache@v4
+        with:
+          path: ~\.nuget\packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('windows/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Build kc9k.exe, the GUI and the custom actions
+          cache-dependency-path: go.sum
+      - uses: actions/download-artifact@v4
+        with:
+          name: kc9k-gui
+          path: ${{ runner.temp }}\gui
+      - name: Build kc9k.exe and the custom actions
         shell: pwsh
         run: |
           $env:CGO_ENABLED = "0"
@@ -180,7 +239,6 @@ jobs:
           }
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\kc9k" | Out-Null
           Copy-Item "$env:RUNNER_TEMP\kc9k-0.1.0\kc9k.exe" "$env:RUNNER_TEMP\kc9k\kc9k.exe"
-          dotnet publish windows/gui/Kc9k.Gui -c Release -r win-x64 -o "$env:RUNNER_TEMP\gui"
           dotnet build windows/installer/Actions -c Release -o "$env:RUNNER_TEMP\actions"
           Get-ChildItem "$env:RUNNER_TEMP\actions" -Filter *.CA.dll | Format-Table Name, Length
           dotnet publish windows/installer/MsiUi -c Release -r win-x64 --self-contained false -o "$env:RUNNER_TEMP\msiui"

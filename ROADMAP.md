@@ -418,23 +418,10 @@ items §3.1.
       `winapi.LocalAccounts` failed; `RightsDone` set before the rights
       went; 5 minutes to register a SYSTEM task under
       `\Microsoft\Windows\`.
-    - Software Restriction Policies: `ExecutableTypes` has LNK and URL and
-      the profiles are disallowed, so every shortcut on the Desktop (the
-      person's and Public's) refuses to open during strict mode.
-    - Profiles are assumed at `<system drive>\Users` (`srpRules`,
-      `userProgram`; `firefoxInstallDirs` goes with W60 (5)); a moved
-      `ProfilesDirectory` escapes noexec.
-    - `userProgram` compares exempt folders as typed, `srpRules` as
-      `longPath`: an exempt folder typed with a short name (`RUNNER~1`)
-      starts under SRP and is then closed by `CloseNoexecPrograms`.
   - PowerShell's output read as UTF-8 (5.1 writes the console code page):
     localized adapter names (monk mode's physical cut never acts) and WMI
     consumers with non-ASCII names (never deleted). Both go with W60 (3)
     and (1).
-  - Text lock challenge (R-LOCK-5): the window registers Raw Input with
-    `RIDEV_INPUTSINK` and doesn't check `RIM_INPUTSINK`, so injected input
-    meant for another window (PowerToys or AutoHotkey key remaps, an
-    on-screen keyboard elsewhere) ends the challenge as "synthetic".
   - GUI locks (R-LOCK-6, R-LOCK-12):
     - `SettingsPage.LockSetting`, `Device.LockSchedule` and `ModeView`'s
       lock call `LockSpec.Waiting` without the locks already on (only

@@ -44,24 +44,17 @@ var srpMadePath = filepath.Join(platform.DataDir, "srp-made")
 type srpRule struct{ Path, Level string }
 
 // srpRules are the rules strict mode wants; profiles and drives are read
-// now. A variable for tests.
+// now. Shortcuts (.lnk, .url) are unrestricted everywhere (W58: profiles
+// disallowed made every Desktop shortcut refuse to open; a rule for an
+// extension outranks one for a folder): what they start is judged by its
+// own path. A variable for tests.
 var srpRules = func(exempt []string) []srpRule {
-	var out []srpRule
-	users := filepath.Join(filepath.VolumeName(systemRoot())+`\`, "Users")
-	entries, _ := os.ReadDir(users)
-	for _, e := range entries {
-		if !e.IsDir() || e.Type()&os.ModeSymlink != 0 {
-			continue
-		}
-		name := strings.ToLower(e.Name())
-		if name == "default" || name == "default user" || name == "all users" {
-			continue
-		}
-		profile := filepath.Join(users, e.Name())
-		out = append(out, srpRule{profile, saferDisallow})
-		if name != "public" {
-			out = append(out, srpRule{filepath.Join(profile, "AppData"), saferAllow},
-				srpRule{filepath.Join(profile, "AppData", "Local", "Temp"), saferDisallow})
+	out := []srpRule{{"*.lnk", saferAllow}, {"*.url", saferAllow}}
+	for _, prof := range profileFolders() {
+		out = append(out, srpRule{prof.Path, saferDisallow})
+		if !prof.Public {
+			out = append(out, srpRule{filepath.Join(prof.Path, "AppData"), saferAllow},
+				srpRule{filepath.Join(prof.Path, "AppData", "Local", "Temp"), saferDisallow})
 		}
 	}
 	for _, drive := range removableDrives() {
@@ -73,6 +66,92 @@ var srpRules = func(exempt []string) []srpRule {
 		}
 	}
 	return out
+}
+
+// profileFolder is one profile's folder; Public is the shared one (no
+// AppData of its own).
+type profileFolder struct {
+	Path   string
+	Public bool
+}
+
+const profileListKey = `SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`
+
+// profileFolders are the profiles' folders where Windows keeps them (W58:
+// not assumed at <system drive>\Users, so a moved ProfilesDirectory or
+// profile is under noexec too): every folder in ProfilesDirectory (but
+// Default, Default User, All Users and links), each account's
+// ProfileImagePath outside Windows' folder, and Public. A variable for
+// tests.
+var profileFolders = func() []profileFolder {
+	dir := filepath.Join(filepath.VolumeName(systemRoot())+`\`, "Users")
+	var public string
+	var images []string
+	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, profileListKey, registry.READ); err == nil {
+		if v := regExpandPath(k, "ProfilesDirectory"); v != "" {
+			dir = v
+		}
+		public = regExpandPath(k, "Public")
+		sids, _ := k.ReadSubKeyNames(-1)
+		for _, sid := range sids {
+			if sk, err := registry.OpenKey(k, sid, registry.QUERY_VALUE); err == nil {
+				if v := regExpandPath(sk, "ProfileImagePath"); v != "" {
+					images = append(images, v)
+				}
+				sk.Close()
+			}
+		}
+		k.Close()
+	}
+	if public == "" {
+		public = filepath.Join(dir, "Public")
+	}
+	windowsDir := strings.ToLower(filepath.Clean(systemRoot())) + `\`
+	seen := map[string]bool{}
+	var out []profileFolder
+	add := func(path string) {
+		path = filepath.Clean(path)
+		if strings.Contains(path, "~") {
+			path = longPath(path)
+		}
+		key := strings.ToLower(path)
+		if seen[key] || strings.HasPrefix(key+`\`, windowsDir) {
+			return
+		}
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return
+		}
+		seen[key] = true
+		out = append(out, profileFolder{Path: path, Public: strings.EqualFold(path, filepath.Clean(public))})
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if !e.IsDir() || e.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		switch strings.ToLower(e.Name()) {
+		case "default", "default user", "all users":
+			continue
+		}
+		add(filepath.Join(dir, e.Name()))
+	}
+	for _, p := range images {
+		add(p)
+	}
+	add(public)
+	return out
+}
+
+// regExpandPath reads a path value, its %variables% expanded; "" if none.
+func regExpandPath(k registry.Key, name string) string {
+	v, _, err := k.GetStringValue(name)
+	if err != nil || v == "" {
+		return ""
+	}
+	if x, err := registry.ExpandString(v); err == nil {
+		v = x
+	}
+	return v
 }
 
 // removableDrives are the removable drives' roots ("E:\").
@@ -222,8 +301,8 @@ func ensureSRPOn() error {
 	}
 	if _, _, err := k.GetStringsValue("ExecutableTypes"); err != nil {
 		_ = k.SetStringsValue("ExecutableTypes", []string{"ADE", "ADP", "BAS", "BAT", "CHM", "CMD", "COM", "CPL", "CRT", "EXE",
-			"HLP", "HTA", "INF", "INS", "ISP", "LNK", "MDB", "MDE", "MSC", "MSI", "MSP", "MST", "OCX", "PCD", "PIF", "PS1",
-			"REG", "SCR", "SHS", "URL", "VB", "VBS", "WSC", "WSF", "WSH", "JS", "JSE"})
+			"HLP", "HTA", "INF", "INS", "ISP", "MDB", "MDE", "MSC", "MSI", "MSP", "MST", "OCX", "PCD", "PIF", "PS1",
+			"REG", "SCR", "SHS", "VB", "VBS", "WSC", "WSF", "WSH", "JS", "JSE"}) // not LNK, URL: shortcuts (W58)
 		made.Values, added = append(made.Values, "ExecutableTypes"), true
 	}
 	if !added && existed {

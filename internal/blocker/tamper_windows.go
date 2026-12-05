@@ -759,34 +759,76 @@ func BootLockInstalled() bool {
 	return err == nil
 }
 
+// noexecScope is what userProgram judges by, read once a pass: exempt
+// folders and profile folders in their long form, lower case, ending in
+// `\` (W58: an exempt folder typed with a short name, RUNNER~1, was
+// compared as typed while SRP had its long form, so its programs were
+// closed; profiles are where Windows keeps them, not assumed).
+type noexecScope struct {
+	exempt   []string
+	profiles []string
+	public   map[string]bool
+}
+
+func newNoexecScope(exempt []string) noexecScope {
+	s := noexecScope{public: map[string]bool{}}
+	for _, e := range exempt {
+		if e != "" {
+			s.exempt = append(s.exempt, folderKey(e))
+		}
+	}
+	for _, prof := range profileFolders() {
+		k := folderKey(prof.Path)
+		s.profiles = append(s.profiles, k)
+		s.public[k] = prof.Public
+	}
+	return s
+}
+
+// folderKey is a folder's long form, lower case, ending in `\`.
+func folderKey(dir string) string {
+	dir = filepath.Clean(dir)
+	if strings.Contains(dir, "~") {
+		dir = longPath(dir)
+	}
+	return strings.ToLower(strings.TrimSuffix(dir, `\`)) + `\`
+}
+
 // userProgram reports whether a process runs from where downloaded and
 // portable programs land: a profile's own folders (Downloads, Desktop,
 // Documents… anything but AppData), its temporary folder, or a removable
 // drive. Programs installed per user (AppData\Local\Programs, OneDrive,
 // Teams, a per-user Chrome) keep running: they were installed, not
 // brought along (SPEC §6 2026-11-21, By Opus).
-func userProgram(p *winProc, exempt []string) bool {
+func (s noexecScope) userProgram(p *winProc) bool {
 	if p.Exe == "" {
 		return false
 	}
-	lower := strings.ToLower(filepath.Clean(p.Exe))
-	for _, e := range exempt {
-		if e != "" && strings.HasPrefix(lower, strings.ToLower(filepath.Clean(e))+`\`) {
+	exe := filepath.Clean(p.Exe)
+	if strings.Contains(exe, "~") {
+		exe = longPath(exe)
+	}
+	lower := strings.ToLower(exe)
+	for _, e := range s.exempt {
+		if strings.HasPrefix(lower, e) {
 			return false
 		}
 	}
-	users := strings.ToLower(filepath.Join(filepath.VolumeName(systemRoot())+`\`, "Users")) + `\`
-	if rest, ok := strings.CutPrefix(lower, users); ok {
-		parts := strings.Split(rest, `\`)
-		if len(parts) < 3 { // a program right in a profile folder
-			return len(parts) == 2
+	for _, prof := range s.profiles {
+		rest, ok := strings.CutPrefix(lower, prof)
+		if !ok {
+			continue
 		}
-		if parts[1] != "appdata" {
+		parts := strings.Split(rest, `\`)
+		if len(parts) < 2 || s.public[prof] { // right in the profile folder; Public has no AppData
+			return true
+		}
+		if parts[0] != "appdata" {
 			return true // Downloads, Desktop, Documents, …
 		}
-		return parts[2] == "local" && len(parts) > 3 && parts[3] == "temp"
+		return parts[1] == "local" && len(parts) > 2 && parts[2] == "temp"
 	}
-	vol := filepath.VolumeName(p.Exe)
+	vol := filepath.VolumeName(exe)
 	if vol == "" {
 		return false
 	}
@@ -807,9 +849,10 @@ func RemoveNoexec(exempt ...string) error { return removeSRP() }
 func CloseNoexecPrograms(exempt []string) int {
 	procs := processSnapshot()
 	protected := protectedPIDs(procs)
+	scope := newNoexecScope(exempt)
 	n := 0
 	for _, p := range procs {
-		if p.person() && !protected[p.PID] && userProgram(p, exempt) && killProcess(p) == nil {
+		if p.person() && !protected[p.PID] && scope.userProgram(p) && killProcess(p) == nil {
 			log.Printf("strict: closed %s (pid %d): run from %s", p.Name, p.PID, filepath.Dir(p.Exe))
 			n++
 		}

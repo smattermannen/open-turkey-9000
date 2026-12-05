@@ -28,15 +28,22 @@
   folders, SRP key, `DisableMSI` key, `Services` tree. Original security in
   `lockdown.json`, restored by `RemoveLockdown`; removed deny entries put
   back and counted (`LockdownRepairs`).
-- Downloaded/portable programs (`userProgram`: profile folders but
-  AppData, `AppData\Local\Temp`, removable drives) closed
-  (`CloseNoexecPrograms`) unless exempt; AppData installs run. Starts
+- Downloaded/portable programs (`noexecScope.userProgram`: profile
+  folders but AppData, `AppData\Local\Temp`, removable drives) closed
+  (`CloseNoexecPrograms`) unless exempt; AppData installs run. Profiles
+  where Windows keeps them (`profileFolders`, W58: `ProfileList`'s
+  `ProfilesDirectory` folders, each `ProfileImagePath` outside Windows'
+  folder, `Public`); exempt folders and programs compared in long form
+  (a short name `RUNNER~1` matches). Starts
   blocked too (W25, `noexec_windows.go` `ApplyNoexec`): Software
   Restriction Policies path rules (registry, so Home has them; all users),
   keys `{4B43394B-…}`: profiles, `AppData\Local\Temp`, Public, removable
-  drives disallowed; AppData and exempt folders (long paths) allowed; not
+  drives disallowed; AppData, exempt folders (long paths) and `*.lnk`,
+  `*.url` allowed (W58: an extension rule outranks a folder's, so
+  shortcuts open and their targets are judged); not
   Windows' Temp (SYSTEM uses it). `ensureSRPOn` sets missing SRP values
-  (DefaultLevel, TransparentEnabled 1, PolicyScope 0, ExecutableTypes;
+  (DefaultLevel, TransparentEnabled 1, PolicyScope 0, ExecutableTypes
+  without LNK and URL;
   off on Windows Server), noted in `srp-made`; `RemoveNoexec` removes
   exactly KC9K's, first in `RemoveLockdown`. Shells started before the
   rules may keep old policy: `CloseNoexecPrograms` catches their starts.

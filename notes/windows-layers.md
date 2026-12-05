@@ -116,7 +116,9 @@
   Consolas 16 px at 100 %, scaled to its screen's DPI and again on
   `WM_DPICHANGED` (kc9k.exe is per-monitor aware, [windows](windows.md)), no text field, opened by the caller's agent (`OpChallenge`, ≤ 4 h); GTK's
   events (`k`, `b`, `n`, `p`, `s`, `c`). Raw Input: key with no device
-  (SendInput, on-screen keyboard) → `s`; Ctrl+V/Shift+Insert → `p`.
+  (SendInput, on-screen keyboard) → `s`, judged only while the window
+  is in front (`RIM_INPUTSINK` input, for another window, ignored: W58,
+  `syntheticKeyDown`); Ctrl+V/Shift+Insert → `p`.
   Read by `lock/window_windows.go`. The asking command ending (killed,
   Ctrl-C) closes it: the service sees the command's internal pipe close
   and sends `OpChallengeCancel` (else the window stayed and refused every

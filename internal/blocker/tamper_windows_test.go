@@ -1,9 +1,12 @@
 package blocker
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestWithDeny(t *testing.T) {
@@ -40,19 +43,99 @@ func TestAccelToVK(t *testing.T) {
 
 func TestUserProgram(t *testing.T) {
 	drive := filepath.VolumeName(systemRoot())
+	old := profileFolders
+	defer func() { profileFolders = old }()
+	profileFolders = func() []profileFolder {
+		return []profileFolder{{Path: drive + `\Users\me`}, {Path: drive + `\Users\Public`, Public: true},
+			{Path: `D:\Profiles\you`}} // W58: a profile moved elsewhere
+	}
+	scope := newNoexecScope([]string{drive + `\Users\me\Downloads\allowed`})
 	for path, want := range map[string]bool{
 		drive + `\Users\me\Downloads\portable-browser\browser.exe`:            true,
 		drive + `\Users\me\Desktop\game.exe`:                                  true,
+		drive + `\Users\me\game.exe`:                                          true,
 		drive + `\Users\me\AppData\Local\Temp\setup\x.exe`:                    true,
 		drive + `\Users\me\AppData\Local\Programs\Microsoft VS Code\Code.exe`: false,
 		drive + `\Users\me\AppData\Local\Microsoft\OneDrive\OneDrive.exe`:     false,
+		drive + `\Users\Public\AppData\x.exe`:                                 true,
 		drive + `\Program Files\App\app.exe`:                                  false,
 		drive + `\Users\me\Downloads\allowed\tool.exe`:                        false,
+		`D:\Profiles\you\Downloads\tool.exe`:                                  true,
+		`D:\Profiles\you\AppData\Roaming\app\app.exe`:                         false,
 	} {
-		p := &winProc{Exe: path}
-		if got := userProgram(p, []string{drive + `\Users\me\Downloads\allowed`}); got != want {
+		if got := scope.userProgram(&winProc{Exe: path}); got != want {
 			t.Errorf("userProgram(%s) = %v; want %v", path, got, want)
 		}
+	}
+}
+
+// W58: an exempt folder typed with its short name (RUNNER~1) was compared
+// as typed, while SRP had its long form: its programs started, then were
+// closed. Both forms of the folder and the program now match.
+func TestWinNoexecShortNames(t *testing.T) {
+	base := t.TempDir()
+	long := filepath.Join(base, "A long profile name", "Downloads", "An exempt folder")
+	if err := os.MkdirAll(long, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	short := shortPathOf(long)
+	if short == "" || !strings.Contains(short, "~") {
+		t.Skip("no 8.3 names on this volume")
+	}
+	long = longPath(long)
+	profile := longPath(filepath.Join(base, "A long profile name"))
+	old := profileFolders
+	defer func() { profileFolders = old }()
+	profileFolders = func() []profileFolder { return []profileFolder{{Path: profile}} }
+	for _, c := range []struct{ exempt, exe string }{
+		{short, long + `\tool.exe`},
+		{long, short + `\tool.exe`},
+		{short, short + `\tool.exe`},
+	} {
+		if newNoexecScope([]string{c.exempt}).userProgram(&winProc{Exe: c.exe}) {
+			t.Errorf("exempt %s: %s taken as a user program", c.exempt, c.exe)
+		}
+	}
+	if !newNoexecScope(nil).userProgram(&winProc{Exe: short + `\tool.exe`}) {
+		t.Errorf("not exempt: %s not taken as a user program", short)
+	}
+}
+
+func shortPathOf(path string) string {
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return ""
+	}
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n, err := windows.GetShortPathName(p, &buf[0], uint32(len(buf)))
+	if err != nil || n == 0 || int(n) > len(buf) {
+		return ""
+	}
+	return windows.UTF16ToString(buf[:n])
+}
+
+// W58: profiles are read where Windows keeps them (ProfileList), this
+// account's among them, Public marked.
+func TestWinProfileFolders(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip(err)
+	}
+	home = longPath(home)
+	var mine, public bool
+	for _, p := range profileFolders() {
+		if strings.EqualFold(p.Path, home) {
+			mine = !p.Public
+		}
+		if p.Public {
+			public = true
+		}
+		if strings.HasPrefix(strings.ToLower(p.Path), strings.ToLower(systemRoot())) {
+			t.Errorf("a profile in Windows' folder: %s", p.Path)
+		}
+	}
+	if !mine || !public {
+		t.Errorf("profiles %v: this account's (%s) %v, Public %v", profileFolders(), home, mine, public)
 	}
 }
 

@@ -87,4 +87,8 @@ func TestSRPRuleNames(t *testing.T) {
 	if found[`c:\users\me\games`] != saferAllow {
 		t.Errorf("exempt folder not allowed: %v", found)
 	}
+	// W58: shortcuts open wherever they are; what they start is judged.
+	if found["*.lnk"] != saferAllow || found["*.url"] != saferAllow {
+		t.Errorf("shortcuts not unrestricted: %v", found)
+	}
 }

@@ -226,6 +226,18 @@ func keyDown(vk uintptr) bool {
 	return int16(s) < 0
 }
 
+// syntheticKeyDown tells an injected key press meant for this window: a
+// key down with no device. Input that came while another window was in
+// front (RIM_INPUTSINK: a key remapper's or an on-screen keyboard's keys
+// for another program) is not this window's to judge (W58).
+func syntheticKeyDown(wParam uintptr, flags uint16, device uintptr) bool {
+	const rimInputSink, riKeyBreak = 1, 0x1
+	if wParam&0xff == rimInputSink {
+		return false
+	}
+	return flags&riKeyBreak == 0 && device == 0
+}
+
 func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	const (
 		wmDestroy = 0x0002
@@ -263,8 +275,7 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 			const rimTypeKeyboard = 1
 			if h.kind == rimTypeKeyboard {
 				kb := (*rawKeyboard)(unsafe.Pointer(&buf[hdr]))
-				const riKeyBreak = 0x1
-				if kb.flags&riKeyBreak == 0 && h.device == 0 {
+				if syntheticKeyDown(wParam, kb.flags, h.device) {
 					c.finish("s")
 					return 0
 				}

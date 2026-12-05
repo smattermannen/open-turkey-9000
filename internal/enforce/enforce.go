@@ -697,8 +697,7 @@ func reconcileSchedules(d *db.DB, now time.Time) error {
 func reconcileSchedulesAt(d *db.DB, now time.Time, trusted int64) error {
 	// Schedules and place rules no longer switch blocks on or off (R-SCHED-1,
 	// §3.3): enabledBlocks lifts active blocks outside their windows. Places
-	// still need Wi-Fi on to be seen.
-	keepWifiOn(d)
+	// never switch Wi-Fi on (R-MONK-2): with it off, the place is unknown.
 	return nil
 }
 

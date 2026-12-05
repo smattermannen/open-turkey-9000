@@ -76,8 +76,9 @@ only records; sign-in = new loginctl session or wake by BOOTTIME−MONOTONIC).
   N`, `place add --need`); ≤ what the place knows. More needed weakens,
   fewer free. Re-adding a name adds BSSIDs now seen.
 - `seenNetworks` every 10 s (none seen: every 2 s, scan every 15 s). None
-  seen: unknown (see Automation); Wi-Fi switched back on (`keepWifiOn` via
-  `wifiRadio`/`setWifiRadio`, faked in tests).
+  seen: unknown (see Automation). KC9K never switches Wi-Fi on for places
+  (W60 (4), every system): off, the place is unknown
+  (`TestPlacesNeverSwitchWifiOn`).
 - A rule can go on any block; adding/removing one gated like any
   automation change (unticking the last place = continuous = stronger).
   `place need` more and `place remove` in the weakening audit.

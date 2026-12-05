@@ -390,10 +390,6 @@ items §3.1.
   has. The bugs listed go with the code; W57–W59 point here for them:
   don't fix them there. With W57–W59, before more §4 work; one step per
   merge. (L)
-  4. Places never switch Wi-Fi on, every system (R-MONK-2): `keepWifiOn`
-     (`enforce/places.go`) goes; Wi-Fi off = place unknown
-     (`UnknownPlace`). Monk mode still leaves the radio on while its
-     places decide (Linux). Linux tests too.
   5. Firefox family by the registry alone (`firefoxreg_windows.go`):
      `distributeFirefoxPolicy`'s copies, `firefoxInstallDirs`, `appPath`,
      `removeFirefoxBlocking` and the setup's `distribution` files

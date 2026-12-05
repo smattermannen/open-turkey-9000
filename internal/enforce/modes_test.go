@@ -94,3 +94,47 @@ func TestMonkAutomationPlace(t *testing.T) {
 		t.Error("on away from its place")
 	}
 }
+
+// R-MONK-2 (§6 2026-12-05, later): places never switch Wi-Fi on, a
+// block's place rule or monk mode's places alike. With it off nothing is
+// seen: the place counts as whatever keeps them enabled.
+func TestPlacesNeverSwitchWifiOn(t *testing.T) {
+	d := testDB(t)
+	n := newFake()
+	n.wifi = false
+	oldScan := ScanWifi
+	ScanWifi = func(bool) ([]db.Network, error) { return nil, nil }
+	t.Cleanup(func() { ScanWifi = oldScan })
+	ForgetSeenNetworks()
+	if _, err := d.SavePlace("library", []db.Network{{BSSID: "AA:AA:AA:AA:AA:01"}}); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := d.GetPlace("library")
+	if err := d.CreateBlock("b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetPlaceRule("b", p.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := d.MonkMode()
+	if err := d.SetModeAutomation(m.ID, db.AutomationSpec{Places: []int{p.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetModeActive(m.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := reconcileSchedules(d, now); err != nil {
+		t.Fatal(err)
+	}
+	if !MonkAutomationOn(d, now) {
+		t.Error("monk mode, its place unknown: not on")
+	}
+	enforceMonk(d, trustedNow(t, d))
+	if n.wifi {
+		t.Error("Wi-Fi switched on for places")
+	}
+	if !n.fwCut {
+		t.Error("monk mode's firewall not cut")
+	}
+}

@@ -317,84 +317,17 @@ items §3.1.
   check) and `testDebugUnitTest` passes.
 
 - [ ] `W57` **Windows bugs, 2026-12-05** (found by reading `windows/gui/`,
-  `internal/winsvc/`, `internal/winapi/` and `internal/cli/windows_windows.go`;
-  the block passwords and the grace reproduced with the real CLI on Linux,
-  the rest not run on Windows). Fix before more §4 work. (M)
-  - Locks and passwords (R-LOCK-12, §3.11 block password):
-    - Remembered block passwords (`CliSession.BlockPasswords`) go wrong:
-      `Controller.StartDraft` stores the password before `block draft`
-      succeeds; entries stay for a draft's name after Save or Discard, for
-      renamed or deleted blocks, and after a block's password is removed.
-      `gui-state --reveal` puts each password on stdin in order, and
-      `revealBlock` reads no line for a block without a password or a
-      missing block, so later blocks get the wrong one and stay hidden.
-      Each wrong password costs 1 s (`checkBlockPassword`) on every 5 s
-      read. A mistyped password breaks every later edit of that block
-      without asking again; only "Lock" clears them, shown only with
-      access passwords set.
-    - `PresetsPage.Use`: a hotkey preset is confirmed only when its text
-      has "locked", "with ", "Frozen Chicken" or "monk mode", but `--yes`
-      is always passed: a timed lock-screen, logout or shutdown (a lock in
-      `HotkeyAction.Locks()`, "lock-screen for 30m") is written
-      unconfirmed.
-    - The lock confirmation repeats its unlock order: `LockDialogs.ChooseOrder`
-      returns `LockSpec.Waiting(order)` and `BlockView.AddLocks` applies
-      `Waiting` again (R-LOCK-6).
-    - A hotkey with two start actions, each with its own block password,
-      sends only the first (`AddHotkey`: `FirstOrDefault`); the CLI keeps
-      one password per hotkey.
-  - Dialogs that can't work (§4.13, §3.10):
-    - `HotkeysPage` "Add hotkey…" → "Add action…": the `while (true)` loop
-      puts the same `keys`, `note`, `rows` and `unasked` controls into a new
-      `Ui.Column` while they still have a parent; WinUI throws 0x800F1000
-      (only logged), so a hotkey with actions is never added. No test.
-    - The bypass prevention dialog (`NepsisDialog`): its custom action's
-      "Change…" opens `Asks.Custom` while that dialog is open;
-      `Dialogs.Show`'s semaphore makes it wait for ever, so a custom action
-      can't be set.
-  - Automation editor (§4.5):
-    - 12-hour clock: midnight as a window's end ("12:00 AM") or the range
-      lock's "to" ("24:00") can't be saved. Goes with W60 (12).
-    - `AutomationEditor.EditWindow`: changing a window's days or times drops
-      its break, and a changed break is ignored (`Replace` adds it back
-      without one; `schedule add` has no `--break`).
-    - `Replace` removes, then adds: if the add is refused (an allow window
-      on a locked block) the window is gone.
-    - `PlaceRules.Show` clears and refills its combo on every 5 s read,
-      likely closing an open drop-down.
-  - Stale pages (R-GUI-3, §4.10):
-    - The 12/24-hour clock and first weekday (`SettingsPage`) redraw
-      nothing until something else changes. Goes with W60 (12): they then
-      change `gui-state`'s JSON.
-    - `Controller.ReadState` drops a fresh read when a timer tick lands
-      during it, and its re-read isn't awaited: code after a command can see
-      the old state.
-    - `StatsPage.Read` and `CircadianPage.Read` return while a read runs
-      (`if (reading) return;`): a search, filter or a change during it is
-      lost.
-    - `OverviewPage` writes today with the current culture's calendar
-      (`DateTime.Today.ToString("yyyy-MM-dd")`, no InvariantCulture): wrong
-      with a non-Gregorian calendar.
-  - Other GUI:
-    - Tamper dialog (§3.10, R-GUI-1: never changed silently): `DurationText`
-      drops leftover seconds (90 s shows "1m") and OK runs `tamper grace 60`.
-    - `BlockView.Delete` with unsaved edits asks "Save the edits?" for the
-      deleted block from stale state, then a `block draft save` fails (§4.3).
-    - Tray: turning "Show in the notification area" off leaves the icon
-      (`MainWindow` creates it unconditionally); no `TaskbarCreated`, so
-      after Explorer restarts the app runs hidden with no icon.
-    - `ProcessCli.RunAsync` joins stdout and stderr: exports
-      (`Files.Export`) carry the CLI's warnings into the file.
-    - `Entries.cs` overflows on `(a,b):99999999999`; Add silently does
-      nothing. Goes with W60 (12).
-    - `ModeView.SetCustom` clears, then adds each: a refused add leaves the
-      list partly empty.
-  - Installer (§4.11): uninstall leaves the "Open at sign-in" shortcut in
-    the Startup folder.
-  Done when: each is fixed with a test (`Kc9k.Tests`, a UI Automation test
-  for the dialogs, Go tests for the service) and `windows/gui/check.sh`,
-  `make check` and a filtered Windows run pass.
-
+  `internal/winsvc/`, `internal/winapi/` and `internal/cli/windows_windows.go`).
+  The rest was fixed (GUI 2026-12-05: `NestedDialogTests`, `Kc9k.Tests`,
+  `TestRevealReadsALinePerBlock`, `test-msi.ps1`'s Startup shortcut).
+  Unchecked (win-vm): the tray icon back after Explorer restarts
+  (`TaskbarCreated`). Left, all going with W60 (12):
+  - 12-hour clock: midnight as a window's end ("12:00 AM") or the range
+    lock's "to" ("24:00") can't be saved.
+  - The 12/24-hour clock and first weekday (`SettingsPage`) redraw nothing
+    until something else changes: they then change `gui-state`'s JSON.
+  - `Entries.cs` overflows on `(a,b):99999999999`; Add silently does
+    nothing.
 - [ ] `W58` **More Windows bugs, 2026-12-05** (a second reading, of what
   W57 left: `internal/blocker/*_windows.go`, `internal/winagent/`,
   `internal/winapi/`, the GUI's Core, controls and pages, the MSI's custom

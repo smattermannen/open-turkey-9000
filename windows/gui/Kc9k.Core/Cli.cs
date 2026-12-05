@@ -10,6 +10,11 @@ namespace Kc9k.Core;
 
 public sealed record CliResult(bool Ok, string Output)
 {
+    /// <summary>W57: standard output alone (Output joins standard error to
+    /// it, for showing): what an export saves, without the CLI's warnings.</summary>
+    public string Stdout { get => stdout ?? Output; init => stdout = value; }
+    readonly string? stdout;
+
     /// <summary>The access area a refusal asks a password for ("" when none).</summary>
     public string? AccessArea
     {
@@ -25,6 +30,22 @@ public sealed record CliResult(bool Ok, string Output)
         !Ok && (Output.Contains("needs the settings password") || Output.Contains("wrong settings password"));
 
     public bool WrongSettingsPassword => !Ok && Output.Contains("wrong settings password");
+
+    const string LocksMarker = "this sets a lock; add --yes to confirm:";
+
+    /// <summary>R-LOCK-12: the locks a command without --yes refused to set
+    /// unconfirmed, as the CLI words them (null when it isn't that refusal).</summary>
+    public IReadOnlyList<string>? LocksToConfirm
+    {
+        get
+        {
+            var i = Ok ? -1 : Output.IndexOf(LocksMarker, StringComparison.Ordinal);
+            if (i < 0) return null;
+            var locks = Output[(i + LocksMarker.Length)..].Split('\n')
+                .TakeWhile(l => l.Length == 0 || l.StartsWith("  ")).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+            return locks.Count > 0 ? locks : null;
+        }
+    }
 }
 
 /// <summary>Runs one kc9k command: its arguments, what goes on standard input.</summary>
@@ -111,8 +132,13 @@ public sealed class ProcessCli(string path) : ICliProcess
             // what came, never wait on it for long.
             await Task.WhenAny(Task.WhenAll(stdout, stderr), Task.Delay(TimeSpan.FromSeconds(5)));
             string output;
-            lock (outText) lock (errText) output = (outText.ToString() + errText).Trim();
-            return new CliResult(process.ExitCode == 0, output);
+            string stdoutText;
+            lock (outText) lock (errText)
+            {
+                stdoutText = outText.ToString().Trim();
+                output = (outText.ToString() + errText).Trim();
+            }
+            return new CliResult(process.ExitCode == 0, output) { Stdout = stdoutText };
         }
     }
 
@@ -172,7 +198,8 @@ public sealed class CliSession(ICliProcess process)
     {
         var args = new List<string> { "gui-state" };
         var secret = new StringBuilder();
-        foreach (var (block, password) in BlockPasswords)
+        var sent = BlockPasswords.ToList();
+        foreach (var (block, password) in sent)
         {
             args.AddRange(["--reveal", block]);
             secret.Append(password).Append('\n');
@@ -182,12 +209,26 @@ public sealed class CliSession(ICliProcess process)
         try
         {
             var json = JsonStart(result.Output);
-            return (GuiState.Parse(json), json, result);
+            var state = GuiState.Parse(json);
+            ForgetBlockPasswords(state, sent);
+            return (state, json, result);
         }
         catch (System.Text.Json.JsonException e)
         {
             return (null, "", new CliResult(false, "kc9k gui-state printed something unreadable: " + e.Message));
         }
+    }
+
+    /// <summary>W57: a block password sent with a read is forgotten when it
+    /// opened nothing: the block (or draft) is gone, has no block password
+    /// any more, or stayed hidden (a wrong password: asked again, not sent
+    /// with every read, each costing a second). One changed meanwhile is kept.</summary>
+    void ForgetBlockPasswords(GuiState state, List<KeyValuePair<string, string>> sent)
+    {
+        foreach (var (name, password) in sent)
+            if (state.FindBlock(name) is not { BlockPassword: true, Hidden: false }
+                && BlockPasswords.TryGetValue(name, out var now) && now == password)
+                BlockPasswords.Remove(name);
     }
 
     public async Task<(StatsOutput? Stats, CliResult Result)> ReadStatsAsync(IEnumerable<string> extra)

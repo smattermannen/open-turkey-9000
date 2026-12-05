@@ -85,6 +85,42 @@ namespace Kc9k.Installer
             return ActionResult.Success;
         }
 
+        /// <summary>Deferred, as SYSTEM, after a removal kc9k allowed (W57,
+        /// §4.11): every account's "Open at sign-in" shortcut (the GUI's
+        /// Startup link, made per account) is deleted, so nothing tries to
+        /// start a GUI that is gone. Best effort: a failure is logged only.</summary>
+        [CustomAction]
+        public static ActionResult RemoveStartupLinks(Session session)
+        {
+            const string link = @"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Killer Chicken 9000.lnk";
+            try
+            {
+                using (var list = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64)
+                    .OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList"))
+                {
+                    if (list == null) return ActionResult.Success;
+                    foreach (var sid in list.GetSubKeyNames())
+                    {
+                        using (var key = list.OpenSubKey(sid))
+                        {
+                            var profile = key?.GetValue("ProfileImagePath") as string;
+                            if (string.IsNullOrEmpty(profile)) continue;
+                            var path = Path.Combine(Environment.ExpandEnvironmentVariables(profile), link);
+                            try
+                            {
+                                if (!File.Exists(path)) continue;
+                                File.Delete(path);
+                                session.Log("KC9K: removed {0}", path);
+                            }
+                            catch (Exception e) { session.Log("KC9K: could not remove {0}: {1}", path, e.Message); }
+                        }
+                    }
+                }
+            }
+            catch (Exception e) { session.Log("KC9K: removing the Open at sign-in shortcuts failed: " + e); }
+            return ActionResult.Success;
+        }
+
         static ActionResult Fail(Session session, string text)
         {
             var record = new Record(1);

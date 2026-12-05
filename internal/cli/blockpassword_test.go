@@ -42,3 +42,25 @@ func TestBlockPassword(t *testing.T) {
 		t.Error("still set")
 	}
 }
+
+// W57: gui-state --reveal reads a line for every name, so a block without a
+// password or one that is gone doesn't shift the later blocks' passwords.
+func TestRevealReadsALinePerBlock(t *testing.T) {
+	testDB(t)
+	notTerminal(t)
+	mustRun(t, "block", "create", "open")
+	mustRun(t, "block", "create", "b")
+	mustRun(t, "block", "add", "b", "secret.example")
+	if err := runWith(t, 0, []string{"open1"}, "block", "password", "b", "set"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := captureStdout(func() error {
+		return runWith(t, 0, []string{"for-gone", "for-open", "open1"}, "gui-state", "--reveal", "gone", "--reveal", "open", "--reveal", "b")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "secret.example") || strings.Contains(out, `"hidden":true`) {
+		t.Errorf("b not revealed by the third line: %s", out)
+	}
+}

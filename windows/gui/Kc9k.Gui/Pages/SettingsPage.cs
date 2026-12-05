@@ -49,7 +49,7 @@ public sealed class SettingsPage : IPage
         var firstDay = Combo("First day of the week", "PrefFirstDay", [("monday", "Monday"), ("sunday", "Sunday")], prefs.FirstDay == 6 ? "sunday" : "monday");
         firstDay.SelectionChanged += (_, _) => { prefs.FirstDay = Key(firstDay) == "sunday" ? 6 : 0; prefs.Save(); C.Refresh(); };
         login = Ui.Switch("Open at sign-in", Startup.IsOn(), on => Startup.Set(window, on), "PrefLogin");
-        tray = Ui.Switch("Show in the notification area", prefs.Tray, on => { prefs.Tray = on; prefs.Save(); }, "PrefTray");
+        tray = Ui.Switch("Show in the notification area", prefs.Tray, on => { prefs.Tray = on; prefs.Save(); window.ShowTray(on); }, "PrefTray");
         var openOn = Combo("Open on", "PrefOpenOn", [("dashboard", "The Overview"), ("last", "The page open last")], prefs.OpenOn);
         openOn.SelectionChanged += (_, _) => { prefs.OpenOn = Key(openOn); prefs.Save(); };
         var preferences = Ui.Section("Preferences",

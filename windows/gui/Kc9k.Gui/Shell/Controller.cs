@@ -53,7 +53,7 @@ public sealed class Controller
         Session = new CliSession(process ?? new ProcessCli(ProcessCli.Locate()));
         refreshTimer = ui.CreateTimer();
         refreshTimer.Interval = TimeSpan.FromSeconds(RefreshSeconds);
-        refreshTimer.Tick += (_, _) => Refresh();
+        refreshTimer.Tick += (_, _) => Refresh(tick: true);
         statsTimer = ui.CreateTimer();
         statsTimer.Interval = TimeSpan.FromSeconds(StatsRefreshSeconds);
         statsTimer.Tick += (_, _) => _ = RefreshStats();
@@ -104,6 +104,13 @@ public sealed class Controller
             if (!string.IsNullOrEmpty(password) && await TryAccess(password)) return await Run(args, secret, then, timeout, quiet, refusalTitle);
             return false;
         }
+        // R-LOCK-12: a command that turned out to set locks (a preset, a
+        // hotkey's actions) is confirmed with the CLI's own list, then run again.
+        if (!result.Ok && result.LocksToConfirm is { } locks && !args.Contains("--yes"))
+        {
+            if (!(await Dialogs.ConfirmLock(locks)).Ok) return false;
+            return await Run([.. args, "--yes"], secret, then, timeout, quiet, refusalTitle);
+        }
         if (!result.Ok && result.NeedsSettingsPassword)
         {
             var wrong = result.WrongSettingsPassword && Session.SettingsPassword is not null;
@@ -135,7 +142,9 @@ public sealed class Controller
 
     /// <summary>Runs a command and gives its output (for reads such as export);
     /// null after a refusal, which is shown.</summary>
-    public async Task<string?> Read(IReadOnlyList<string> args, string? secret = null)
+    /// <summary>What a command prints (stdoutOnly: without its warnings on
+    /// standard error, for a file); null after showing a refusal.</summary>
+    public async Task<string?> Read(IReadOnlyList<string> args, string? secret = null, bool stdoutOnly = false)
     {
         var block = OpenedBlock();
         if (block is not null && State?.FindBlock(block) is { } b && b.Draft.Length > 0)
@@ -144,7 +153,7 @@ public sealed class Controller
         try
         {
             var result = await Session.RunAsync(args, secret);
-            if (result.Ok) return result.Output;
+            if (result.Ok) return stdoutOnly ? result.Stdout : result.Output;
             await Dialogs.Message(result.Output);
             return null;
         }
@@ -175,16 +184,19 @@ public sealed class Controller
             password = await Dialogs.AskText($"Edit '{name}'", "Its block password.", password: true);
             if (string.IsNullOrEmpty(password)) return false;
         }
-        if (password is not null) Session.BlockPasswords[name] = Session.BlockPasswords[Drafts.NameOf(name)] = password;
         SetBusy(+1);
         CliResult result;
         try { result = await Session.RunAsync(["block", "draft", name], password is null ? null : password + "\n"); }
         finally { SetBusy(-1); }
         if (!result.Ok)
         {
+            // W57: a wrong password is not kept (asked again next time).
+            if (password is not null && Session.BlockPasswords.TryGetValue(name, out var kept) && kept == password)
+                Session.BlockPasswords.Remove(name);
             await Dialogs.Message(result.Output);
             return false;
         }
+        if (password is not null) Session.BlockPasswords[name] = Session.BlockPasswords[Drafts.NameOf(name)] = password;
         // Read at once, so the next change finds the draft.
         await ReadState();
         return true;
@@ -211,14 +223,17 @@ public sealed class Controller
         await ReadState();
     }
 
-    public void Refresh()
+    /// <summary>Reads the state. After a change, a read already running may
+    /// predate it: that read is read again when it lands, so the last
+    /// command is always shown. A timer tick (tick) during a read needs
+    /// nothing more: that read is as new as the tick (W57: a tick no longer
+    /// throws away the read a command waits for).</summary>
+    public void Refresh(bool tick = false)
     {
         LockWhenIdle();
         if (reading)
         {
-            // A read already running may predate the last change: read again
-            // when it lands, so the last command is always shown.
-            readAgain = true;
+            if (!tick) readAgain = true;
             return;
         }
         _ = ReadState();
@@ -234,7 +249,8 @@ public sealed class Controller
         finally { reading = false; }
         if (readAgain || !passwords.SequenceEqual(Session.AccessPasswords))
         {
-            Refresh();
+            // Awaited (W57): who waits for this read gets the new one.
+            await ReadState();
             return;
         }
         if (read.State is null)

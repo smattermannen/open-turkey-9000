@@ -17,10 +17,19 @@
   beside the GUI, one folder up, `PATH`) without a console, so a text
   lock's challenge opens its own window (R-LOCK-5). `CliSession` passes
   passwords on stdin as GTK does (`--access-lines N`, `--settings-line`,
-  then the command's secret; block passwords via `gui-state --reveal`).
+  then the command's secret; block passwords via `gui-state --reveal`,
+  which reads one line per name; a password that opened nothing — block
+  or draft gone, no password any more, still hidden — is forgotten after
+  the read, so it is asked again; a draft's is kept once `block draft`
+  took it; a rename carries it). `CliResult.Stdout` is standard output
+  alone (exports); `Output` adds standard error (shown). A refusal "this
+  sets a lock; add --yes to confirm:" is confirmed with the CLI's lines
+  (`ConfirmLock`) and run again with `--yes` (`LocksToConfirm`: a hotkey
+  preset's locks).
   `Controller` (`Shell/`) = GTK `Window`: commands in the background with
-  a progress bar (R-GUI-3); state re-read after each command, every 5 s
-  (stats 30 s); refusals in a dialog in the CLI's words; "needs the
+  a progress bar (R-GUI-3); state re-read after each command (awaited:
+  a read already running is read again after a change, and a timer tick
+  never throws a read away), every 5 s (stats 30 s); refusals in a dialog in the CLI's words; "needs the
   settings/access password" asks and reruns; `access_unused` passwords
   dropped; idle minutes forget access passwords. Never stops the window
   (§4.3 stability): kc9k is started off the window's thread; reads stop
@@ -40,8 +49,11 @@
   (code-drawn colours: `Theme.Brush(key, element)`); Mica, or the
   darkness slider's solid background in dark. Every control has an
   accessible name and `AutomationId`; charts are plain elements.
-  ContentDialogs show one at a time, so a dialog asking a second question
-  hides, asks, and reopens with what was typed. `ConfirmLock` = R-LOCK-12.
+  ContentDialogs show one at a time: a dialog asked from inside the open
+  one (`Dialogs.Nested`: a hotkey's Add action…, a bypass step's custom
+  action Change…) makes it step aside, keeping its controls, and it comes
+  back after (`NestedDialogTests`); `ClipEditor` still hides, asks and
+  reopens. `ConfirmLock` = R-LOCK-12.
   `Dialogs.Show` makes the primary button the default: Enter presses OK
   once it can be used, also on a closed drop-down (A15, `DialogKeyTests`);
   a box that takes Enter itself (Custom action's) keeps it.
@@ -61,16 +73,24 @@
   1400 DIP, kept per list kind in gui.json and given at once to every list
   of that kind on screen; double-click or Enter: the usual 150, forgotten),
   `ListCards.cs`, `Locks.cs`
-  (`LockPicker`, `TimerLockField`), `LockDialogs.ChooseOrder` (R-LOCK-6),
+  (`LockPicker`, `TimerLockField`), `LockDialogs.ChooseOrder` (R-LOCK-6: the
+  order only; `LockDialogs.Lines` words each lock once by `LockSpec.Waiting`),
   `NepsisDialog` (`--step-json`), `AppPicker` (Start menu shortcuts and
   running programs; adds the program file's name), `WeekCalendar`
-  (Canvas; keyboard way: the window list in `AutomationEditor`),
+  (Canvas; keyboard way: the window list in `AutomationEditor`: a changed
+  window is added first, with its break, then the old one removed, so a
+  refused change leaves it; its places' drop-down is refilled only when
+  the places change), `ModeView`'s custom actions: added, then removed
+  (`Words.ListChange`), never cleared first,
   `ClipEditor` (keyboard way: Points…), `Charts.cs`.
 - **Shell**: `Files.cs`: file dialogs, list import (`list read` routes
   phrases to a phrase set)/export; `ImportProject` (Settings › Project):
   `project import --dry-run` shown, `ConfirmLock`, then `project import
   FILE [--yes]` (with locks or custom actions); `KC9K_GUI_IMPORT_FILE`
-  for tests. `Tray.cs` (`Shell_NotifyIcon`, comctl32 subclass); menu
+  for tests. `Tray.cs` (`Shell_NotifyIcon`, comctl32 subclass; the icon
+  follows "Show in the notification area", is added again on
+  `TaskbarCreated` after Explorer restarts; started hidden without an
+  icon, the window shows); menu
   `Core/TrayMenu.cs`: only strengthening actions (start a block/mode, monk
   mode, Frozen Chicken, new block), Open, Quit (blocks stay on).
 - **Preferences** (`Prefs.cs`): `%APPDATA%\kc9k\gui.json`

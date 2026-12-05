@@ -157,9 +157,9 @@ public sealed class PresetsPage : IPage
             var keys = await C.Dialogs.AskText($"Add the hotkey {p.Name}", "Its keys, such as ctrl+alt+s (empty: the preset's own).",
                 problem: t => t.Length == 0 ? null : Words.HotkeyProblem(t));
             if (keys is null) return;
-            var locks = new[] { "locked", "with ", "Frozen Chicken", "monk mode" }.Any(p.What.Contains);
-            if (locks && !(await C.Dialogs.ConfirmLock([$"a hotkey: {p.What}"])).Ok) return;
-            List<string> args = ["preset", "use", p.Name, "--kind", "hotkey", "--yes"];
+            // W57: no --yes: the CLI names the locks it would set and
+            // C.Run confirms them (R-LOCK-12), whatever the preset's words.
+            List<string> args = ["preset", "use", p.Name, "--kind", "hotkey"];
             if (keys.Trim().Length > 0) args.AddRange(["--keys", keys.Trim()]);
             await C.Run(args, then: o => C.Dialogs.Message(o, "Done"));
             return;

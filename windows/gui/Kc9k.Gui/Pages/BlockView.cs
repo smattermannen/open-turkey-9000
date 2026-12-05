@@ -594,8 +594,7 @@ public sealed class BlockView
             if (ordered is null) return;
             chosen = ordered;
         }
-        chosen = LockSpec.Waiting(chosen, b.LockOrder); // behind the locks it has
-        var (flags, lines) = LockDialogs.Lines($"block '{b.Name}'", chosen, relock);
+        var (flags, lines) = LockDialogs.Lines($"block '{b.Name}'", chosen, relock, b.LockOrder); // behind the locks it has
         var (ok, _) = await window.Controller.Dialogs.ConfirmLock(lines);
         if (!ok) return;
         await window.Controller.Run(["start", b.Name, .. flags, "--yes"], secret.Length > 0 ? secret + "\n" : null);
@@ -663,6 +662,9 @@ public sealed class BlockView
         var name = await C.Dialogs.AskText("Rename block", initial: Name);
         if (string.IsNullOrEmpty(name) || name == Name) return;
         var old = Name;
+        // W57: its block password goes with it (forgotten after the read
+        // if the rename is refused: no block of that name opens with it).
+        if (C.Session.BlockPasswords.TryGetValue(old, out var password)) C.Session.BlockPasswords[name] = password;
         if (await C.Run(["block", "rename", old, name])) Name = name;
     }
 
@@ -696,8 +698,9 @@ public sealed class BlockView
     async Task Delete()
     {
         var name = Name;
-        if (await C.Dialogs.Confirm($"Delete {name}?", "The block and its lists are removed.", "Delete", destructive: true))
-            await C.Run(["block", "remove", name], then: _ => { page.ShowCards(); return Task.CompletedTask; });
+        var edits = block?.Draft.Length > 0 ? " Its unsaved edits are dropped too." : "";
+        if (await C.Dialogs.Confirm($"Delete {name}?", "The block and its lists are removed." + edits, "Delete", destructive: true))
+            await C.Run(["block", "remove", name], then: _ => { page.ShowCardsAfterDelete(); return Task.CompletedTask; });
     }
 
     // Websites tab -----------------------------------------------------------

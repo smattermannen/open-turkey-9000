@@ -81,7 +81,7 @@ public static class NepsisDialog
                     var summary = Ui.Note(string.Join("; ", items));
                     row.Children.Add(Ui.Button("Change…", async () =>
                     {
-                        var got = await Asks.Custom(window, "Custom action", items);
+                        var got = await c.Dialogs.Nested(() => Asks.Custom(window, "Custom action", items));
                         if (got is null) return;
                         items = got;
                         summary.Text = string.Join("; ", got);

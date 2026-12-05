@@ -457,13 +457,8 @@ var guiStateCmd = &cobra.Command{
 		state := guiState{Blocks: []guiBlock{}}
 		// §3.11: blocks with a block password show their contents only
 		// when revealed: --reveal B, its password on stdin, in order.
-		revealed := map[string]bool{}
 		reveal, _ := cmd.Flags().GetStringArray("reveal")
-		for _, name := range reveal {
-			if err := revealBlock(database, name); err == nil {
-				revealed[name] = true
-			}
-		}
+		revealed := revealBlocks(database, reveal)
 		until, err := database.FreezeUntil()
 		if err != nil {
 			return err

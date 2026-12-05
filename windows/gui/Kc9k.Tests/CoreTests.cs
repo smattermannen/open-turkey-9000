@@ -36,6 +36,12 @@ public class WordsTests
         Assert.Equal("45 seconds", Words.Duration(45));
         Assert.Equal("2d 4h 30m", Words.DurationText(189000));
         Assert.Equal("30s", Words.DurationText(30));
+        Assert.Equal("1m 30s", Words.DurationText(90)); // W57: the tamper grace's 90 s
+        // W57: a mode's custom actions changed by adding first, removing after.
+        var (gone, added) = Words.ListChange(["open a", "open b", "open d"], ["open a", "open d", "run c"]);
+        Assert.Equal([2], gone);
+        Assert.Equal(["run c"], added);
+        Assert.Equal(90, Words.ParseDuration(Words.DurationText(90), bare: 1));
         Assert.Equal("69 days 10 h", Words.Seconds(69 * 86400 + 10 * 3600 + 40 * 60));
         Assert.Equal("2 h 5 min", Words.Seconds(7500));
         Assert.Equal("1 min", Words.Seconds(10));
@@ -407,6 +413,35 @@ public class CliTests
         Assert.Equal(["open", "quit"], TrayMenu.Build(null, "x").Where(i => !i.Separator).Select(i => i.Do));
     }
 
+    sealed class Answer(Func<IReadOnlyList<string>, string?, string> answer) : ICliProcess
+    {
+        public List<(IReadOnlyList<string> Args, string? Stdin)> Calls { get; } = [];
+        public Task<CliResult> RunAsync(IReadOnlyList<string> args, string? stdin = null, TimeSpan? timeout = null)
+        {
+            Calls.Add((args, stdin));
+            return Task.FromResult(new CliResult(true, answer(args, stdin)));
+        }
+    }
+
+    // W57: block passwords that opened nothing are forgotten after a read: a
+    // block gone, one without a password, one still hidden (wrong password).
+    [Fact]
+    public async Task BlockPasswordsThatOpenNothingAreForgotten()
+    {
+        var p = new Answer((_, _) => """
+            {"blocks":[{"name":"Right","block_password":true},{"name":"Wrong","block_password":true,"hidden":true},{"name":"Open"}]}
+            """);
+        var session = new CliSession(p);
+        foreach (var name in new[] { "Gone", "Right", "Wrong", "Open" }) session.BlockPasswords[name] = name.ToLowerInvariant();
+        var (state, _, _) = await session.ReadStateAsync();
+        Assert.NotNull(state);
+        Assert.Equal(["gui-state", "--reveal", "Gone", "--reveal", "Right", "--reveal", "Wrong", "--reveal", "Open"], p.Calls[0].Args);
+        Assert.Equal("gone\nright\nwrong\nopen\n", p.Calls[0].Stdin);
+        Assert.Equal(["Right"], session.BlockPasswords.Keys);
+        await session.ReadStateAsync();
+        Assert.Equal(["gui-state", "--reveal", "Right"], p.Calls[1].Args);
+    }
+
     // W39: the protection levels, and only basic on by default (principle 3).
     [Fact]
     public void ProtectionLevelsNow()
@@ -465,5 +500,19 @@ public class ProcessCliTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), watch.Elapsed.ToString());
         Assert.True(r.Ok, r.Output);
         Assert.Contains("done", r.Output);
+    }
+
+    // W57: an export saves standard output alone, not the CLI's warnings.
+    [Fact]
+    public async Task StandardErrorIsShownButNotExported()
+    {
+        var (exe, args) = OperatingSystem.IsWindows()
+            ? ("cmd.exe", new[] { "/c", "echo entry.example& echo warning: old list 1>&2" })
+            : ("/bin/sh", new[] { "-c", "echo entry.example; echo 'warning: old list' >&2" });
+        var r = await new ProcessCli(exe).RunAsync(args, timeout: TimeSpan.FromSeconds(30));
+        Assert.True(r.Ok, r.Output);
+        Assert.Equal("entry.example", r.Stdout);
+        Assert.Contains("warning: old list", r.Output);
+        Assert.Equal("x", new CliResult(true, "x").Stdout);
     }
 }

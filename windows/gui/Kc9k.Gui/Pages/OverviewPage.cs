@@ -168,7 +168,7 @@ public sealed class OverviewPage : IPage
 
     public void UpdateStats(StatsOutput stats)
     {
-        var today = DateTime.Today.ToString("yyyy-MM-dd");
+        var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var rows = stats.Rows.Where(r => r.Day == today).ToList();
         long sites = rows.Where(r => r.Kind == "site").Sum(r => r.Seconds), apps = rows.Where(r => r.Kind == "app").Sum(r => r.Seconds);
         tileSites.Set(stats.Enabled ? Words.Spent(sites) : "off");

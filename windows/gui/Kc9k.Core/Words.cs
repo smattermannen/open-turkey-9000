@@ -139,7 +139,23 @@ public static class Words
             seconds %= size;
             if (count != 0) parts.Add($"{count}{unit}");
         }
+        if (seconds != 0) parts.Add($"{seconds}s"); // W57: 90 s is "1m 30s", not "1m"
         return string.Join(" ", parts);
+    }
+
+    /// <summary>From one list to another that keeps some of its items in
+    /// order and adds new ones at the end: the numbers (from 1) to remove and
+    /// the items to add.</summary>
+    public static (List<int> Remove, List<string> Add) ListChange(IReadOnlyList<string> current, IReadOnlyList<string> wanted)
+    {
+        var remove = new List<int>();
+        var j = 0;
+        for (var i = 0; i < current.Count; i++)
+        {
+            if (j < wanted.Count && current[i] == wanted[j]) j++;
+            else remove.Add(i + 1);
+        }
+        return (remove, wanted.Skip(j).ToList());
     }
 
     /// <summary>A preset's label: '15 min', '1 hour', '1 day', '1 week', '30 days'.</summary>

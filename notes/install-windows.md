@@ -22,10 +22,12 @@
   the installer on). `Kc9kInstall` (after
   `InstallFiles`): `gui\setup\kc9k.exe install`. `Kc9kUninstall` (after
   `RemoveFiles`, real removal only): `kc9k.exe uninstall`, refused while
-  anything is locked. `MajorUpgrade` allows same/older (guard decides),
+  anything is locked; then `RemoveStartupLinks` (W57, as SYSTEM, errors
+  only logged): each profile's (`ProfileList`) Startup `Killer Chicken
+  9000.lnk`, the GUI's Open at sign-in (`test-msi.ps1` checks it goes).
+  `MajorUpgrade` allows same/older (guard decides),
   removes the old after `afterInstallExecute`, so its uninstall never runs.
-- Removal keeps `ProgramData\kc9k`, `%APPDATA%\kc9k\gui.json` and the
-  Startup shortcut. With a settings password, removal from Apps & features
+- Removal keeps `ProgramData\kc9k` and `%APPDATA%\kc9k\gui.json`. With a settings password, removal from Apps & features
   is refused (MSI can't type it): use `kc9k uninstall` as administrator.
 - Version: `kc9k version` → `kc9k VERSION (os/arch)` (`-ldflags -X
   …/internal/cli.Version=1.2.3`, else "dev"; no access password). GUI:

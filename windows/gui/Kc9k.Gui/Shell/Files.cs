@@ -49,7 +49,7 @@ public static class Files
     {
         var path = await Save(window, name + ".txt");
         if (path is null) return;
-        var output = await window.Controller.Read(command);
+        var output = await window.Controller.Read(command, stdoutOnly: true);
         if (output is null) return;
         try { await File.WriteAllTextAsync(path, output.Length > 0 ? output + "\n" : ""); }
         catch (Exception e) { await window.Controller.Dialogs.Message(e.Message); }

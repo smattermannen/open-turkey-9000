@@ -49,6 +49,14 @@ Check (Test-Path (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Progr
 $state = & $kc9k gui-state 2>&1 | Out-String
 Check ($state -match '"blocks"') "kc9k gui-state answers through the service"
 
+# The GUI's Open at sign-in shortcut, as Settings makes it (W57: removal deletes it).
+$startupLink = Join-Path ([Environment]::GetFolderPath("Startup")) "Killer Chicken 9000.lnk"
+$shell = New-Object -ComObject WScript.Shell
+$made = $shell.CreateShortcut($startupLink)
+$made.TargetPath = $gui
+$made.Save()
+Check (Test-Path $startupLink) "an Open at sign-in shortcut to remove"
+
 # 2. Remove, through the full UI (as Apps & features does)
 $code = if ($Older) { MsiUi "/x `"$A`"" "2-remove-ui" } else { Msi "/x" $A "$logs\2-remove.log" }
 Check ($code -eq 0) "removal exits 0 (got $code)"
@@ -56,6 +64,7 @@ Start-Sleep -Seconds 15
 Check (-not (Get-Service kc9k -ErrorAction SilentlyContinue)) "the service is gone"
 Check (-not (Test-Path $kc9k)) "kc9k.exe is gone"
 Check (-not (Test-Path $gui)) "the GUI is gone"
+Check (-not (Test-Path $startupLink)) "the Open at sign-in shortcut is gone"
 
 # 3. Removal refused while locked
 $code = Msi "/i" $A "$logs\3-install.log"

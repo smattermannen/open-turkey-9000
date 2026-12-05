@@ -67,6 +67,10 @@ public sealed class BlocksPage : IPage
         Automation.View.Visibility = which == "automation" ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>W57: back to the cards after the opened block was deleted:
+    /// nothing to ask about (its draft went with it).</summary>
+    public void ShowCardsAfterDelete() => Show("cards");
+
     public void ShowCards()
     {
         if (view == "detail")

@@ -151,12 +151,14 @@ public sealed partial class AutomationEditor : StackPanel
             await FromSchedule(windows[index]);
             return;
         }
-        await Replace(index, days, start, end, windows[index].Allow);
+        await Replace(index, days, start, end, windows[index].Allow, windows[index].Break);
     }
 
-    /// <summary>Removes window index, then adds the new one (a change that
-    /// weakens is refused by the CLI, and the old one stays).</summary>
-    async Task Replace(int index, int days, int start, int end, bool allow)
+    /// <summary>W57: adds the new window (with the break given, on a block),
+    /// then removes window index. A refused add (a change that weakens a
+    /// locked block) leaves the old window as it was; a refused removal
+    /// leaves both, which is only stricter.</summary>
+    async Task Replace(int index, int days, int start, int end, bool allow, long breakSeconds)
     {
         var names = Words.Weekdays.Where(d => (days & Words.DayBit(d.Key)) != 0).Select(d => d.Key).ToList();
         if (names.Count == 0) return;
@@ -165,7 +167,13 @@ public sealed partial class AutomationEditor : StackPanel
         if (await MonkOk($"{string.Join(",", names)} {from}–{to}") is not { } yes) return;
         List<string> add = ["schedule", "add", name, "--days", string.Join(",", names), "--from", from, "--to", to,
             .. (allow ? new[] { "--allow" } : []), .. yes, .. Flags()];
-        if (await C.Run(["schedule", "remove", name, (index + 1).ToString(CultureInfo.InvariantCulture), .. Flags()])) await C.Run(add);
+        // The new window comes after the window it replaces: a block's are in
+        // the order added, a mode's or schedule's own windows too.
+        var added = windows.Count + 1;
+        if (!await C.Run(add)) return;
+        if (kind == "block" && !allow && breakSeconds > 0)
+            await C.Run(["schedule", "break", name, added.ToString(CultureInfo.InvariantCulture), new DurationRule().Arg(breakSeconds)]);
+        await C.Run(["schedule", "remove", name, (index + 1).ToString(CultureInfo.InvariantCulture), .. Flags()]);
     }
 
     Task RemoveWindow(int index) =>
@@ -226,7 +234,7 @@ public sealed partial class AutomationEditor : StackPanel
         if (answer != ContentDialogResult.Primary) return;
         var newDays = checks.Where(c => c.Box.IsChecked == true).Sum(c => c.Bit);
         int start = from.Minute!.Value, end = to.Minute!.Value;
-        if ((newDays, start, end) != (w.Days, w.Start, w.End)) await Replace(index, newDays, start, end, w.Allow);
+        if ((newDays, start, end) != (w.Days, w.Start, w.End)) await Replace(index, newDays, start, end, w.Allow, brk?.Seconds ?? w.Break);
         else if (brk?.Seconds is long b && b != w.Break)
             await C.Run(["schedule", "break", name, (index + 1).ToString(CultureInfo.InvariantCulture), b > 0 ? brk.Arg() : "off"]);
     }
@@ -401,10 +409,15 @@ public sealed partial class PlaceRules : StackPanel
             : "No places saved yet: save where the computer is now.";
         empty.Visibility = added.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         var saved = all.Select(p => p.Name).Where(n => !added.Contains(n)).ToList();
-        var chosen = combo.SelectedItem as string;
-        combo.Items.Clear();
-        foreach (var n in saved) combo.Items.Add(n);
-        if (saved.Count > 0) combo.SelectedIndex = Math.Max(0, saved.IndexOf(chosen ?? ""));
+        // W57: refilled only when the places change, so a read every 5 s
+        // doesn't close an open drop-down or lose the choice.
+        if (!combo.Items.Cast<object>().Select(i => i as string).SequenceEqual(saved))
+        {
+            var chosen = combo.SelectedItem as string;
+            combo.Items.Clear();
+            foreach (var n in saved) combo.Items.Add(n);
+            if (saved.Count > 0) combo.SelectedIndex = Math.Max(0, saved.IndexOf(chosen ?? ""));
+        }
         combo.IsEnabled = addButton.IsEnabled = saved.Count > 0;
     }
 }

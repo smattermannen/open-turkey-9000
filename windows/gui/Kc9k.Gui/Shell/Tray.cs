@@ -47,6 +47,11 @@ public sealed class Tray : IDisposable
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point pt);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint hwnd);
     [StructLayout(LayoutKind.Sequential)] struct Point { public int X, Y; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
+
+    // Sent to every top-level window when Explorer (the taskbar) starts again:
+    // the icons it had are gone and are added again.
+    static readonly uint TaskbarCreated = RegisterWindowMessage("TaskbarCreated");
 
     readonly MainWindow window;
     readonly nint hwnd;
@@ -54,9 +59,9 @@ public sealed class Tray : IDisposable
     NotifyIconData data;
     string status = "Killer Chicken 9000";
     GuiState? state;
-    bool added;
+    bool added, wanted;
 
-    Tray(MainWindow window)
+    Tray(MainWindow window, bool shown)
     {
         this.window = window;
         hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
@@ -68,18 +73,38 @@ public sealed class Tray : IDisposable
             Size = Marshal.SizeOf<NotifyIconData>(), Window = hwnd, Id = 1, Flags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP,
             CallbackMessage = WM_APP_TRAY, Icon = icon, Tip = status, Info = "", InfoTitle = "",
         };
-        added = ShellNotifyIcon(NIM_ADD, ref data);
-        data.Version = 4; // NOTIFYICON_VERSION_4
-        ShellNotifyIcon(NIM_SETVERSION, ref data);
+        Show(shown);
     }
 
-    /// <summary>The tray icon, unless Windows refuses it.</summary>
-    public static Tray? TryCreate(MainWindow window)
+    /// <summary>W57: the icon on or off, as "Show in the notification area"
+    /// says (Prefs.Tray); false when Windows refused to show it.</summary>
+    public bool Show(bool on)
+    {
+        wanted = on;
+        if (on && !added)
+        {
+            added = ShellNotifyIcon(NIM_ADD, ref data);
+            data.Version = 4; // NOTIFYICON_VERSION_4
+            if (added) ShellNotifyIcon(NIM_SETVERSION, ref data);
+        }
+        else if (!on && added)
+        {
+            ShellNotifyIcon(NIM_DELETE, ref data);
+            added = false;
+        }
+        return added == on;
+    }
+
+    /// <summary>Whether the icon is in the notification area now.</summary>
+    public bool Shown => added;
+
+    /// <summary>The tray (its icon shown when shown), unless Windows refuses it.</summary>
+    public static Tray? TryCreate(MainWindow window, bool shown)
     {
         try
         {
-            var tray = new Tray(window);
-            return tray.added ? tray : null;
+            var tray = new Tray(window, shown);
+            return !shown || tray.added ? tray : null;
         }
         catch (Exception e)
         {
@@ -110,6 +135,11 @@ public sealed class Tray : IDisposable
             if (e is WM_LBUTTONUP or NIN_SELECT or NIN_KEYSELECT) window.DispatcherQueue.TryEnqueue(window.ShowFromTray);
             else if (e is WM_RBUTTONUP or WM_CONTEXTMENU) Menu();
             return 0;
+        }
+        if (msg == TaskbarCreated && TaskbarCreated != 0 && wanted)
+        {
+            added = false;
+            Show(true);
         }
         return DefSubclassProc(h, msg, wParam, lParam);
     }

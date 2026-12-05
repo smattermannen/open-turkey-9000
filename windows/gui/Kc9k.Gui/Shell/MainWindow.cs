@@ -138,12 +138,12 @@ public sealed partial class MainWindow : Window
 
         ApplyTheme();
         RestoreSize();
-        tray = Tray.TryCreate(this);
+        tray = Tray.TryCreate(this, Prefs.Current.Tray);
         AppWindow.Closing += (_, e) =>
         {
             SaveSize();
             // §4.10 tray: closing hides the window while the tray icon is on.
-            if (!quitting && tray is not null && Prefs.Current.Tray)
+            if (!quitting && tray is { Shown: true } && Prefs.Current.Tray)
             {
                 e.Cancel = true;
                 AppWindow.Hide();
@@ -450,7 +450,16 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } o) o.Restore();
     }
 
-    public void StartInTray() => AppWindow.Hide();
+    /// <summary>Started hidden: in the notification area, or shown when its
+    /// icon couldn't be added (never running with no way back to it).</summary>
+    public void StartInTray()
+    {
+        if (tray is { Shown: true }) AppWindow.Hide();
+        else Activate();
+    }
+
+    /// <summary>W57: "Show in the notification area" turned on or off.</summary>
+    public void ShowTray(bool on) => tray?.Show(on);
 
     public void Quit()
     {

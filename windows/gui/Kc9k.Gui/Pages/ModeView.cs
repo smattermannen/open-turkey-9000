@@ -152,11 +152,17 @@ public sealed class ModeView
     }
 
     /// <summary>What the mode opens or runs: the list as it is now (clear, then each added).</summary>
+    /// <summary>W57: the new ones added first, then the ones taken out
+    /// removed (last first, so the numbers hold): a refused add leaves the
+    /// list as it was, plus what was added before it.</summary>
     async Task SetCustom(List<string> items)
     {
-        if (!await C.Run(["mode", "custom", name, "clear"])) return;
-        foreach (var item in items)
+        var current = C.State?.FindMode(name)?.Custom ?? [];
+        var (remove, add) = Words.ListChange(current, items);
+        foreach (var item in add)
             if (!await C.Run(["mode", "custom", name, "add", item])) return;
+        foreach (var number in remove.OrderDescending())
+            if (!await C.Run(["mode", "custom", name, "remove", number.ToString(System.Globalization.CultureInfo.InvariantCulture)])) return;
     }
 
     /// <summary>R-MODE-3: locks every block of the mode with the chosen locks, confirmed once.</summary>

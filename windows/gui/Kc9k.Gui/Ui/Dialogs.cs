@@ -40,8 +40,19 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
                 e.Handled = true;
                 dialog.Hide();
             };
-            var result = await dialog.ShowAsync();
-            return accepted ? ContentDialogResult.Primary : result;
+            while (true)
+            {
+                Open = dialog;
+                var result = await dialog.ShowAsync();
+                if (!paused.Remove(dialog, out var back)) return accepted ? ContentDialogResult.Primary : result;
+                // W57: stepped aside for a dialog asked from inside it
+                // (Nested); shown again, as it was, once that one is done.
+                Open = null;
+                one.Release();
+                try { await back.Task; }
+                finally { await one.WaitAsync(); }
+                accepted = false;
+            }
         }
         catch (Exception e)
         {
@@ -53,6 +64,21 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
             Open = null;
             one.Release();
         }
+    }
+
+    readonly Dictionary<ContentDialog, TaskCompletionSource> paused = [];
+
+    /// <summary>A dialog asked from inside the open one (its Change… or Add
+    /// action…): WinUI shows one at a time and Show waits its turn, so the
+    /// open one steps aside, keeping everything typed, and comes back after.</summary>
+    public async Task<T> Nested<T>(Func<Task<T>> ask)
+    {
+        if (Open is not { } outer || paused.ContainsKey(outer)) return await ask();
+        var back = new TaskCompletionSource();
+        paused[outer] = back;
+        outer.Hide();
+        try { return await ask(); }
+        finally { back.SetResult(); }
     }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DependencyObject, object> keepEnter = new();

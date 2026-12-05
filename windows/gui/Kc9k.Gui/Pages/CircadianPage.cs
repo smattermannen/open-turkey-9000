@@ -24,7 +24,7 @@ public sealed class CircadianPage : IPage
     readonly ClockField lightFrom, lightTo;
     readonly TextBox exemptEntry;
     CircadianView? view;
-    bool filling, reading, playing;
+    bool filling, reading, readAgain, playing;
     string presetsShown = "", exemptShown = "", warningsShown = "";
     DateTime previewAt = DateTime.MinValue;
     (string Lane, double Value)? previewNext;
@@ -87,8 +87,15 @@ public sealed class CircadianPage : IPage
 
     async Task Read()
     {
-        if (reading) return;
+        // W57: asked during a read (a search, a filter, a change), read once
+        // more when it lands; never lost, never piled up.
+        if (reading)
+        {
+            readAgain = true;
+            return;
+        }
         reading = true;
+        readAgain = false;
         try
         {
             var result = await C.Session.RunAsync(["circadian", "show", "--json"]);
@@ -99,7 +106,11 @@ public sealed class CircadianPage : IPage
             try { Fill(view); }
             finally { filling = false; }
         }
-        finally { reading = false; }
+        finally
+        {
+            reading = false;
+            if (readAgain) _ = Read();
+        }
     }
 
     void Fill(CircadianView v)

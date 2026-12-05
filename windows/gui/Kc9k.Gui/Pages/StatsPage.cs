@@ -33,7 +33,7 @@ public sealed class StatsPage : IPage
     string lastPeriod = "7";
     string kind = "site";
     List<UsageRow> rows = [];
-    bool enabled = true, filling, reading;
+    bool enabled = true, filling, reading, readAgain;
     string usersShown = "", blocksShown = "";
     Controller C => window.Controller;
     public string Area => "stats";
@@ -156,8 +156,15 @@ public sealed class StatsPage : IPage
 
     async Task Read()
     {
-        if (reading) return;
+        // W57: asked during a read (a search, a filter, a change), read once
+        // more when it lands; never lost, never piled up.
+        if (reading)
+        {
+            readAgain = true;
+            return;
+        }
         reading = true;
+        readAgain = false;
         try
         {
             var block = Key(blockFilter);
@@ -191,7 +198,11 @@ public sealed class StatsPage : IPage
             Show();
         }
         catch (System.Text.Json.JsonException e) { Log.Write("stats page: " + e.Message); }
-        finally { reading = false; }
+        finally
+        {
+            reading = false;
+            if (readAgain) _ = Read();
+        }
     }
 
     void Show()

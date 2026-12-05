@@ -138,4 +138,5 @@ then `--yes`. Hotkeys: at `hotkey add`, and each press via
   `hideLocked` empties locked pages. Root can remove all.
 - **Block password** (`cli/blockpassword.go`, `blocks.view_password`,
   §3.11): `revealBlock` before showing contents; gui-state `--reveal B`
-  (password on stdin) else `hidden`, entries emptied; GUI `block_passwords`.
+  (password on stdin; `revealBlocks` reads one line per name, also for a
+  block without a password or gone) else `hidden`, entries emptied; GUI `block_passwords`.

@@ -267,13 +267,16 @@ public static class LockDialogs
             list,
             Ui.Row(6, Ui.Button("Up", () => Move(-1), "LockOrderUp", glyph: ""), Ui.Button("Down", () => Move(1), "LockOrderDown", glyph: "")));
         if (!await window.Controller.Dialogs.Ask("Unlock order", body)) return null;
-        return LockSpec.Waiting(order);
+        return order; // W57: words for the order come once, from Lines (LockSpec.Waiting)
     }
 
     /// <summary>The lines a confirmation shows for locks on a target, and the
-    /// command's flags in order (R-LOCK-12).</summary>
-    public static (List<string> Args, List<string> Lines) Lines(string target, List<(List<string> Flags, string Words)> chosen, List<string> relock)
+    /// command's flags in order (R-LOCK-12); each lock's words say what it
+    /// waits for (LockSpec.Waiting: the ones above it, the kinds before).</summary>
+    public static (List<string> Args, List<string> Lines) Lines(string target, List<(List<string> Flags, string Words)> chosen, List<string> relock,
+        IEnumerable<string>? before = null)
     {
+        chosen = LockSpec.Waiting(chosen, before);
         var args = new List<string>();
         var lines = new List<string>();
         for (var i = 0; i < chosen.Count; i++)

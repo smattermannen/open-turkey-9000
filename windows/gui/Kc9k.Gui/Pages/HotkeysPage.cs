@@ -172,7 +172,7 @@ public sealed class HotkeysPage : IPage
             if (flags.Count > 0)
             {
                 json["lock_args"] = flags;
-                words += " with " + string.Join(", then ", chosen.Select(c => c.Words));
+                words += " with " + string.Join(", then ", LockSpec.Waiting(chosen).Select(c => c.Words));
             }
             if (pw.Length > 0) secret = pw;
         }
@@ -200,27 +200,28 @@ public sealed class HotkeysPage : IPage
             if (actions.Count == 0) rows.Children.Add(Ui.Dim("No actions yet."));
         }
         Redraw();
-        // The action dialog can't open over this one (one dialog at a time):
-        // Add action… closes it, asks, and opens it again with what was typed.
-        while (true)
+        // W57: Add action… asks over this dialog (Nested), which keeps what
+        // was typed; its controls are never moved to another dialog.
+        async void AddAction()
         {
-            var wantsAction = false;
-            var body = Ui.Column(10, Ui.Heading("Keys"), keys, note, Ui.Heading("What a press does, in order"), rows,
-                Ui.Button("Add action…", () => { wantsAction = true; C.Dialogs.Open?.Hide(); }, "HotkeyAddAction", glyph: Glyphs.Add), unasked);
-            var ok = await C.Dialogs.Ask("Add a hotkey", body, "Add", () => Words.HotkeyProblem(keys.Text) is null && actions.Count > 0, w =>
+            if (await C.Dialogs.Nested(AskAction) is not { } got) return;
+            // A hotkey keeps one password for its password locks (the CLI's).
+            if (got.Secret is { } pw && actions.Any(a => a.Secret is { } other && other != pw))
+            {
+                await C.Dialogs.Nested(async () => { await C.Dialogs.Message("A hotkey keeps one password for all its password locks: give this one the same password as the other action's.", "Not added"); return true; });
+                return;
+            }
+            actions.Add(got);
+            Redraw();
+            refresh?.Invoke();
+        }
+        var body = Ui.Column(10, Ui.Heading("Keys"), keys, note, Ui.Heading("What a press does, in order"), rows,
+            Ui.Button("Add action…", AddAction, "HotkeyAddAction", glyph: Glyphs.Add), unasked);
+        if (!await C.Dialogs.Ask("Add a hotkey", body, "Add", () => Words.HotkeyProblem(keys.Text) is null && actions.Count > 0, w =>
             {
                 refresh = w;
                 keys.TextChanged += (_, _) => w();
-            }, width: 680);
-            if (wantsAction)
-            {
-                if (await AskAction() is { } got) actions.Add(got);
-                Redraw();
-                continue;
-            }
-            if (!ok) return;
-            break;
-        }
+            }, width: 680)) return;
         var typed = keys.Text.Trim();
         List<string> args = ["hotkey", "add", typed];
         var locking = new List<string>();
@@ -273,6 +274,7 @@ public sealed class HotkeysPage : IPage
         var name = (string)block.SelectedItem;
         List<string> args = ["hotkey", "add", typed, name];
         var lines = new List<string>();
+        chosen = LockSpec.Waiting(chosen);
         for (var i = 0; i < chosen.Count; i++)
         {
             args.AddRange(chosen[i].Flags);

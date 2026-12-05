@@ -86,6 +86,27 @@ func revealBlock(database *db.DB, name string) error {
 	return checkBlockPassword(database, name, hash)
 }
 
+// revealBlocks (gui-state --reveal) reads one line from stdin per name, in
+// order, even for a block without a password or one that is gone, so each
+// later block gets its own line; it gives the blocks whose password was
+// right. A wrong one waits a second, as checkBlockPassword.
+func revealBlocks(database *db.DB, names []string) map[string]bool {
+	revealed := map[string]bool{}
+	for _, name := range names {
+		password, _ := readPasswordStdin("Block password of '" + name + "'")
+		hash, err := database.BlockViewPassword(name)
+		if err != nil || hash == "" {
+			continue
+		}
+		if password != "" && db.CheckPassword(hash, password) {
+			revealed[name] = true
+			continue
+		}
+		time.Sleep(time.Second)
+	}
+	return revealed
+}
+
 func init() {
 	blockCmd.AddCommand(blockPasswordCmd)
 }

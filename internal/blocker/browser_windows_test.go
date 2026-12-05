@@ -145,10 +145,11 @@ func TestWinInstallBrowserWinget(t *testing.T) {
 	}
 }
 
-// W26: KC9K's policies.json mirrored into Firefox's registry key as
-// Firefox reads Group Policy, and only KC9K's taken out again.
+// W26, W60 (5): KC9K's policies.json mirrored into Firefox's and
+// LibreWolf's registry keys as Firefox reads Group Policy, and only KC9K's
+// taken out again.
 func TestRegPolicyFirefoxMirror(t *testing.T) {
-	const key = `SOFTWARE\KC9K-test\Mozilla\Firefox`
+	const key, lwKey = `SOFTWARE\KC9K-test\Mozilla\Firefox`, `SOFTWARE\KC9K-test\Mozilla\LibreWolf`
 	if k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, key, registry.ALL_ACCESS); err != nil {
 		t.Skipf("no write access to HKLM: %v", err)
 	} else {
@@ -156,15 +157,33 @@ func TestRegPolicyFirefoxMirror(t *testing.T) {
 		k.Close()
 	}
 	defer deleteRegTree(registry.LOCAL_MACHINE, `SOFTWARE\KC9K-test`)
-	oldKey, oldOwned := firefoxRegKey, firefoxRegOwnedPath
-	firefoxRegKey, firefoxRegOwnedPath = key, filepath.Join(t.TempDir(), "owned.json")
-	defer func() { firefoxRegKey, firefoxRegOwnedPath = oldKey, oldOwned }()
+	oldKeys, oldOwned := firefoxRegKeys, firefoxRegOwnedPath
+	firefoxRegKeys, firefoxRegOwnedPath = []string{key, lwKey}, filepath.Join(t.TempDir(), "owned.json")
+	defer func() { firefoxRegKeys, firefoxRegOwnedPath = oldKeys, oldOwned }()
 	doc := `{"policies":{"WebsiteFilter":{"Block":["*://*.example.com/*","*://example.org/*"],"Exceptions":[]},
 		"DNSOverHTTPS":{"Enabled":false,"Locked":true},"DisableDeveloperTools":true,"SearchEngines":{"Default":"Google"}}}`
+	if firefoxRegistryHas([]byte(doc)) {
+		t.Fatal("policies seen before they were written")
+	}
 	if err := syncFirefoxRegistry([]byte(doc)); err != nil {
 		t.Fatal(err)
 	}
-	k, err := registry.OpenKey(registry.LOCAL_MACHINE, key+`\WebsiteFilter\Block`, registry.QUERY_VALUE)
+	if !firefoxRegistryHas([]byte(doc)) {
+		t.Error("policies written but not seen")
+	}
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, lwKey+`\WebsiteFilter\Block`, registry.QUERY_VALUE)
+	if err != nil {
+		t.Fatalf("LibreWolf's key: %v", err)
+	}
+	if v, _, err := k.GetStringValue("1"); err != nil || v != "*://*.example.com/*" {
+		t.Errorf("LibreWolf's WebsiteFilter\\Block\\1 = %q, %v", v, err)
+	}
+	k.Close()
+	changed := strings.Replace(doc, `"*://example.org/*"`, `"*://example.net/*"`, 1)
+	if firefoxRegistryHas([]byte(changed)) {
+		t.Error("a changed list seen as written")
+	}
+	k, err = registry.OpenKey(registry.LOCAL_MACHINE, key+`\WebsiteFilter\Block`, registry.QUERY_VALUE)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,6 +207,13 @@ func TestRegPolicyFirefoxMirror(t *testing.T) {
 	}
 	if _, _, err := k.GetIntegerValue("DisableDeveloperTools"); err == nil {
 		t.Error("KC9K's DisableDeveloperTools stayed")
+	}
+	if lk, err := registry.OpenKey(registry.LOCAL_MACHINE, lwKey, registry.ENUMERATE_SUB_KEYS); err == nil {
+		lsubs, _ := lk.ReadSubKeyNames(-1)
+		lk.Close()
+		if len(lsubs) != 0 {
+			t.Errorf("LibreWolf's key: keys left %v", lsubs)
+		}
 	}
 }
 

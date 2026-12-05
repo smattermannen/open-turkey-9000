@@ -17,7 +17,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/smattermannen/kc9k/internal/platform"
 	"github.com/smattermannen/kc9k/internal/winapi"
@@ -55,54 +54,6 @@ func programFilesX86Dir() string {
 		return d
 	}
 	return `C:\Program Files (x86)`
-}
-
-// firefoxInstallDirs are the Firefox-family installations: the usual
-// folders, those the registry's App Paths name, and per-user ones.
-func firefoxInstallDirs() []string {
-	seen := map[string]bool{}
-	var out []string
-	add := func(dir string) {
-		key := strings.ToLower(filepath.Clean(dir))
-		if dir == "" || seen[key] || !dirExists(dir) {
-			return
-		}
-		seen[key] = true
-		out = append(out, dir)
-	}
-	for _, base := range []string{programFilesDir(), programFilesX86Dir()} {
-		for _, name := range []string{"Mozilla Firefox", "Firefox Developer Edition", "Firefox Nightly", "LibreWolf", "Waterfox", "Floorp", "Zen Browser"} {
-			add(filepath.Join(base, name))
-		}
-	}
-	for _, exe := range []string{"firefox.exe", "librewolf.exe", "waterfox.exe", "floorp.exe", "zen.exe"} {
-		if path := appPath(exe); path != "" {
-			add(filepath.Dir(path))
-		}
-	}
-	// Per-user installations (%LOCALAPPDATA%\Mozilla Firefox) of every
-	// account.
-	users, _ := filepath.Glob(filepath.Join(os.Getenv("SystemDrive")+`\`, "Users", "*", "AppData", "Local", "Mozilla Firefox"))
-	for _, d := range users {
-		add(d)
-	}
-	return out
-}
-
-// appPath is the program the registry's App Paths name for exe, or "".
-func appPath(exe string) string {
-	for _, root := range []registry.Key{registry.LOCAL_MACHINE, registry.CURRENT_USER} {
-		k, err := registry.OpenKey(root, `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+exe, registry.QUERY_VALUE)
-		if err != nil {
-			continue
-		}
-		v, _, err := k.GetStringValue("")
-		k.Close()
-		if err == nil && v != "" {
-			return strings.Trim(v, `"`)
-		}
-	}
-	return ""
 }
 
 // chromiumBrowser is one Chromium browser's policy key.
@@ -345,35 +296,11 @@ func ApplyBrowserPolicies(p BrowserPolicy) error {
 	if err := applyFirefoxPolicy(sets.ffBlock, sets.ffExceptions); err != nil {
 		return fmt.Errorf("failed to apply Firefox policy: %w", err)
 	}
-	if err := distributeFirefoxPolicy(); err != nil {
+	if err := mirrorFirefoxPolicy(); err != nil {
 		return fmt.Errorf("failed to apply Firefox policy: %w", err)
 	}
 	for _, b := range chromiumBrowsers {
 		if err := writeRegPolicy(b.key, chromiumBlocklist(sets.crBlock, sets.crAllow), blocklistValues); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// distributeFirefoxPolicy writes KC9K's copy to every installation.
-func distributeFirefoxPolicy() error {
-	data, err := os.ReadFile(firefoxPolicyPath)
-	if err != nil {
-		return err
-	}
-	if err := syncFirefoxRegistry(data); err != nil {
-		return err
-	}
-	for _, dir := range firefoxInstallDirs() {
-		target := filepath.Join(dir, "distribution", "policies.json")
-		if fileHas(target, string(data)) {
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
-		}
-		if err := atomicWriteFile(target, data, 0o644); err != nil {
 			return err
 		}
 	}
@@ -385,19 +312,8 @@ func RemoveBrowserPolicies() error {
 	if err := removeFirefoxPolicy(); err != nil {
 		return fmt.Errorf("failed to remove Firefox policy: %w", err)
 	}
-	if _, err := os.Stat(firefoxPolicyPath); err == nil {
-		if err := distributeFirefoxPolicy(); err != nil {
-			return err
-		}
-	} else {
-		if err := syncFirefoxRegistry(nil); err != nil {
-			return err
-		}
-		for _, dir := range firefoxInstallDirs() {
-			if err := removeFirefoxBlocking(filepath.Join(dir, "distribution", "policies.json")); err != nil {
-				return err
-			}
-		}
+	if err := mirrorFirefoxPolicy(); err != nil {
+		return err
 	}
 	for _, b := range chromiumBrowsers {
 		if err := removeRegValues(b.key, blocklistValues); err != nil {
@@ -405,29 +321,6 @@ func RemoveBrowserPolicies() error {
 		}
 	}
 	return nil
-}
-
-// removeFirefoxBlocking takes WebsiteFilter and DNSOverHTTPS out of a
-// policy file without KC9K's copy to go by.
-func removeFirefoxBlocking(path string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var root map[string]any
-	if json.Unmarshal(data, &root) != nil {
-		return nil
-	}
-	policies, _ := root["policies"].(map[string]any)
-	if policies == nil {
-		return nil
-	}
-	delete(policies, "WebsiteFilter")
-	delete(policies, "DNSOverHTTPS")
-	if len(policies) == 0 {
-		return removePolicyFile(path)
-	}
-	return writeJSON(path, root)
 }
 
 // IsBrowserPoliciesApplied reports whether every browser has the policies
@@ -444,10 +337,8 @@ func IsBrowserPoliciesApplied(p BrowserPolicy) bool {
 	if err != nil {
 		return false
 	}
-	for _, dir := range firefoxInstallDirs() {
-		if !fileHas(filepath.Join(dir, "distribution", "policies.json"), string(data)) {
-			return false
-		}
+	if !firefoxRegistryHas(data) {
+		return false
 	}
 	want := chromiumBlocklist(sets.crBlock, sets.crAllow)
 	for _, b := range chromiumBrowsers {
@@ -465,11 +356,7 @@ func BrowserPoliciesPresent() bool {
 			return true
 		}
 	}
-	paths := []string{firefoxPolicyPath}
-	for _, dir := range firefoxInstallDirs() {
-		paths = append(paths, filepath.Join(dir, "distribution", "policies.json"))
-	}
-	for _, path := range paths {
+	for _, path := range []string{firefoxPolicyPath} {
 		content, err := os.ReadFile(path)
 		if err != nil {
 			continue

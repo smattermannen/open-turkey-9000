@@ -2,6 +2,8 @@
 
 package blocker
 
+import "path/filepath"
+
 // otherPolicyDirs are installation folders that read a distribution policy
 // file. The first target list is written always; these only if installed.
 var (
@@ -18,6 +20,17 @@ var otherBrowserNames = []string{
 
 var librewolfConfigs = []string{"/usr/share/librewolf/librewolf.cfg", "/usr/lib/librewolf/librewolf.cfg"}
 
-// firefoxInstallDirs are the Firefox-family installation folders, written
-// only where they exist.
-func firefoxInstallDirs() []string { return installDirs }
+// distributionPolicyFiles are the installed Firefox-family folders' own
+// policy files.
+func distributionPolicyFiles() []string {
+	var out []string
+	for _, dir := range installDirs {
+		if dirExists(dir) {
+			out = append(out, filepath.Join(dir, "distribution", "policies.json"))
+		}
+	}
+	return out
+}
+
+// mirrorFirefoxPolicy: the files are all Linux reads.
+func mirrorFirefoxPolicy() error { return nil }

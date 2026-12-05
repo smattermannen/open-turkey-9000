@@ -60,7 +60,8 @@ func setupPolicies(s BrowserSetup, policies map[string]interface{}) {
 	}
 }
 
-// EnsureBrowserSetup writes the setup into every Firefox-family policy file.
+// EnsureBrowserSetup writes the setup into every Firefox-family policy file
+// (Windows: KC9K's, mirrored into the registry).
 func EnsureBrowserSetup(s BrowserSetup) error {
 	root := map[string]interface{}{}
 	if data, err := os.ReadFile(firefoxPolicyPath); err == nil && len(data) > 0 {
@@ -75,12 +76,7 @@ func EnsureBrowserSetup(s BrowserSetup) error {
 	setupPolicies(s, policies)
 	root["policies"] = policies
 
-	targets := append([]string{}, alwaysPolicyFiles...)
-	for _, dir := range firefoxInstallDirs() {
-		if dirExists(dir) {
-			targets = append(targets, filepath.Join(dir, "distribution", "policies.json"))
-		}
-	}
+	targets := append(append([]string{}, alwaysPolicyFiles...), distributionPolicyFiles()...)
 
 	data, err := json.MarshalIndent(root, "", "  ")
 	if err != nil {
@@ -104,7 +100,7 @@ func EnsureBrowserSetup(s BrowserSetup) error {
 			return err
 		}
 	}
-	return nil
+	return mirrorFirefoxPolicy()
 }
 
 // EnsureFile writes data to path if it differs.

@@ -22,13 +22,18 @@
   Blocklist owns `URLBlocklist`, `URLAllowlist`, `DnsOverHttpsMode`,
   `BuiltInDnsClientEnabled`; setup owns private windows
   (`IncognitoModeAvailability`, `InPrivateModeAvailability`), guest,
-  developer mode, devtools, extension, forced search. Firefox family:
-  `ProgramData\kc9k\firefox\policies.json` copied to each install's
-  `distribution\` (Program Files, App Paths, per-user `AppData\Local`)
-  and (W26, `firefoxreg_windows.go`) mirrored to
-  `HKLM\SOFTWARE\Policies\Mozilla\Firefox` for Store/portable Firefox;
-  only keys in `firefox-registry.json` are removed. LibreWolf: own key +
-  distribution file; setting locks (`librewolfprefs.go`) at the end of
+  developer mode, devtools, extension, forced search. Firefox family by
+  the registry alone (W26, W60 (5), `firefoxreg_windows.go`):
+  `ProgramData\kc9k\firefox\policies.json` mirrored to
+  `HKLM\SOFTWARE\Policies\Mozilla\Firefox` and `…\Mozilla\LibreWolf`
+  (each reads `Mozilla\<its name>`; a fork reading neither is
+  unsupported), each policy rewritten only when it differs
+  (`firefoxRegHas`), checked by `firefoxRegistryHas`; only keys in
+  `firefox-registry.json` are removed. KC9K writes no `distribution\`
+  file (LibreWolf ships its own, which stays: the key's policies apply
+  with it); the earlier build's (naming `blocker@kc9k`) removed
+  (`removeOldFirefoxCopies`). CI: a new LibreWolf profile gets the
+  extension from its key. LibreWolf's setting locks (`librewolfprefs.go`) at the end of
   `librewolf.cfg`, per-account overrides in
   `Program Files\KC9K\share\librewolf\<name>.cfg` via `USERNAME`.
 - Supported browsers (`extguard_windows.go`, 2.12): LibreWolf (bundled

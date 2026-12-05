@@ -390,11 +390,6 @@ items §3.1.
   has. The bugs listed go with the code; W57–W59 point here for them:
   don't fix them there. With W57–W59, before more §4 work; one step per
   merge. (L)
-  5. Firefox family by the registry alone (`firefoxreg_windows.go`):
-     `distributeFirefoxPolicy`'s copies, `firefoxInstallDirs`, `appPath`,
-     `removeFirefoxBlocking` and the setup's `distribution` files
-     (`browsersetup.go`) go on Windows. First check that LibreWolf reads
-     its own key. Forks reading neither key are unsupported browsers.
   6. One sync for the recovery environment and boot menu (R-ESCAPE-1):
      from (factory reset protection, no-escape) work out what `reagentc`
      and `bcdedit` should give (recovery environment, `recoveryenabled`,

@@ -194,6 +194,21 @@ if ($pic) {
 & $k browsers install librewolf | Out-Host
 Check 'LibreWolf installed by winget as SYSTEM through the service' { Test-Path "$env:ProgramFiles\LibreWolf\librewolf.exe" }
 Check "'kc9k browsers' lists LibreWolf as installed" { (& $k browsers | Out-String) -match 'librewolf\s+installed' }
+# W60 (5): LibreWolf reads KC9K's policies from its own registry key
+# (Mozilla\LibreWolf); its distribution policies.json is its own (LibreWolf
+# ships one), never KC9K's: a new profile gets the extension.
+$lw = "$env:ProgramFiles\LibreWolf"
+Write-Host "  LibreWolf's application.ini: $((Select-String -Path "$lw\application.ini" -Pattern '^(Name|Vendor|Version)=' -ErrorAction SilentlyContinue | ForEach-Object Line) -join '; ')"
+Check "LibreWolf's distribution policies.json is not KC9K's" { -not (Select-String -Path "$lw\distribution\policies.json" -Pattern 'blocker@kc9k' -SimpleMatch -Quiet -ErrorAction SilentlyContinue) }
+Check "LibreWolf's registry key holds KC9K's extension" { Until 30 { Test-Path 'HKLM:\SOFTWARE\Policies\Mozilla\LibreWolf\ExtensionSettings\blocker@kc9k' } }
+$lwProfile = Join-Path $env:RUNNER_TEMP 'kc9k-librewolf'
+New-Item -ItemType Directory -Force $lwProfile | Out-Null
+$lwProc = Start-Process "$lw\librewolf.exe" -ArgumentList '--headless', '--no-remote', '--profile', $lwProfile, 'about:blank' -PassThru
+$lwHas = Until 60 { (Test-Path "$lwProfile\extensions\blocker@kc9k.xpi") -or ((Test-Path "$lwProfile\extensions.json") -and (Get-Content "$lwProfile\extensions.json" -Raw) -match 'blocker@kc9k') }
+Stop-Process -Id $lwProc.Id -Force -ErrorAction SilentlyContinue
+Get-Process librewolf -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+if (-not $lwHas) { Get-ChildItem $lwProfile -Recurse -Include extensions.json, *.xpi -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName)" } }
+Check 'LibreWolf installs the KC9K extension from its registry key alone' { $lwHas }
 
 & $k uninstall | Out-Host
 Check 'uninstall' { $LASTEXITCODE -eq 0 }

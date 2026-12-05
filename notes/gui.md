@@ -64,7 +64,8 @@
   `gui_parse` (`base.py`, synchronous, answers kept per text and clock)
   behind `DurationField.read`, `NumberField.read`, `parse_clock(text,
   end)`, `LockPicker.range_spec`, `split_entries`; the Windows GUI's
-  `Parser.cs` (notes/gui-windows.md).
+  `Parser.cs` (notes/gui-windows.md). A clock or first weekday change
+  redraws every page from a fresh read (`redraw_everything`).
 - Locks: Start runs `kc9k start` at once (`start_block`, D2); once on, Add
   locks… (`add_locks`). Lock state follows unlock order (`lock_order`,
   R-LOCK-6): cards name the next lock to unlock, pills in that order;

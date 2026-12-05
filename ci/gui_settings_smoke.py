@@ -315,6 +315,21 @@ check("can't be changed from Linux" in " ".join(seen.get("Firmware lock", [])), 
 check(all(win.guided_action(i) for i in ("settings-password", "strict", "firmware", "no-escape", "tamper")), "each step has its action")
 Gtk.Dialog.run = real_run
 
+# W57 (W60 (12)): a 12-hour clock or Sunday first redraws every page from a
+# fresh read, though the state is unchanged.
+class Pick:
+    def __init__(self, key): self.key = key
+    def get_active_id(self): return self.key
+for choose, key in ((win.choose_clock, "12"), (win.choose_first_day, "sunday")):
+    settle()
+    before = win.state_json
+    choose(Pick(key))
+    check(win.state_json is None or win.state_json != before or win.busy, f"{key}: the state is read again")
+    settle()
+    check(win.state_json is not None, f"{key}: and shown")
+check(gui.show_clock(18 * 60) == "6:00 PM", "the 12-hour clock applies: " + gui.show_clock(18 * 60))
+win.choose_clock(Pick("24")); win.choose_first_day(Pick("monday")); settle()
+
 win.destroy()
 print("FAILED: " + ", ".join(fails) if fails else "all passed")
 sys.exit(1 if fails else 0)

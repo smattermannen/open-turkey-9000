@@ -21,6 +21,22 @@ public class PagesTests
         gui.Shot("places");
     }
 
+    /// <summary>W57: the 12-hour clock shows at once, the state unchanged.</summary>
+    [Fact]
+    public void TheClockRedrawsThePages()
+    {
+        using var gui = new GuiApp("clock");
+        bool Shows(string text) => gui.Window.FindAllDescendants().Any(e => (e.Properties.Name.ValueOrDefault ?? "").Contains(text));
+        gui.Page("schedules");
+        gui.Find("ScheduleCard_Weekend");
+        gui.WaitFor(() => Shows("–") && !Shows(" PM"), "the schedules on a 24-hour clock");
+        gui.Page("settings");
+        gui.Find("PrefClock").AsComboBox().Select("12-hour (2:30 PM)");
+        gui.Page("schedules");
+        gui.WaitFor(() => Shows(" AM") || Shows(" PM"), "the schedules on a 12-hour clock, the state unchanged");
+        gui.Shot("twelve-hour");
+    }
+
     [Fact]
     public void AHotkeyThatStartsABlock()
     {

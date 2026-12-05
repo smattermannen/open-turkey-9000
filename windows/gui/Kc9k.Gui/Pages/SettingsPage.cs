@@ -45,9 +45,9 @@ public sealed class SettingsPage : IPage
         var darkness = new Slider { Minimum = 0, Maximum = 100, StepFrequency = 5, Value = prefs.Darkness, Width = 200 }.Named("Darkness of the dark theme", "PrefDarkness");
         darkness.ValueChanged += (_, _) => { prefs.Darkness = (int)darkness.Value; prefs.Save(); window.ApplyTheme(); };
         var clock = Combo("Clock", "PrefClock", [("24", "24-hour (14:30)"), ("12", "12-hour (2:30 PM)")], prefs.Clock24 ? "24" : "12");
-        clock.SelectionChanged += (_, _) => { prefs.Clock24 = Key(clock) == "24"; prefs.Save(); C.Refresh(); };
+        clock.SelectionChanged += (_, _) => { prefs.Clock24 = Key(clock) == "24"; prefs.Save(); C.Redraw(); };
         var firstDay = Combo("First day of the week", "PrefFirstDay", [("monday", "Monday"), ("sunday", "Sunday")], prefs.FirstDay == 6 ? "sunday" : "monday");
-        firstDay.SelectionChanged += (_, _) => { prefs.FirstDay = Key(firstDay) == "sunday" ? 6 : 0; prefs.Save(); C.Refresh(); };
+        firstDay.SelectionChanged += (_, _) => { prefs.FirstDay = Key(firstDay) == "sunday" ? 6 : 0; prefs.Save(); C.Redraw(); };
         login = Ui.Switch("Open at sign-in", Startup.IsOn(), on => Startup.Set(window, on), "PrefLogin");
         tray = Ui.Switch("Show in the notification area", prefs.Tray, on => { prefs.Tray = on; prefs.Save(); window.ShowTray(on); }, "PrefTray");
         var openOn = Combo("Open on", "PrefOpenOn", [("dashboard", "The Overview"), ("last", "The page open last")], prefs.OpenOn);

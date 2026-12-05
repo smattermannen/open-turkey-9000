@@ -24,9 +24,7 @@ class _SettingsPages:
         app = self.get_application()
         app.prefs["clock_24"] = CLOCK_24 = combo.get_active_id() == "24"
         save_prefs(app.prefs)
-        self.queue_draw()
-        if hasattr(self, "calendar"):
-            self.calendar.queue_draw()
+        self.redraw_everything()
 
     def choose_first_day(self, combo):
         global FIRST_DAY
@@ -34,6 +32,14 @@ class _SettingsPages:
         app.prefs["first_day"] = combo.get_active_id()
         FIRST_DAY = 6 if app.prefs["first_day"] == "sunday" else 0
         save_prefs(app.prefs)
+        self.redraw_everything()
+
+    def redraw_everything(self):
+        """Every page drawn again from a fresh read, the state unchanged too
+        (the clock or first weekday changed how it is shown)."""
+        self.state_json = None
+        self.refresh()
+        self.queue_draw()
         if hasattr(self, "calendar"):
             self.calendar.queue_draw()
 

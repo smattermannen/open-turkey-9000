@@ -319,9 +319,7 @@ items §3.1.
   The rest was fixed (GUI 2026-12-05: `NestedDialogTests`, `Kc9k.Tests`,
   `TestRevealReadsALinePerBlock`, `test-msi.ps1`'s Startup shortcut).
   Unchecked (win-vm): the tray icon back after Explorer restarts
-  (`TaskbarCreated`). Left, going with W60 (12):
-  - The 12/24-hour clock and first weekday (`SettingsPage`) redraw nothing
-    until something else changes: they then change `gui-state`'s JSON.
+  (`TaskbarCreated`).
 
 - [ ] `W59` **A third reading of the Windows code, 2026-12-05** (what W57
   and W58 left: `browser_windows.go`,
@@ -371,9 +369,13 @@ items §3.1.
       it (`Parser.cs`; `Words.ParseDuration`, `Clock.Parse`, `Entries.cs`
       gone; W57 midnight, 24:00 and overflow, W58 full-width digits,
       overflow and 1-day logout/shutdown fixed); GTK too (`gui_parse`;
-      `parse_duration` and its own clock and entry parsing gone). Left:
-      the sentences in `gui-state`/`stats --json` (clock and first weekday
-      redrawing; `Words.cs`' and GTK's `fmt_*` wording).
+      `parse_duration` and its own clock and entry parsing gone); a clock
+      or first weekday change redraws every page in both (`Redraw`,
+      `redraw_everything`). Left: the sentences in `gui-state`/`stats
+      --json` with the clock and first weekday as arguments (`Words.cs`'
+      `BlockPills`, `LockState`, `Breaks`, `BlockSummary`,
+      `ScheduleSummary`, `WindowWords`, `Nepsis`... and GTK's `fmt_*`,
+      `block_pills`, `lock_words`, `breaks_words` go).
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.
   Done when: each step has Go tests (fakes for group membership, user

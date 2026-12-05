@@ -56,7 +56,8 @@
   midnight)/`LockSpec.RangeSpec` use the answers (words, `Arg`);
   `EditableList.SplitEntries` splits Add's text. `Clock.FromText` reads only
   the CLI's own `HH:MM` from its state. Logout and shutdown lengths go to
-  a week (`Tables.FreezeMax`, as `db.MaxFreezeMinutes`).
+  a week (`Tables.FreezeMax`, as `db.MaxFreezeMinutes`). A clock or first
+  weekday change redraws every page from a fresh read (`Controller.Redraw`).
 - **Design** (`Theme.cs`, R-GUI-3): styles as a XAML string loaded at
   run time, so `{ThemeResource}` follows light/dark/high contrast live
   (code-drawn colours: `Theme.Brush(key, element)`); Mica, or the

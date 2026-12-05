@@ -240,6 +240,15 @@ public sealed class Controller
         _ = ReadState();
     }
 
+    /// <summary>W57: every page drawn again from a fresh read, the state
+    /// unchanged too (the clock or first weekday changed how it is shown).</summary>
+    public void Redraw()
+    {
+        StateJson = "";
+        Refresh();
+        _ = RefreshStats();
+    }
+
     async Task ReadState()
     {
         reading = true;

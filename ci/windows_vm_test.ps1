@@ -149,9 +149,9 @@ Check 'a window with a blocked title is closed' { -not (Get-Process cmd -ErrorAc
 Ask 'a notification from Killer Chicken 9000 appeared while those were closed'
 & $k block create vm-lock | Out-Host
 & $k start vm-lock --lock --lock-chars 20 --yes | Out-Host
-Write-Host 'Now type the challenge in this console (raw input: no echo of a paste); then try pasting.'
+Write-Host 'Now unlock from this console: the challenge must open in its window, not here.'
 & $k unlock vm-lock
-Ask 'the challenge showed in this console, typing worked, and a paste was refused'
+Ask 'from the console the challenge window opened (nothing to type in the console); typing there worked, and a paste was refused'
 & $k block create vm-lock2 | Out-Host
 & $k start vm-lock2 --lock --lock-chars 20 --yes | Out-Host
 Write-Host 'Now the same with no console: the challenge window must open.'

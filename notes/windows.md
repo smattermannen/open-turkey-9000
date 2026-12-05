@@ -122,11 +122,13 @@
   `KC9K_CALLER_SID/_UID/_USER/_SESSION/_TOKEN` (inherited impersonation
   token: `readcaller_windows.go` opens caller-named files as the caller)
   and `KC9K_TERMINAL` (cols,rows,nonce). Ctrl-C/closed client kills it.
-- Consoles: VT output, cooked input; for raw input (challenge) or no echo
-  a command writes `ESC ]7799;kc9k;<nonce>;raw|cooked|echo-off|echo-on BEL`,
+- Consoles: VT output, cooked input, never raw (the challenge is typed in
+  its window: [windows-layers](windows-layers.md), W60 (7)); for no echo
+  (passwords) a command writes `ESC ]7799;kc9k;<nonce>;echo-off|echo-on BEL`,
   which the client strips and obeys (`ControlFilter`); the nonce stops
   printed text switching the console. Client waits for input before each
-  read, so raw applies to the next key.
+  read: a console read takes its echo when it starts, so echo-off applies
+  to the next line.
 - Agents (`manager_windows.go`): every 3 s each session with a user token
   gets `kc9k agent` (`CreateProcessAsUser`, `winsta0\default`), restarted
   if ended. Agent pipe `\\.\pipe\kc9k-agent` accepts only the installed

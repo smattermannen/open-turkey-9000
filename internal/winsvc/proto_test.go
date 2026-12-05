@@ -51,9 +51,9 @@ func TestFrameTooLarge(t *testing.T) {
 
 func TestControlFilter(t *testing.T) {
 	f := &ControlFilter{Nonce: "abc"}
-	seq := Control("abc", CtlRaw)
-	forged := Control("xyz", CtlRaw)
-	input := "before" + seq + "middle" + forged + "after" + Control("abc", CtlCooked)
+	seq := Control("abc", CtlEchoOff)
+	forged := Control("xyz", CtlEchoOff)
+	input := "before" + seq + "middle" + forged + "after" + Control("abc", CtlEchoOn)
 	var out []byte
 	var modes []string
 	// Byte by byte: sequences split across writes are still found.
@@ -66,7 +66,7 @@ func TestControlFilter(t *testing.T) {
 	if string(out) != "beforemiddle"+forged+"after" {
 		t.Errorf("output = %q", out)
 	}
-	if strings.Join(modes, ",") != "raw,cooked" {
+	if strings.Join(modes, ",") != "echo-off,echo-on" {
 		t.Errorf("modes = %v", modes)
 	}
 }

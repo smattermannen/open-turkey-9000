@@ -138,6 +138,13 @@ $hwnd = ChallengeWindow
 Stop-Process -Id $u[0].Id -Force -ErrorAction SilentlyContinue
 Check 'the challenge window closes when the unlock asking for it is ended' { $hwnd -ne [IntPtr]::Zero -and (Until 20 { (ChallengeHwnd) -eq [IntPtr]::Zero }) }
 Check "the challenge window refuses an injected key (Raw Input, no device)" { $said -match "wasn't typed on the keyboard" -and (BlockLocked 'ci-lock') }
+# From a console too (W60 (7)): the window opens; the console is never
+# switched to raw input or read for the challenge.
+$p = Start-Process $k 'unlock ci-lock' -PassThru
+$hwnd = ChallengeWindow
+Check 'unlock typed in a console opens the challenge window too' { $hwnd -ne [IntPtr]::Zero }
+Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+Until 20 { (ChallengeHwnd) -eq [IntPtr]::Zero } | Out-Null
 # Typed keys (window messages, as a keyboard's reach it) unlock it.
 $u = UnlockNoConsole 'ci-lock'
 $hwnd = ChallengeWindow

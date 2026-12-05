@@ -85,7 +85,7 @@ then `--yes`. Hotkeys: at `hotkey add`, and each press via
 - Raw-mode, paste-resistant; 60% letters, 35% digits, 5% symbols; 98%
   accuracy over all; default 300 chars; `--lock-words`, `--lock-text`.
   Longer than the terminal: paged (Enter per page).
-- No terminal (GUI, scripts): own window (`lock/window.go`, R-LOCK-5):
+- No terminal (GUI, scripts; always on Windows: [windows-layers](windows-layers.md)): own window (`lock/window.go`, R-LOCK-5):
   embedded `challenge_window.py` via `python3 -I -c`, as `SUDO_UID` on the
   kept `DISPLAY`/`XAUTHORITY` (never root), `GDK_BACKEND=x11`. No text
   field; reports keys, pastes/drops, synthetic (XSendEvent) keys;

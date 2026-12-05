@@ -39,10 +39,10 @@ func lastLine(text string) string {
 // runChallengeWindow has the challenge typed in the window.
 func runChallengeWindow(challenge string) (bool, error) {
 	pageList := pages(challenge, maxLineWidth, windowPageLines)
-	fmt.Println("No terminal: the challenge opens in its own window on your desktop. Type it there.")
+	fmt.Println(windowIntro)
 	events, wait, err := StartWindow(pageList)
 	if err != nil {
-		return false, fmt.Errorf("no terminal, and the challenge window didn't open: %w (an answer piped in is never read)", err)
+		return false, fmt.Errorf("the challenge window didn't open: %w (an answer piped in is never read)", err)
 	}
 	typed, outcome, readErr := readWindowKeys(events, pageList)
 	waitErr := wait()

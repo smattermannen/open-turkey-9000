@@ -50,8 +50,8 @@ type Terminal struct {
 	Cols int `json:"cols"`
 	Rows int `json:"rows"`
 	// Nonce marks the control sequences the command writes to switch the
-	// client's console between cooked and raw input, so text a command
-	// prints (a block's name) can't switch it.
+	// client's console's echo, so text a command prints (a block's name)
+	// can't switch it.
 	Nonce string `json:"nonce"`
 }
 
@@ -155,13 +155,12 @@ func (f FrameWriter) Write(p []byte) (int, error) {
 }
 
 // Console control sequences: the command (in the service) asks the
-// client's console for raw input while the challenge is typed, and for
-// cooked input again after. The client strips them from the output.
+// client's console not to echo while a password is typed, and to echo again
+// after. The client strips them from the output. (The challenge is typed in
+// its window, never in the console: W60 (7).)
 const (
 	ctlPrefix  = "\x1b]7799;kc9k;"
 	ctlEnd     = "\x07"
-	CtlRaw     = "raw"
-	CtlCooked  = "cooked"
 	CtlEchoOff = "echo-off"
 	CtlEchoOn  = "echo-on"
 )

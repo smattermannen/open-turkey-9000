@@ -84,7 +84,7 @@ func openConsole() *console {
 	return c
 }
 
-// apply switches the console's input for a mode the command asked for.
+// apply switches the console's echo as the command asked.
 func (c *console) apply(mode string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -93,11 +93,6 @@ func (c *console) apply(mode string) {
 		return
 	}
 	switch mode {
-	case CtlRaw:
-		cur &^= windows.ENABLE_ECHO_INPUT | windows.ENABLE_LINE_INPUT | windows.ENABLE_PROCESSED_INPUT
-		cur |= windows.ENABLE_VIRTUAL_TERMINAL_INPUT
-	case CtlCooked:
-		cur = c.inMode
 	case CtlEchoOff:
 		cur &^= windows.ENABLE_ECHO_INPUT
 	case CtlEchoOn:
@@ -151,7 +146,7 @@ func Forward(args []string) (int, error) {
 		return 1, err
 	}
 
-	// Ctrl-C in a cooked console stops the command, as on Linux.
+	// Ctrl-C in the console stops the command, as on Linux.
 	interrupts := make(chan os.Signal, 1)
 	signal.Notify(interrupts, os.Interrupt)
 	defer signal.Stop(interrupts)
@@ -194,7 +189,9 @@ func Forward(args []string) (int, error) {
 }
 
 // pumpInput sends what is typed or piped. On a console it waits for input
-// before reading, so a switch to raw input applies to the next key.
+// before reading: a console read takes its echo when it starts, so echo-off
+// sent after a line was read applies to the next one (a password, or the
+// second time it is typed).
 func pumpInput(con *console, send func(byte, []byte) error) {
 	buf := make([]byte, 4096)
 	for {

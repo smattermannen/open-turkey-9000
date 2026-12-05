@@ -4,6 +4,10 @@ package lock
 
 import "golang.org/x/sys/unix"
 
+// windowIntro is what the command prints before the window opens: with a
+// terminal the challenge is typed there.
+const windowIntro = "No terminal: the challenge opens in its own window on your desktop. Type it there."
+
 // linesPerPageFor picks how many challenge lines fit the terminal at fd,
 // with room for the header, the instructions and the same number of typed
 // lines below them.

@@ -253,9 +253,9 @@ func RunStyled(style string, length int) (bool, error) {
 // RunChallenge generates a challenge, has the user type it, and reports
 // whether they reached MinAccuracy.
 //
-// On a real terminal the challenge is typed in raw mode with paste detection.
-// Without one it is typed in a window the command opens (runChallengeWindow);
-// standard input is never read for it.
+// On a real terminal (Linux) the challenge is typed in raw mode with paste
+// detection. Without one, and always on Windows, it is typed in a window the
+// command opens (runChallengeWindow); standard input is never read for it.
 func RunChallenge(length int) (bool, error) {
 	return RunStyled(StyleChars, length)
 }

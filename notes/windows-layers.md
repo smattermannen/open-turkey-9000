@@ -130,7 +130,10 @@
 - Challenge window (`winagent/challenge_windows.go`): Win32 window (topmost,
   fixed frame, close only = cancel, system window brush), 900×560 and
   Consolas 16 px at 100 %, scaled to its screen's DPI and again on
-  `WM_DPICHANGED` (kc9k.exe is per-monitor aware, [windows](windows.md)), no text field, opened by the caller's agent (`OpChallenge`, ≤ 4 h); GTK's
+  `WM_DPICHANGED` (kc9k.exe is per-monitor aware, [windows](windows.md)), no text field, opened by the caller's agent (`OpChallenge`, ≤ 4 h); always,
+  a console too (W60 (7): `lock/term_windows.go` has no terminal); a
+  command run without the service on a desktop opens it itself
+  (`winagent.RunChallenge`), session 0 with no caller is refused; GTK's
   events (`k`, `b`, `n`, `p`, `s`, `c`). Raw Input: key with no device
   (SendInput, on-screen keyboard) → `s`, judged only while the window
   is in front (`RIM_INPUTSINK` input, for another window, ignored: W58,

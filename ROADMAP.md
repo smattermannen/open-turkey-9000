@@ -257,6 +257,36 @@ items §3.1.
       a revealed block or an access-password area after the session ends.
     - Small: a block named `mode:X` opens the mode X's page; an app
       installed while a `*` block is on runs up to 60 s (resolve cache).
+  - Third read, 2026-12-05 *(By claude)*:
+    - Before the first unlock (direct boot) `queryIntentActivities`
+      finds only direct-boot-aware apps, and the home is Settings'
+      FallbackHome: `*` resolves to almost nothing and Settings counts as
+      the launcher, so the boot sync unpauses every app paused before.
+      After unlock they stay usable until the resolve and `never` caches
+      run out (up to 60 s), at every boot. Unchecked on a phone.
+    - `ExtensionGuard` state (pause, doubling, checked in) lives in memory:
+      a reboot, an update (always allowed) or a service restart ends
+      IronFox's pause at once (the first sync unpauses it).
+    - Location off freezes an area, Wi-Fi scanning off a Wi-Fi place ("no
+      fix changes nothing"): a place that lifts a locked enabled-by-default
+      block keeps lifting it anywhere. Strict mode's location part holds
+      only with strict mode on (off by default). SPEC (Area, §3.6) is
+      silent on no fix: owner.
+    - Tamper "other users": only adding is refused; users, guests, work
+      profiles and clones made before stay, and their apps are never
+      paused. Private space (Android 15, `no_add_private_profile`) isn't
+      refused at all.
+    - `Commands.lock` on a paused block (as on an inactive one above): the
+      pause runs on under the lock.
+    - `WifiWatcher`: Android throttles `startScan` (a foreground service
+      likely counts as background: 1 scan in 30 min), so arriving at or
+      leaving a Wi-Fi place can lag far past 2 min. Unchecked.
+    - Tests: `WebSettings` has none; `removeScheduleLock` is in no
+      weakening audit list (`CommandsTest.weakeningRefusedAndLogged`).
+    - Map picker: a tile that failed once (offline, Wi-Fi off by a block)
+      isn't fetched again while the picker is open; "Where I am" reads
+      only GPS and network last fixes (not fused), so often "No position
+      known yet".
   Done when: each is fixed with a Kotlin test (or listed as a phone
   check) and `testDebugUnitTest` passes.
 

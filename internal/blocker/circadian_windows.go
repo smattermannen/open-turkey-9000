@@ -3,9 +3,10 @@ package blocker
 // circadian_windows.go — the circadian rhythm's devices on Windows
 // (ROADMAP W6): gamma ramps, wallpapers, dark mode and external screens
 // through each session's agent (they belong to the person's desktop);
-// a laptop panel's backlight through WMI; the sleep hook through the
-// service's power events. Night light is read, not switched: Windows has
-// no interface for it, and its settings blob is not KC9K's to rewrite.
+// a laptop panel's backlight through \\.\LCD (WMI if it refuses); the
+// sleep hook through the service's power events. Night light is read, not
+// switched: Windows has no interface for it, and its settings blob is not
+// KC9K's to rewrite.
 
 import (
 	"context"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/smattermannen/kc9k/internal/platform"
 	"github.com/smattermannen/kc9k/internal/winagent"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -246,37 +248,96 @@ func TurnOffNightLight() error {
 	return fmt.Errorf("turn Night light off in Settings > System > Display: Windows lets no program switch it")
 }
 
-// Backlight is a laptop panel's backlight (WMI's WmiMonitorBrightness).
+// Backlight is a laptop panel's backlight: \\.\LCD's brightness IOCTLs,
+// or WMI's WmiMonitorBrightness for a panel that refuses them.
 type Backlight struct {
 	Name string
 	Max  int
+	wmi  bool
 }
 
-// The panel's brightness goes through PowerShell (WMI's
-// WmiMonitorBrightness): x/sys has no WMI over COM, and \\.\LCD's
-// brightness IOCTLs can't be proven on a runner without a panel. So each
-// PowerShell is rare (W50; before, one ran every 5 s, every 1 s after a
-// start or wake, every 100 ms while playing the day): the panel is looked
-// for once, again after ForgetBacklights (a wake) or a failed call; its
-// level is read at most once a minute (in between, the last read or set
-// level); a set at most once a second, the newest level winning, sent by
-// a timer when it came sooner; never two at once.
-var panel = struct {
-	sync.Mutex             // the cache
-	run        sync.Mutex  // one PowerShell at a time
-	looked     bool        // looked for since the last forget
-	found      bool        // a panel is there
-	level      int         // the last level read or set
-	readAt     time.Time   // when it was last read
-	setAt      time.Time   // when it was last set
-	want       int         // a set waiting for its second, or -1
-	timer      *time.Timer // sends want
-}{want: -1}
+// \\.\LCD's IOCTLs (ntddvdeo.h: CTL_CODE(FILE_DEVICE_VIDEO, 0x125–0x127,
+// METHOD_BUFFERED, FILE_ANY_ACCESS)) and DISPLAY_BRIGHTNESS's policies.
+const (
+	ioctlQuerySupportedBrightness = 0x230494
+	ioctlQueryDisplayBrightness   = 0x230498
+	ioctlSetDisplayBrightness     = 0x23049C
+	displayPolicyAC               = 1
+	displayPolicyDC               = 2
+	displayPolicyBoth             = 3
+)
+
+// lcdIoctl sends one IOCTL to \\.\LCD (opened per call: nothing to keep
+// across a wake or a display change).
+func lcdIoctl(code uint32, in []byte, out []byte) (int, error) {
+	name, _ := windows.UTF16PtrFromString(`\\.\LCD`)
+	h, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		return 0, fmt.Errorf(`\\.\LCD: %w`, err)
+	}
+	defer windows.CloseHandle(h)
+	var inPtr, outPtr *byte
+	if len(in) > 0 {
+		inPtr = &in[0]
+	}
+	if len(out) > 0 {
+		outPtr = &out[0]
+	}
+	var n uint32
+	if err := windows.DeviceIoControl(h, code, inPtr, uint32(len(in)), outPtr, uint32(len(out)), &n, nil); err != nil {
+		return 0, fmt.Errorf(`\\.\LCD: %w`, err)
+	}
+	return int(n), nil
+}
+
+// lcdLevel is the brightness in effect in a DISPLAY_BRIGHTNESS: DC's on
+// battery, else AC's.
+func lcdLevel(b [3]byte) int {
+	if b[0]&displayPolicyDC != 0 && b[0]&displayPolicyAC == 0 {
+		return int(b[2])
+	}
+	return int(b[1])
+}
+
+// nearestLevel is the supported level closest to level (all of 0–100
+// when the panel names none).
+func nearestLevel(supported []byte, level int) int {
+	best, dist := level, 101
+	for _, s := range supported {
+		if s > 100 {
+			continue
+		}
+		if d := max(int(s)-level, level-int(s)); d < dist {
+			best, dist = int(s), d
+		}
+	}
+	return best
+}
 
 // Seams for tests.
 var (
-	panelNow  = time.Now
-	panelRead = func() (int, error) {
+	lcdRead = func() (int, error) {
+		var b [3]byte
+		n, err := lcdIoctl(ioctlQueryDisplayBrightness, nil, b[:])
+		if err != nil {
+			return 0, err
+		}
+		if n < 3 {
+			return 0, fmt.Errorf(`\\.\LCD: %d bytes of brightness`, n)
+		}
+		return lcdLevel(b), nil
+	}
+	lcdWrite = func(level int) error {
+		supported := make([]byte, 256)
+		if n, err := lcdIoctl(ioctlQuerySupportedBrightness, nil, supported); err == nil {
+			level = nearestLevel(supported[:n], level)
+		}
+		b := []byte{displayPolicyBoth, byte(level), byte(level)}
+		_, err := lcdIoctl(ioctlSetDisplayBrightness, b, nil)
+		return err
+	}
+	wmiRead = func() (int, error) {
 		out, err := powershell(`(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1).CurrentBrightness`)
 		if err != nil {
 			return 0, err
@@ -287,131 +348,110 @@ var (
 		}
 		return strconv.Atoi(s)
 	}
-	panelWrite = func(level int) error {
+	wmiWrite = func(level int) error {
 		_, err := powershell(fmt.Sprintf(`Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Invoke-CimMethod -MethodName WmiSetBrightness -Arguments @{Timeout=1; Brightness=%d} -ErrorAction Stop | Out-Null`, level))
 		return err
 	}
+	wmiNow = time.Now
 )
 
+// The WMI panel's PowerShell is rare (W50): at most one per wmiEvery (a
+// read in between gives the last level, a set in between is left to the
+// next step); looked for again wmiLookEvery after none was found.
 const (
-	panelReadEvery = time.Minute
-	panelSetEvery  = time.Second
+	wmiEvery     = 5 * time.Second
+	wmiLookEvery = 10 * time.Minute
 )
 
-// readPanel reads the panel's level through PowerShell, one at a time.
-func readPanel() (int, error) {
-	panel.run.Lock()
-	defer panel.run.Unlock()
-	return panelRead()
+var wmiPanel struct {
+	sync.Mutex
+	lastRun  time.Time // the last PowerShell
+	lookedAt time.Time // the last look that found none
+	found    bool
+	level    int
 }
 
-// writePanel sets it, one at a time.
-func writePanel(level int) error {
-	panel.run.Lock()
-	defer panel.run.Unlock()
-	return panelWrite(level)
-}
-
-// ForgetBacklights makes the next Backlights look for the panel again (a
-// wake; the screens may have changed).
-func ForgetBacklights() {
-	panel.Lock()
-	defer panel.Unlock()
-	panel.looked = false
-}
-
-// Backlights are the laptop panels whose brightness Windows sets.
-func Backlights() []Backlight {
-	panel.Lock()
-	looked := panel.looked
-	panel.Unlock()
-	if !looked {
-		level, err := readPanel()
-		now := panelNow()
-		panel.Lock()
-		panel.looked, panel.found = true, err == nil
-		if err == nil {
-			panel.level, panel.readAt = level, now
-		}
-		panel.Unlock()
+// wmiCall runs f unless a PowerShell ran within wmiEvery.
+func wmiCall(f func() error) (ran bool, err error) {
+	wmiPanel.Lock()
+	defer wmiPanel.Unlock()
+	now := wmiNow()
+	if !wmiPanel.lastRun.IsZero() && now.Sub(wmiPanel.lastRun) < wmiEvery {
+		return false, nil
 	}
-	panel.Lock()
-	defer panel.Unlock()
-	if !panel.found {
+	wmiPanel.lastRun = now
+	return true, f()
+}
+
+// Backlights are the laptop panels whose brightness Windows sets: \\.\LCD's
+// when it answers, else WMI's.
+func Backlights() []Backlight {
+	if _, err := lcdRead(); err == nil {
+		return []Backlight{{Name: "panel", Max: 100}}
+	}
+	wmiPanel.Lock()
+	found, lookedAt := wmiPanel.found, wmiPanel.lookedAt
+	wmiPanel.Unlock()
+	if !found {
+		if !lookedAt.IsZero() && wmiNow().Sub(lookedAt) < wmiLookEvery {
+			return nil
+		}
+		var level int
+		ran, err := wmiCall(func() (e error) { level, e = wmiRead(); return })
+		if !ran {
+			return nil
+		}
+		wmiPanel.Lock()
+		wmiPanel.found, wmiPanel.level = err == nil, level
+		if err != nil {
+			wmiPanel.lookedAt = wmiNow()
+		}
+		found = wmiPanel.found
+		wmiPanel.Unlock()
+	}
+	if !found {
 		return nil
 	}
-	return []Backlight{{Name: "panel", Max: 100}}
+	return []Backlight{{Name: "panel", Max: 100, wmi: true}}
 }
 
-// Raw reads the panel's brightness (0-100): through PowerShell at most
-// once a minute.
+// Raw reads the panel's brightness (0-100).
 func (b Backlight) Raw() (int, error) {
-	panel.Lock()
-	if panelNow().Sub(panel.readAt) < panelReadEvery || panel.want >= 0 {
-		level := panel.level
-		if panel.want >= 0 {
-			level = panel.want
-		}
-		panel.Unlock()
-		return level, nil
+	if !b.wmi {
+		return lcdRead()
 	}
-	panel.Unlock()
-	level, err := readPanel()
-	panel.Lock()
-	defer panel.Unlock()
-	if err != nil {
-		panel.looked = false // gone (a display change): looked for again
+	var level int
+	ran, err := wmiCall(func() (e error) { level, e = wmiRead(); return })
+	wmiPanel.Lock()
+	defer wmiPanel.Unlock()
+	switch {
+	case !ran:
+		return wmiPanel.level, nil
+	case err != nil:
+		wmiPanel.found = false // gone (a display change): looked for again
 		return 0, err
 	}
-	panel.readAt = panelNow()
-	if panel.want < 0 {
-		panel.level = level
-	}
-	return panel.level, nil
+	wmiPanel.level = level
+	return level, nil
 }
 
-// SetRaw sets the panel's brightness (0-100): at once when the last set
-// was a second ago or more, else the newest level a second after it.
+// SetRaw sets the panel's brightness (0-100).
 func (b Backlight) SetRaw(level int) error {
 	level = max(0, min(100, level))
-	panel.Lock()
-	wait := panelSetEvery - panelNow().Sub(panel.setAt)
-	if wait > 0 {
-		panel.want = level
-		if panel.timer == nil {
-			panel.timer = time.AfterFunc(wait, flushPanel)
-		}
-		panel.Unlock()
+	if !b.wmi {
+		return lcdWrite(level)
+	}
+	ran, err := wmiCall(func() error { return wmiWrite(level) })
+	wmiPanel.Lock()
+	defer wmiPanel.Unlock()
+	switch {
+	case !ran:
 		return nil
-	}
-	panel.setAt, panel.want = panelNow(), -1
-	panel.Unlock()
-	return setPanel(level)
-}
-
-// flushPanel sends the level that waited for its second.
-func flushPanel() {
-	panel.Lock()
-	level := panel.want
-	panel.timer, panel.want = nil, -1
-	if level >= 0 {
-		panel.setAt = panelNow()
-	}
-	panel.Unlock()
-	if level >= 0 {
-		_ = setPanel(level)
-	}
-}
-
-func setPanel(level int) error {
-	err := writePanel(level)
-	panel.Lock()
-	defer panel.Unlock()
-	if err != nil {
-		panel.looked = false
+	case err != nil:
+		wmiPanel.found = false
 		return err
 	}
-	panel.level = level
+	wmiPanel.level = level
 	return nil
 }
 

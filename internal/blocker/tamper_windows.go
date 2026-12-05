@@ -785,6 +785,15 @@ func newNoexecScope(exempt []string) noexecScope {
 	return s
 }
 
+// longFilePath is path's long form; its folder's at least when the file
+// can't be looked up (gone, or not to be read).
+func longFilePath(path string) string {
+	if l := longPath(path); l != path {
+		return l
+	}
+	return filepath.Join(longPath(filepath.Dir(path)), filepath.Base(path))
+}
+
 // folderKey is a folder's long form, lower case, ending in `\`.
 func folderKey(dir string) string {
 	dir = filepath.Clean(dir)
@@ -806,7 +815,7 @@ func (s noexecScope) userProgram(p *winProc) bool {
 	}
 	exe := filepath.Clean(p.Exe)
 	if strings.Contains(exe, "~") {
-		exe = longPath(exe)
+		exe = longFilePath(exe)
 	}
 	lower := strings.ToLower(exe)
 	for _, e := range s.exempt {

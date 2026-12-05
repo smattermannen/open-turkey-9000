@@ -218,6 +218,44 @@ items §3.1.
       and 2; `RulesServer.stop` leaks its thread pool; the tamper dialog
       dismissed by tapping outside leaves its box ticked; the map's circle
       is lost after panning round the world, the picked point on rotation.
+  - Second read, 2026-12-05 *(By claude)*:
+    - R-WEAK-3: `WebSettings` refusals (a browser setting off while locked
+      or while anything is locked) are only toasted, never written to
+      `Model.refused`.
+    - `Commands.lock` on an inactive block leaves it off: the lock guards
+      nothing, yet counts as locked (pill, trusted time, strict mode,
+      tamper stays on). The desktop's start sets locks and switches on.
+    - `Commands.lock`: a timer lock not longer than the current one (or a
+      shorter challenge) asked together with a new schedule lock is
+      dropped without a word; only the schedule lock is set.
+    - Schedule lock for good (the trap above) has more paths: `takeOut`
+      or `putInMode` into a continuous automation, `setModeAutomation`
+      to continuous, and `setScheduleWindows` emptying a schedule an
+      enabled-by-default block uses (nothing lifts it any more); each
+      passes as a strengthening.
+    - `Picker.resolve` lets through every app answering
+      `OPEN_DOCUMENT`/`CREATE_DOCUMENT` (`MATCH_ALL`), not only the
+      system picker: a paused third-party file manager declaring them
+      gets 5 min per tap on Export/Import, again and again. Unchecked
+      on a phone.
+    - Areas take mock-location fixes (`Location.isMock` not checked):
+      with developer options on (strict mode off by default, or its
+      debugging part left out), a mock app moves the phone out of a
+      place that turns a locked block on.
+    - "Lift everything" (open, SPEC §7) needs neither the settings
+      password nor anything unlocked, and while lifted
+      `Store.whySettingsLocked` skips the settings password too.
+    - `MapPickerActivity.save` shows `NEEDS_PASSWORD` as a toast: with a
+      settings password, a place any block uses can't be moved unless
+      it was typed earlier in the session.
+    - `ExtensionGuard`: the pause count resets only after 10 min of
+      unbroken check-ins; IronFox closed breaks the run, so on a phone
+      it hardly ever resets and pauses stay at 1 h (with the 5 s cold
+      start above, most launches).
+    - `MainActivity` has no `FLAG_SECURE`: the recents thumbnail keeps
+      a revealed block or an access-password area after the session ends.
+    - Small: a block named `mode:X` opens the mode X's page; an app
+      installed while a `*` block is on runs up to 60 s (resolve cache).
   Done when: each is fixed with a Kotlin test (or listed as a phone
   check) and `testDebugUnitTest` passes.
 

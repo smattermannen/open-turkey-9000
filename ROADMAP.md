@@ -63,7 +63,7 @@ its bypass prevention).
 | N6 | Android actions, bypass prevention, presets, recording, projects | §8.3 | android/CLAUDE.md | agent, owner |
 | N7 | Android protection, guided setup, circadian rhythm, accessibility layer | §8.4, R-ANDROID-4 | android/CLAUDE.md | agent, owner |
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
-| N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §8 | android/CLAUDE.md | agent, owner |
+| N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §3.4, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
 | W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, strict mode, monk mode, GUI | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
 | W1 | Windows service and agent: the console's raw mode | §3.13 | windows | win-vm |
@@ -287,6 +287,32 @@ items §3.1.
       isn't fetched again while the picker is open; "Where I am" reads
       only GPS and network last fixes (not fused), so often "No position
       known yet".
+  - Fourth read, 2026-12-05 *(By claude)*:
+    - Schedule lock has no lead time (SPEC §3.4: "a user-chosen lead
+      time before a window"): `Enforce.locked` holds only while the
+      block is enabled, so right before its window it can be switched
+      off, paused past the window or deleted. Differs; not in §3.1.
+    - `Foreground.top` keeps the last `ACTIVITY_RESUMED`: with IronFox
+      in split screen (both resumed, the other app resumed last) or in
+      picture-in-picture (paused), it isn't "in front", so it runs
+      without the extension for good; a page loaded in the grace also
+      plays on in the background. Unchecked on a phone.
+    - Areas: entering ignores accuracy (`Area.step`: the fix's point
+      inside is enough), so a coarse network fix (±1–3 km) near a place
+      that lifts a block lifts it. Wi-Fi places trust BSSIDs, which any
+      hotspot can set. SPEC (Area, Wi-Fi place) silent: owner.
+    - `Db.write` doesn't fsync before the rename: a power cut can leave
+      `kc9k.json` empty, then the migration trap above wipes every block
+      and lock.
+    - When `whySettingsLocked` counts browser-setting locks (first
+      item), `WebSettings.refuseUnlock` must set the setting's own lock
+      aside (as `refuseDeviceUnlock`), or a locked browser setting can
+      never be unlocked.
+    - Small: the settings-password dialog (like the tamper one above)
+      dismissed by Back or a tap outside doesn't render, so the switch
+      or box stays flipped though nothing changed; `Notices.of` steps
+      every minute up to the largest advance (≤ 1440) twice per block,
+      each step a `Calendar` (up to ~2900 per block per minute).
   Done when: each is fixed with a Kotlin test (or listed as a phone
   check) and `testDebugUnitTest` passes.
 

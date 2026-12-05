@@ -165,7 +165,7 @@ schedule lock). Device Owner. GrapheneOS/Pixel, Android 16, Kotlin, minSdk
 
 Not built yet (`ROADMAP.md` §3.1): mode wallpapers and custom actions,
 drag into a mode, week view, layered locks and the other lock kinds,
-re-lock, breaks/allowance/Pomodoro/statistics/use counting, VPN layer,
+re-lock, schedule lock lead time, breaks/allowance/Pomodoro/statistics/use counting, VPN layer,
 monk mode, Frozen Chicken, presets, actions and bypass prevention, test
 mode for site lists, phrase set export/import, recording, projects,
 Firefox, circadian rhythm, guided setup, accessibility layer, SQLite,

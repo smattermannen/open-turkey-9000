@@ -16,12 +16,10 @@ package blocker
 //     administrators (strict_windows.go); people's own programs (run from
 //     their profile or a removable drive) refused and closed, as noexec
 //     does on Linux.
-//   - No-escape (ApplyBootLock): the recovery environment off, automatic
-//     repair off, the boot menu hidden; undone by RemoveBootLock.
+//   - No-escape and factory reset protection: bootsync_windows.go.
 // Nothing here hides from Windows Defender or any security software.
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -258,17 +256,6 @@ func KernelCmdline() string {
 	return ""
 }
 
-// recoveryMenuOn keeps a way to Safe Mode while the recovery environment
-// is off and no-escape isn't on (R-ESCAPE-1): the F8 boot menu.
-func recoveryMenuOn(on bool) error {
-	policy := "Standard"
-	if on {
-		policy = "Legacy"
-	}
-	_, err := bcdedit("/set", "{current}", "bootmenupolicy", policy)
-	return err
-}
-
 // taskFileExists reports whether the scheduled task's file is in the Tasks
 // folder (no process).
 func taskFileExists(name string) bool {
@@ -387,13 +374,6 @@ func RemoveSafeBoot() {
 	}
 }
 
-// bootLockPath keeps the boot settings no-escape found, to put back.
-var bootLockPath = filepath.Join(platform.DataDir, "bootlock.json")
-
-type bootState struct {
-	RecoveryWasOn bool `json:"recovery_was_on"`
-}
-
 func bcdedit(args ...string) (string, error) {
 	out, err := exec.Command(filepath.Join(systemRoot(), "System32", "bcdedit.exe"), args...).CombinedOutput()
 	if err != nil {
@@ -408,83 +388,6 @@ func reagentc(arg string) (string, error) {
 		return string(out), fmt.Errorf("reagentc %s: %v: %s", arg, err, strings.TrimSpace(string(out)))
 	}
 	return string(out), nil
-}
-
-// recoveryOn reports whether the recovery environment is enabled (its
-// configuration file says so; reagentc's answer is translated).
-func recoveryOn() bool {
-	data, err := os.ReadFile(filepath.Join(systemRoot(), "System32", "Recovery", "ReAgent.xml"))
-	if err != nil {
-		return false
-	}
-	text := strings.ToLower(string(data))
-	return strings.Contains(text, `<winreinstalled state="1"`)
-}
-
-// ApplyBootLock turns the ways around a lock at boot off: the recovery
-// environment (Reset this PC, Startup Repair, its command prompt), the
-// automatic repair that opens it, and the boot menu. KC9K's service also
-// runs in Safe Mode, so Safe Mode is no way around.
-func ApplyBootLock() error {
-	state := bootState{RecoveryWasOn: recoveryOn()}
-	if _, err := os.Stat(bootLockPath); err != nil {
-		data, _ := json.Marshal(state)
-		if err := os.WriteFile(bootLockPath, data, 0o600); err != nil {
-			return err
-		}
-	}
-	if state.RecoveryWasOn {
-		if _, err := reagentc("/disable"); err != nil {
-			return err
-		}
-	}
-	for _, args := range [][]string{
-		{"/set", "{current}", "recoveryenabled", "No"},
-		{"/set", "{current}", "bootstatuspolicy", "IgnoreAllFailures"},
-		{"/set", "{bootmgr}", "displaybootmenu", "No"},
-		{"/set", "{current}", "bootmenupolicy", "Standard"},
-	} {
-		if _, err := bcdedit(args...); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// RemoveBootLock puts the boot settings back.
-func RemoveBootLock() error {
-	var state bootState
-	data, err := os.ReadFile(bootLockPath)
-	if err != nil {
-		return nil
-	}
-	_ = json.Unmarshal(data, &state)
-	for _, args := range [][]string{
-		{"/set", "{current}", "recoveryenabled", "Yes"},
-		{"/deletevalue", "{current}", "bootstatuspolicy"},
-	} {
-		if _, err := bcdedit(args...); err != nil {
-			return err
-		}
-	}
-	if _, err := os.Stat(recoveryGuardPath); err == nil {
-		// Factory reset protection still keeps the recovery environment
-		// off: Safe Mode stays reachable by F8.
-		if err := recoveryMenuOn(true); err != nil {
-			return err
-		}
-	} else if state.RecoveryWasOn {
-		if _, err := reagentc("/enable"); err != nil {
-			return err
-		}
-	}
-	return os.Remove(bootLockPath)
-}
-
-// BootLockInstalled reports whether no-escape's boot settings are on.
-func BootLockInstalled() bool {
-	_, err := os.Stat(bootLockPath)
-	return err == nil
 }
 
 // noexecScope is what userProgram judges by, read once a pass: exempt
@@ -611,56 +514,6 @@ func ExemptFolderError(dir string) error {
 
 // UnexemptFolder: nothing was mounted for it.
 func UnexemptFolder(dir string) error { return nil }
-
-// recoveryGuardPath notes that factory reset protection turned the
-// recovery environment off (and whether it was on before).
-var recoveryGuardPath = filepath.Join(platform.DataDir, "recovery-guard.json")
-
-// SyncRecoveryGuard turns the recovery environment (Reset this PC, its
-// command prompt) off while factory reset protection acts, and back on
-// after; it reports a change made by hand while it acts.
-func SyncRecoveryGuard(on bool) (fixed bool, err error) {
-	_, statErr := os.Stat(recoveryGuardPath)
-	active := statErr == nil
-	switch {
-	case on && !active:
-		state := bootState{RecoveryWasOn: recoveryOn()}
-		data, _ := json.Marshal(state)
-		if err := os.WriteFile(recoveryGuardPath, data, 0o600); err != nil {
-			return false, err
-		}
-		if state.RecoveryWasOn {
-			_, err = reagentc("/disable")
-		}
-		if err == nil && !BootLockInstalled() {
-			err = recoveryMenuOn(true)
-		}
-		return false, err
-	case on && active:
-		if recoveryOn() {
-			_, err = reagentc("/disable")
-			return err == nil, err
-		}
-		return false, nil
-	case !on && active:
-		var state bootState
-		if data, err := os.ReadFile(recoveryGuardPath); err == nil {
-			_ = json.Unmarshal(data, &state)
-		}
-		if !BootLockInstalled() {
-			if err := recoveryMenuOn(false); err != nil {
-				return false, err
-			}
-			if state.RecoveryWasOn {
-				if _, err := reagentc("/enable"); err != nil {
-					return false, err
-				}
-			}
-		}
-		return false, os.Remove(recoveryGuardPath)
-	}
-	return false, nil
-}
 
 // sameSecurity reports whether cur (as Windows prints it) has want's owner,
 // protection and explicit entries. Windows adds flags of its own (AI, auto

@@ -89,6 +89,13 @@ func timeRightsOn(d *db.DB, trusted int64) (bool, error) {
 	return AnyLock(d, time.Now(), trusted)
 }
 
+// bootSyncAt is when the boot settings last failed to sync: they wait a
+// minute (each try may start reagentc or bcdedit).
+var bootSyncAt time.Time
+
+func bootSyncHeld() bool { return time.Since(bootSyncAt) < time.Minute }
+func holdBootSync()      { bootSyncAt = time.Now() }
+
 // agentRestarts is the session agents started again so far, counted.
 var agentRestarts int64
 
@@ -108,10 +115,18 @@ func guardPlatform(d *db.DB, trusted int64) {
 			fixed = append(fixed, "a session agent was ended")
 		}
 	}
-	if again, err := blocker.SyncRecoveryGuard(resetGuardActive(d, trusted)); err != nil {
-		log.Printf("tamper: recovery environment: %v", err)
-	} else if again {
-		fixed = append(fixed, "the recovery environment was turned on during a lock")
+	// The recovery environment and boot menu, for factory reset protection
+	// and no-escape (W60 (6)); a failed read changes nothing, a failure
+	// waits a minute (W50).
+	if noEscape, err := d.GetSetting(SettingNoEscape); err != nil {
+		log.Printf("tamper: boot settings: %v", err)
+	} else if !bootSyncHeld() {
+		again, err := blocker.SyncBoot(resetGuardActive(d, trusted), noEscape == "on")
+		if err != nil {
+			log.Printf("tamper: boot settings: %v", err)
+			holdBootSync()
+		}
+		fixed = append(fixed, again...)
 	}
 	// Block time and date changes, while anything is locked: people lose
 	// the time rights, Settings its Date & time page (W60 (2)). A failed

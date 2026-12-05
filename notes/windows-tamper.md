@@ -1,6 +1,6 @@
 # Windows: tamper protection, strict mode, no-escape
 
-- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `strictlegacy_windows.go`, `strict_ci_windows.go`, `noexec_windows.go`, `timerights_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
+- Covers: `blocker/tamper_windows.go`, `strict_windows.go`, `strictlegacy_windows.go`, `strict_ci_windows.go`, `noexec_windows.go`, `timerights_windows.go`, `bootsync_windows.go`, `firmware_windows.go`, `firmware_wmi.go`, `enforce/sys_windows.go`, `cli/guidedsetup_windows.go`
 - SPEC: §3.8, §3.10, §4.10 Device protection, R-ESCAPE-1, §6 2026-11-21
 - Connects to: [windows](windows.md) (service), [windows-layers](windows-layers.md), [device](device.md), [locks](locks.md), [browsers](browsers.md)
 
@@ -88,9 +88,25 @@
   loss until sign-out. `kc9k uninstall` puts back first
   (`RemoveTimeRights`). `TestWinTimeRights*`, `TestHideTimePage`; service
   checks (secedit, `whoami /priv`, `tzutil`, `Set-Date`).
-- No-escape (`ApplyBootLock`): `reagentc /disable`, `bcdedit`
+- Recovery environment and boot menu, one sync (W60 (6),
+  `bootsync_windows.go` `SyncBoot(resetGuard, noEscape)`, each
+  `guardPlatform` pass; a failure waits a minute): `wantedBoot` from the
+  originals: either acting → recovery environment off; no-escape →
   `recoveryenabled No`, `bootstatuspolicy IgnoreAllFailures`,
-  `displaybootmenu No`; `bootlock.json`; `RemoveBootLock` undoes.
+  `displaybootmenu No`, `bootmenupolicy Standard`; factory reset
+  protection alone → `bootmenupolicy Legacy` (F8 to Safe Mode). What
+  differs is set (reagentc, bcdedit); a setting changed since last fully
+  applied, with the same wanted value, counted. Originals noted once in
+  `boot.json` before the first change (the earlier build's
+  `bootlock.json`/`recovery-guard.json` give theirs, then go); put back
+  exactly (unset → `/deletevalue`) when neither acts, file kept until
+  all is back. Read without a process: `ReAgent.xml`'s `InstallState`
+  (W58), the BCD store's registry view (`BCD00000000\Objects\…\Elements`);
+  `{current}`'s GUID from `bcdedit /v` once per run. CLI `no-escape
+  on/off` (`ApplyBootLock`/`RemoveBootLock`) syncs at once; uninstall
+  turns no-escape off and `PutBootBack`. `TestWinBootSync*`,
+  `TestRecoveryEnabledIn`, `TestWinBootValuesForReal` (against `reagentc
+  /info`).
 - Guided setup (W15, `cli/guidedsetup_windows.go`): `other-admins`
   (`winapi.AdministratorSIDs`), `builtin-admin` (RID 500), fixed by `net
   user … /active:no`; `safe-mode` info step before no-escape; other
@@ -99,11 +115,10 @@
   boot (`SafeModeBoot`); `KernelCmdline` then carries `kc9k.nofreeze`
   (freezes, lockdown skipped unless no-escape; blocks stay), `kc9k
   recover` works. Factory reset protection on and no-escape off → F8 menu
-  on (`bootmenupolicy Legacy`, `recoveryMenuOn`); else Standard.
-- Factory reset protection while anything is locked (`SyncRecoveryGuard`):
-  recovery environment off (Reset this PC needs it), restored after
-  unless no-escape; re-enabled by hand → put back, counted. Image writers
-  (Rufus, Ventoy, Media Creation Tool…) join its apps.
+  on (`bootmenupolicy Legacy`, above).
+- Factory reset protection while anything is locked: recovery environment
+  off (Reset this PC needs it; `SyncBoot` above). Image writers (Rufus,
+  Ventoy, Media Creation Tool…) join its apps.
 - Task managers: `platformTaskManagers` (Task Manager, regedit, MMC, sc,
   bcdedit, schtasks, taskkill…).
 - Firmware lock (W19, `firmware_windows.go`, `firmware_wmi.go`): vendor

@@ -21,6 +21,7 @@ import (
 
 	"github.com/smattermannen/kc9k/internal/blocker"
 	"github.com/smattermannen/kc9k/internal/daemon"
+	"github.com/smattermannen/kc9k/internal/enforce"
 	"github.com/smattermannen/kc9k/internal/platform"
 	"github.com/smattermannen/kc9k/internal/winagent"
 	"github.com/smattermannen/kc9k/internal/winsvc"
@@ -207,6 +208,17 @@ var uninstallCmd = &cobra.Command{
 		}
 		if err := blocker.RemoveTimeRights(); err != nil {
 			return fmt.Errorf("people's time rights could not all be given back yet: %w", err)
+		}
+		// No-escape off first, or the service's next cycle puts it back on.
+		if database, err := openDB(); err == nil {
+			err = database.SetSetting(enforce.SettingNoEscape, "off")
+			database.Close()
+			if err != nil {
+				return err
+			}
+		}
+		if err := blocker.PutBootBack(); err != nil {
+			return fmt.Errorf("the recovery environment and boot menu could not all be put back yet: %w", err)
 		}
 		if err := blocker.RemoveWatchdogTask(); err != nil {
 			return fmt.Errorf("the layers are removed, but the watchdog task could not be: %w", err)

@@ -170,7 +170,8 @@ broadcast, and the allowed rate:
 | `schtasks /Query`, `/Create` | `GuardService` | task file checked each cycle, put back at once; after a failure waits a minute |
 | PowerShell (Task Scheduler, WMI security) | `strictlegacy_windows.go` | only while an earlier build's strict mode is left to undo |
 | `NetLocalGroupDelMembers`, `NetUserSetInfo` | `strict_windows.go` | strict mode: on change |
-| `reagentc`, `bcdedit` | `SyncRecoveryGuard` | on change; failure retried next cycle |
+| `bcdedit /v /enum {current}` | `bootsync_windows.go` | once per service run |
+| `reagentc`, `bcdedit /set` | `SyncBoot` | on change; after a failure waits a minute |
 | PowerShell (firmware) | `firmware_windows.go` | `firmware-lock` only |
 | `wevtutil` | `rtc_windows.go` | once per service run |
 | `kc9k hotkey run`; `kc9k wallpaper before-sleep` | service | on hotkey; on suspend |

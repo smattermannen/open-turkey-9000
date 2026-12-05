@@ -65,7 +65,7 @@ its bypass prevention).
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §3.4, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
-| W58 | More Windows bugs found by reading the code (2026-12-05): no-escape, GUI, installer | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
+| W58 | More Windows bugs found by reading the code (2026-12-05): GUI, installer | R-ESCAPE-1, R-LOCK-5, R-LOCK-6, R-LOCK-12, R-GUI-1, §3.8, §3.10 | windows-tamper, windows-layers, gui-windows, install-windows | agent, win-vm, win-ci |
 | W59 | Third reading of the Windows code (2026-12-05): devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
 | W60 | Windows made simpler (2026-12-05): strict mode = no administrators, time rights, monk mode by WFP, places leave Wi-Fi alone, Firefox by registry, one boot sync, challenge window only, task manager policies, brightness IOCTL, LibreWolf overrides off, remote debugging policy, GUI words and parsing in the CLI | §6 2026-12-05 (later), R-MONK-2, R-GUI-1, R-ESCAPE-1, R-LOCK-5, §3.8, §3.10, §4.6, §4.10 | windows-tamper, windows-layers, windows, gui-windows, gui, automation, device, browsers | agent, win-ci, win-vm, laptop |
 | W1 | Windows service and agent: the console's raw mode (goes with W60) | §3.13 | windows | win-vm |
@@ -331,21 +331,7 @@ items §3.1.
 - [ ] `W58` **More Windows bugs, 2026-12-05** (a second reading, of what
   W57 left: `internal/blocker/*_windows.go`, `internal/winagent/`,
   `internal/winapi/`, the GUI's Core, controls and pages, the MSI's custom
-  actions; none run on Windows). The ReAgent.xml element was checked against
-  Microsoft's and the OSD module's descriptions of the file. Fix with W57,
-  before more §4 work. (M)
-  - No-escape and factory reset protection (R-ESCAPE-1, §3.8):
-    - `recoveryOn` looks for `<winreinstalled state="1"` in
-      `ReAgent.xml`; the file has `<InstallState state="1"/>`. It is always
-      false, so `ApplyBootLock` and `SyncRecoveryGuard` never run
-      `reagentc /disable`: the recovery environment (Reset this PC, its
-      command prompt) stays on through no-escape, and a re-enabled one is
-      never seen. Read `reagentc /info` or the right element, with a test
-      on a real file.
-    - Go with W60 (6), not fixed here: `RecoveryWasOn` noted by
-      whichever starts second (the recovery environment never back on);
-      `displaybootmenu`/`bootmenupolicy` never put back; a failing
-      `bcdedit` with no rollback; nothing put back each cycle.
+  actions; none run on Windows). Fix with W57, before more §4 work. (M)
   - GUI locks (R-LOCK-6, R-LOCK-12):
     - `SettingsPage.LockSetting`, `Device.LockSchedule` and `ModeView`'s
       lock call `LockSpec.Waiting` without the locks already on (only
@@ -364,10 +350,9 @@ items §3.1.
   - Installer (§4.11): `CustomActions.Fail` escapes "[" before "]", so the
     "]" of each "[\[]" is escaped again and a refusal with brackets shows
     garbled.
-  Done when: each left here is fixed with a test (Go tests with a fake
-  for `reagentc`; `Kc9k.Tests` for `Waiting`) and `windows/gui/check.sh`,
-  `make check` and a filtered Windows run pass; the recovery environment
-  and the challenge window on a Windows VM.
+  Done when: each left here is fixed with a test (`Kc9k.Tests` for
+  `Waiting`) and `windows/gui/check.sh`, `make check` and a filtered
+  Windows run pass; the challenge window on a Windows VM.
 
 - [ ] `W59` **A third reading of the Windows code, 2026-12-05** (what W57
   and W58 left: `browser_windows.go`,
@@ -390,18 +375,6 @@ items §3.1.
   has. The bugs listed go with the code; W57–W59 point here for them:
   don't fix them there. With W57–W59, before more §4 work; one step per
   merge. (L)
-  6. One sync for the recovery environment and boot menu (R-ESCAPE-1):
-     from (factory reset protection, no-escape) work out what `reagentc`
-     and `bcdedit` should give (recovery environment, `recoveryenabled`,
-     `bootstatuspolicy`, `displaybootmenu`, `bootmenupolicy`); apply the
-     difference each cycle and count a change by hand while either acts;
-     originals noted once, in one file, before the first change; put
-     back when neither acts. Replaces `ApplyBootLock`, `RemoveBootLock`,
-     `SyncRecoveryGuard`, `recoveryMenuOn`, `bootlock.json`,
-     `recovery-guard.json`. Bugs gone (W58): `RecoveryWasOn` noted twice;
-     boot menu never put back; no rollback; nothing put back each cycle.
-     Fix with it: `recoveryOn`'s element (W58). Later the same pattern for
-     `srp-made`, `firefox-registry.json`, the guest account.
   7. Text lock on Windows (§4.6, R-LOCK-5): the challenge always in its
      window (`OpChallenge`), also from a console. The console's raw mode
      goes (`raw`/`cooked` controls, `ControlFilter`'s raw part, waiting
@@ -438,6 +411,8 @@ items §3.1.
       go. Bugs gone: W57 midnight, 24:00, `Entries.cs` overflow, clock
       and weekday not redrawing; W58 full-width digits, `ParseDuration`
       overflow, 1-day logout/shutdown lengths.
+  Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
+  `srp-made`, `firefox-registry.json`, the guest account.
   Done when: each step has Go tests (fakes for group membership, user
   rights, `reagentc`/`bcdedit`, per-person policies), `make check`,
   `windows/gui/check.sh` (12), a filtered Windows run and its notes

@@ -64,6 +64,7 @@ its bypass prevention).
 | N7 | Android protection, guided setup, circadian rhythm, accessibility layer | §8.4, R-ANDROID-4 | android/CLAUDE.md | agent, owner |
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §8 | android/CLAUDE.md | agent, owner |
+| W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
 | W1 | Windows service and agent: the console's raw mode | §3.13 | windows | win-vm |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
 | W3 | Windows apps and desktop: notifications, challenge window on a real keyboard, lock freeze | §3.1, §3.7, §3.8, §4.8, §4.13, R-LOCK-5 | windows-layers | win-vm, laptop |
@@ -219,6 +220,98 @@ items §3.1.
       is lost after panning round the world, the picked point on rotation.
   Done when: each is fixed with a Kotlin test (or listed as a phone
   check) and `testDebugUnitTest` passes.
+
+- [ ] `W57` **Windows bugs, 2026-12-05** (found by reading `windows/gui/`,
+  `internal/winsvc/`, `internal/winapi/` and `internal/cli/windows_windows.go`;
+  the block passwords and the grace reproduced with the real CLI on Linux,
+  the rest not run on Windows). Fix before more §4 work. (M)
+  - Locks and passwords (R-LOCK-12, §3.11 block password):
+    - Remembered block passwords (`CliSession.BlockPasswords`) go wrong:
+      `Controller.StartDraft` stores the password before `block draft`
+      succeeds; entries stay for a draft's name after Save or Discard, for
+      renamed or deleted blocks, and after a block's password is removed.
+      `gui-state --reveal` puts each password on stdin in order, and
+      `revealBlock` reads no line for a block without a password or a
+      missing block, so later blocks get the wrong one and stay hidden.
+      Each wrong password costs 1 s (`checkBlockPassword`) on every 5 s
+      read. A mistyped password breaks every later edit of that block
+      without asking again; only "Lock" clears them, shown only with
+      access passwords set.
+    - `PresetsPage.Use`: a hotkey preset is confirmed only when its text
+      has "locked", "with ", "Frozen Chicken" or "monk mode", but `--yes`
+      is always passed: a timed lock-screen, logout or shutdown (a lock in
+      `HotkeyAction.Locks()`, "lock-screen for 30m") is written
+      unconfirmed.
+    - The lock confirmation repeats its unlock order: `LockDialogs.ChooseOrder`
+      returns `LockSpec.Waiting(order)` and `BlockView.AddLocks` applies
+      `Waiting` again (R-LOCK-6).
+    - A hotkey with two start actions, each with its own block password,
+      sends only the first (`AddHotkey`: `FirstOrDefault`); the CLI keeps
+      one password per hotkey.
+  - Dialogs that can't work (§4.13, §3.10):
+    - `HotkeysPage` "Add hotkey…" → "Add action…": the `while (true)` loop
+      puts the same `keys`, `note`, `rows` and `unasked` controls into a new
+      `Ui.Column` while they still have a parent; WinUI throws 0x800F1000
+      (only logged), so a hotkey with actions is never added. No test.
+    - The bypass prevention dialog (`NepsisDialog`): its custom action's
+      "Change…" opens `Asks.Custom` while that dialog is open;
+      `Dialogs.Show`'s semaphore makes it wait for ever, so a custom action
+      can't be set.
+  - Automation editor (§4.5):
+    - 12-hour clock: a window ending at midnight shows "12:00 AM", which
+      `Clock.Parse` reads as 0, so Save stays disabled (the Weekends
+      preset); `Fields.cs` takes only "24:00"/"24". The range lock's "to"
+      field can't take 24:00 either.
+    - `AutomationEditor.EditWindow`: changing a window's days or times drops
+      its break, and a changed break is ignored (`Replace` adds it back
+      without one; `schedule add` has no `--break`).
+    - `Replace` removes, then adds: if the add is refused (an allow window
+      on a locked block) the window is gone.
+    - `PlaceRules.Show` clears and refills its combo on every 5 s read,
+      likely closing an open drop-down.
+  - Stale pages (R-GUI-3, §4.10):
+    - The 12/24-hour clock and first weekday (`SettingsPage`) call
+      `C.Refresh()`, which skips unchanged JSON: nothing redraws until
+      something else changes (needs `ReadAgain`).
+    - `Controller.ReadState` drops a fresh read when a timer tick lands
+      during it, and its re-read isn't awaited: code after a command can see
+      the old state.
+    - `StatsPage.Read` and `CircadianPage.Read` return while a read runs
+      (`if (reading) return;`): a search, filter or a change during it is
+      lost.
+    - `OverviewPage` writes today with the current culture's calendar
+      (`DateTime.Today.ToString("yyyy-MM-dd")`, no InvariantCulture): wrong
+      with a non-Gregorian calendar.
+  - Other GUI:
+    - Tamper dialog (§3.10, R-GUI-1: never changed silently): `DurationText`
+      drops leftover seconds (90 s shows "1m") and OK runs `tamper grace 60`.
+    - `BlockView.Delete` with unsaved edits asks "Save the edits?" for the
+      deleted block from stale state, then a `block draft save` fails (§4.3).
+    - Tray: turning "Show in the notification area" off leaves the icon
+      (`MainWindow` creates it unconditionally); no `TaskbarCreated`, so
+      after Explorer restarts the app runs hidden with no icon.
+    - `ProcessCli.RunAsync` joins stdout and stderr: exports
+      (`Files.Export`) carry the CLI's warnings into the file.
+    - `Entries.cs`: `int.Parse` overflows on `(a,b):99999999999`; Add
+      silently does nothing.
+    - `ModeView.SetCustom` clears, then adds each: a refused add leaves the
+      list partly empty.
+  - Installer (§4.11): uninstall leaves the "Open at sign-in" shortcut in
+    the Startup folder.
+  - Service (principle 1; Core):
+    - The sleep hook runs `wallpaper before-sleep` inside the service's
+      control loop with no timeout: a hung agent blocks stop and power
+      events.
+    - The upgrade check does `close(stop); return` without waiting for the
+      running cycle.
+    - `winsvc` `handle` defers `FlushFileBuffers` with no limit: a client
+      that doesn't read holds a pipe slot.
+    - `winapi.PipeConn.Accept`: after a failed Connect, later instances are
+      made without `FILE_FLAG_FIRST_PIPE_INSTANCE` (a squatted name; only
+      denial of service, clients check the server's PID).
+  Done when: each is fixed with a test (`Kc9k.Tests`, a UI Automation test
+  for the dialogs, Go tests for the service) and `windows/gui/check.sh`,
+  `make check` and a filtered Windows run pass.
 
 ### 0.2 Not yet confirmed in real use
 

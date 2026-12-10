@@ -1,6 +1,6 @@
 # Allowance, Pomodoro, breaks, pauses, statistics
 
-- Covers: `internal/quota/`, `db/quota.go`, `usage.go`, `pomodoro.go`, `pauses.go`, `breaks.go`, `enforce/quota.go`, `pomodoro.go`, `breaks.go`, `soon.go`, `stats.go`, `cli/quota.go`, `pomodoro.go`, `breaks.go`, `stats.go`, `usecounting.go`
+- Covers: `internal/quota/`, `db/quota.go`, `usage.go`, `pomodoro.go`, `pauses.go`, `breaks.go`, `enforce/quota.go`, `pomodoro.go`, `breaks.go`, `soon.go`, `stats.go`, `cli/quota.go`, `pomodoro.go`, `breaks.go`, `stats.go`, `statswords.go`, `usecounting.go`
 - SPEC: §3.6, §3.7, §4.7, §4.9, R-BREAK-1–2, R-SCHED-3
 - Connects to: [locks](locks.md), [extension](extension.md) (use, toolbar), [apps-titles](apps-titles.md) (app use), [gui](gui.md)
 
@@ -45,6 +45,14 @@ periods; `quota.Cycle` long break.
 Foreground app time (daemon, needs X11) and site time (extension, every 30
 s); not counted when locked or after 3 min idle (`idleLimit`); kept a
 year. `stats --json` filtered by `--search`/`--block` (block password,
-§3.11); `--days N` or `--from D [--to D]`. GUI: `DailyChart.set_stacks`
-(top names stacked, rest Other), `assign_series` (stable palette slot),
-`SERIES_LIGHT`/`SERIES_DARK`; dashboard `stats_rows`, page `stats_page_rows`.
+§3.11); `--days N` or `--from D [--to D]`. With `--json` it carries what
+both GUIs show (`cli/statswords.go`, W60 (12), `TestStatsWords`):
+`frame_words`; `kinds` (site, app, blocked: totals and a day's average
+with words, count, `top` (`--top` long, words and tips with the share of
+the listed total), `series` (the top's first seven), `days` (label,
+words, `parts` by series and Other, tip), `axis` gridlines); `today`
+(the dashboard's sites, apps, five most used). Times blocked are counts
+(`N×`). GUI: `DailyChart.set_stacks` draws them (series by colour, the
+rest Other), `assign_series` (stable palette slot),
+`SERIES_LIGHT`/`SERIES_DARK`; dashboard `stats_today`, page `stats_page`;
+`--top` changes read again.

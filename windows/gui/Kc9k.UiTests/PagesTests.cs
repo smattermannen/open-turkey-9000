@@ -78,6 +78,7 @@ public class SettingsStatsTests
         gui.WaitFor(() => gui.Find("StatsTotal").Name.EndsWith("×"), "times blocked as counts");
         gui.Shot("blocked");
         Assert.True(gui.Ran("stats", "--json", "--days", "7"));
+        Assert.True(gui.RanWith("stats", "--json", "--top", "5")); // the CLI lists the most used (W60 (12))
     }
 
     [Fact]

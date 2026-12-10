@@ -25,7 +25,6 @@ public class WordsTests
         Assert.Equal("69 days 10 h", Words.Seconds(69 * 86400 + 10 * 3600 + 40 * 60));
         Assert.Equal("2 h 5 min", Words.Seconds(7500));
         Assert.Equal("1 min", Words.Seconds(10));
-        Assert.Equal("3h 04m", Words.Spent(3 * 3600 + 4 * 60));
         Assert.Equal("1 week", Words.ShortLength(604800));
         Assert.Equal("30 days", Words.ShortLength(30 * 86400));
         Assert.Equal("1 h 30 min", Words.Minutes(90));
@@ -46,8 +45,6 @@ public class WordsTests
     [Fact]
     public void WordsTimeFrames()
     {
-        Assert.Equal("2 – 16 Nov 2026", Words.Range(new(2026, 11, 2), new(2026, 11, 16)));
-        Assert.Equal("28 Oct – 3 Nov 2026", Words.Range(new(2026, 10, 28), new(2026, 11, 3)));
         Assert.Equal("in 73 years", Words.Until(new DateTime(2099, 12, 24, 18, 0, 0), new DateTime(2026, 11, 21)));
         Assert.NotNull(Words.StatsRangeProblem(new(2026, 11, 3), new(2026, 11, 2), new(2026, 11, 21)));
         Assert.Null(Words.StatsRangeProblem(new(2026, 11, 1), new(2026, 11, 21), new(2026, 11, 21)));
@@ -457,18 +454,25 @@ public class CliTests
             var (code, output) = FakeCli.Run(["--access-lines", "1", "gui-state"], "pw\n", dir);
             Assert.Equal(0, code);
             Assert.NotNull(GuiState.Parse(output).FindBlock("Work"));
+            Assert.Equal("Unlocked", GuiState.Parse(output).FindBlock("Reading")!.Words.Lock); // worded by a real kc9k
+            // W60 (12): the statistics' sums and words, a real kc9k's, for the frame asked.
+            (code, output) = FakeCli.Run(["stats", "--json", "--days", "7", "--top", "5"], "", dir);
+            Assert.Equal(0, code);
+            var stats = StatsOutput.Parse(output);
+            Assert.Equal(7, stats.Kinds["site"].Days.Count);
+            Assert.NotEmpty(stats.Kinds["site"].TotalWords);
+            Assert.InRange(stats.Kinds["site"].Top.Count, 1, 5);
+            Assert.NotEmpty(stats.FrameWords);
             (code, output) = FakeCli.Run(["stop", "Work"], "", dir);
             Assert.Equal(1, code);
             Assert.Contains("locked", output);
             var log = FakeCli.ReadLog(Path.Combine(dir, "commands.log"));
-            Assert.Equal(["stop", "Work"], log[1].Args);
+            Assert.Equal(["stop", "Work"], log[2].Args);
             Assert.Equal("pw\n", log[0].Stdin);
             await Task.CompletedTask;
         }
         finally { Directory.Delete(dir, true); }
     }
-
-
 
     // W35: the tray's quick actions only strengthen.
     [Fact]

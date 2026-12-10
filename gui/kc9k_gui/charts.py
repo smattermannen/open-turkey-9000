@@ -225,11 +225,6 @@ class WeekCalendar(Gtk.DrawingArea):
         return False
 
 
-def fmt_count(n):
-    """A count of times, for charts of times blocked."""
-    return f"{n}×"
-
-
 # §4.9: one colour per site or app. The categorical palette's first seven
 # slots, light and dark (checked with the chart guide's palette validator:
 # lightness, chroma, colour-blind and normal-vision separation, contrast; in
@@ -259,14 +254,13 @@ def series_color(slot, dark):
 
 class DailyChart(Gtk.DrawingArea):
     """Time spent per day: vertical bars, stacked by site or app (§4.9),
-    hover for the values."""
-
-    fmt = staticmethod(fmt_spent)  # how values read; fmt_count for counts
+    hover for the values. Its words are the CLI's (`stats --json`, W60 (12))."""
 
     def __init__(self):
         super().__init__()
         self.days = []  # [(date, seconds)]
         self.stacks, self.series = None, []  # set_stacks
+        self.tips, self.labels, self.axis = [], [], [(0, "0"), (60, "1m")]
         self.hover = None
         self.set_size_request(-1, 200)
         self.set_has_tooltip(True)
@@ -276,16 +270,14 @@ class DailyChart(Gtk.DrawingArea):
         self.connect("motion-notify-event", self.on_motion)
         self.connect("leave-notify-event", self.on_leave)
 
-    def set_days(self, days):
-        self.days = days
-        self.stacks = None
-        self.queue_draw()
-
-    def set_stacks(self, days, stacks, series):
-        """Stacked columns (§4.9): days as for set_days, stacks a {name:
+    def set_stacks(self, days, stacks, series, tips, labels, axis):
+        """Stacked columns (§4.9): days [(date, value)], stacks a {name:
         value} for each day, series [(name, slot)] bottom up (slot None:
-        Other). Colour follows the name, not its rank."""
+        Other). Colour follows the name, not its rank. tips: each day in
+        words; labels: under each bar; axis [(value, words)]: the
+        gridlines from 0."""
         self.days, self.stacks, self.series = days, stacks, series
+        self.tips, self.labels, self.axis = tips, labels, axis or [(0, "0"), (60, "1m")]
         self.queue_draw()
 
     def geometry(self, width, height):
@@ -313,40 +305,31 @@ class DailyChart(Gtk.DrawingArea):
         index = self.index_at(x)
         if index is None:
             return False
-        day, seconds = self.days[index]
-        text = f"{day.strftime('%a %-d %b')}: {self.fmt(seconds)}"
-        if getattr(self, "stacks", None):
-            parts = sorted(((v, n) for n, v in self.stacks[index].items() if v), reverse=True)
-            text += "".join(f"\n{n}: {self.fmt(v)}" for v, n in parts)
-        tooltip.set_text(text)
+        tooltip.set_text(self.tips[index])
         return True
 
     def on_draw(self, widget, cr):
         width, height = widget.get_allocated_width(), widget.get_allocated_height()
         accent, text, muted, faint = theme_colors(widget)
         left, top, slot, plot = self.geometry(width, height)
-        maximum = max([s for _d, s in self.days] + [60])
-        step = nice_step(maximum)
-        top_value = math.ceil(maximum / step) * step
+        top_value = self.axis[-1][0] or 60
 
         layout = widget.create_pango_layout("")
         layout.set_font_description(Pango.FontDescription("Sans 8"))
 
         # Recessive grid and axis labels.
-        value = 0
-        while value <= top_value:
+        for value, words in self.axis:
             y = top + plot - plot * value / top_value
             cr.set_source_rgba(*faint)
             cr.set_line_width(1)
             cr.move_to(left, round(y) + 0.5)
             cr.line_to(width - 8, round(y) + 0.5)
             cr.stroke()
-            layout.set_text(self.fmt(value) if value else "0", -1)
+            layout.set_text(words, -1)
             w, h = layout.get_pixel_size()
             cr.set_source_rgba(*muted)
             cr.move_to(left - 8 - w, y - h / 2)
             PangoCairo.show_layout(cr, layout)
-            value += step
 
         # Bars: thin, 2px gaps, rounded data ends on the baseline; stacked,
         # each part in its series' colour with a 2px surface gap above it.
@@ -378,7 +361,7 @@ class DailyChart(Gtk.DrawingArea):
                 rounded_top_bar(cr, x, top + plot - bar_height, bar_width, bar_height)
                 cr.fill()
             if i % label_every == 0 or i == len(self.days) - 1:
-                layout.set_text(day.strftime("%a" if len(self.days) <= 7 else "%-d %b"), -1)
+                layout.set_text(self.labels[i], -1)
                 w, _h = layout.get_pixel_size()
                 cr.set_source_rgba(*(text if self.hover == i else muted))
                 cr.move_to(left + i * slot + slot / 2 - w / 2, top + plot + 6)
@@ -387,15 +370,15 @@ class DailyChart(Gtk.DrawingArea):
 
 
 class TopChart(Gtk.DrawingArea):
-    """The most used sites or apps: horizontal bars with name and time."""
-
-    fmt = staticmethod(fmt_spent)  # how values read; fmt_count for counts
+    """The most used sites or apps: horizontal bars with name and time,
+    in the CLI's words (`stats --json`, W60 (12))."""
 
     ROW = 26
 
     def __init__(self):
         super().__init__()
         self.items = []  # [(name, seconds)]
+        self.words, self.tips = [], []  # each item's value and tooltip
         self.colors = {}  # name -> series slot (None: Other), for the daily chart's colours
         self.hover = None
         self.set_has_tooltip(True)
@@ -405,8 +388,8 @@ class TopChart(Gtk.DrawingArea):
         self.connect("motion-notify-event", self.on_motion)
         self.connect("leave-notify-event", self.on_leave)
 
-    def set_items(self, items):
-        self.items = items
+    def set_items(self, items, words, tips):
+        self.items, self.words, self.tips = items, words, tips
         self.set_size_request(-1, max(len(items), 1) * self.ROW + 4)
         self.queue_draw()
 
@@ -428,9 +411,7 @@ class TopChart(Gtk.DrawingArea):
         index = self.index_at(y)
         if index is None:
             return False
-        name, seconds = self.items[index]
-        total = sum(s for _n, s in self.items) or 1
-        tooltip.set_text(f"{name}: {self.fmt(seconds)} ({round(100 * seconds / total)}% of the listed total)")
+        tooltip.set_text(self.tips[index])
         return True
 
     def on_draw(self, widget, cr):
@@ -462,7 +443,7 @@ class TopChart(Gtk.DrawingArea):
             cr.fill()
 
             layout.set_width(-1)
-            layout.set_text(self.fmt(seconds), -1)
+            layout.set_text(self.words[i], -1)
             _w, h = layout.get_pixel_size()
             cr.set_source_rgba(*muted)
             cr.move_to(name_width + bar + 8, y + (self.ROW - h) / 2)

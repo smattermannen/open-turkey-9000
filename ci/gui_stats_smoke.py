@@ -108,13 +108,16 @@ slots = [s for _n, s in win.daily_chart.series]
 check(len(set(slots[:-1])) == 5 and slots[-1] is None, "five colours, Other grey")
 check(win.daily_legend.entries == win.daily_chart.series and win.daily_legend.get_visible(), "the legend names every series")
 check(win.daily_chart.stacks[-1]["Other"] == 500 + 400 + 300 + 200, "Other adds up the rest: %s" % win.daily_chart.stacks[-1])
-check(win.tile_total.value.get_text() == gui.fmt_spent(9500 * 7),
-      "the total")
+check(win.tile_total.value.get_text() == "18h 28m", "the total, in the CLI's words: %s" % win.tile_total.value.get_text())
+check(win.top_chart.words[0] == "7h 00m" and win.top_chart.tips[0].startswith("a.example: 7h 00m ("),
+      "the list's words and tips are the CLI's: %s" % win.top_chart.tips[:1])
+check(win.daily_chart.axis[0] == (0, "0") and win.daily_chart.tips[-1].endswith(")"), "the chart's gridlines and tips")
 
 # Top 10: nine sites; seven colours (the first five keep theirs), the last two Other.
 before = {n: s for n, s in win.daily_chart.series}
 win.stats_top.set_active_id("10")
-check(len(win.top_chart.items) == 9, "Top 10: all nine sites listed")
+reread(lambda: len(win.top_chart.items) == 9)
+check(len(win.top_chart.items) == 9, "Top 10: all nine sites listed (read again with --top 10)")
 check([n for n, _s in win.daily_chart.series] == [n for n, _s in SITES[:7]] + ["Other"], "seven named in the chart")
 check(all(slot(n) == before[n] for n in before if n != "Other"), "the first five keep their colours")
 check(win.top_chart.colors["h.example"] is None and win.top_chart.colors["a.example"] == slot("a.example"),
@@ -168,7 +171,7 @@ class Tip:
 
 left, _top, slot_w, _plot = win.daily_chart.geometry(700, 200)
 win.daily_chart.on_tooltip(win.daily_chart, left + 6 * slot_w + slot_w / 2, 50, False, Tip())
-check(Tip.text.startswith(today.strftime("%a %-d %b")) and "a.example: 1h" in Tip.text and "Other:" in Tip.text,
+check(Tip.text.startswith(today.strftime("%a %-d %b")) and "a.example 1h 00m" in Tip.text and "Other 8m" in Tip.text,
       "hovering a day names every part: %r" % Tip.text)
 win.update_dashboard_stats()
 check(win.dash_top.items[0][0] == "a.example", "the dashboard's most used")
@@ -197,7 +200,7 @@ spin()
 check({n for n, _s in win.top_chart.items} == {"c.example", "d.example"}, "block filter: its sites only")
 check(all(slot(n) == was[n] for n in was), "c and d keep their colours")
 win.kind_blocked.set_active(True)
-check(win.top_chart.items == [("c.example", 3)] and win.top_chart.fmt(3) == "3×", "times blocked within the block")
+check(win.top_chart.items == [("c.example", 3)] and win.top_chart.words == ["3×"], "times blocked within the block")
 win.kind_sites.set_active(True)
 win.stats_block.set_active_id("")
 pump(lambda: len(page_names()) == 9)
@@ -250,7 +253,11 @@ spin()
 check(seen[-1] == ("11 days", True), "the dialog counts the days: %s" % seen)
 check(win.top_chart.items == [("old.example", 5000)], "custom: only what is in the time frame")
 check(len(win.daily_chart.days) == 11 and win.daily_chart.days[0][0] == days_ago(20), "the chart covers those days")
-check(win.stats_range_button.get_visible() and win.stats_range_button.get_label() == gui.range_words(days_ago(20), days_ago(10)),
+first, last = days_ago(20), days_ago(10)
+frame = (f"{first.day} – {last.strftime('%-d %b %Y')}" if (first.year, first.month) == (last.year, last.month)
+         else f"{first.strftime('%-d %b')} – {last.strftime('%-d %b %Y')}" if first.year == last.year
+         else f"{first.strftime('%-d %b %Y')} – {last.strftime('%-d %b %Y')}")
+check(win.stats_range_button.get_visible() and win.stats_range_button.get_label() == frame,
       "the time frame shows: %s" % win.stats_range_button.get_label())
 win.update_dashboard_stats()
 check(win.dash_top.items and win.dash_top.items[0][0] == "a.example", "the dashboard still shows today")

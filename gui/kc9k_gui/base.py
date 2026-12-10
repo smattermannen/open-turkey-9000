@@ -286,14 +286,6 @@ def fmt_seconds(seconds):
     return f"{hours} h {rest // 60} min" if hours else f"{max(rest // 60, 1)} min"
 
 
-def fmt_spent(seconds):
-    """Time spent: '45s', '12m', '3h 04m'."""
-    seconds = int(seconds)
-    if seconds < 60:
-        return f"{seconds}s"
-    if seconds < 3600:
-        return f"{seconds // 60}m"
-    return f"{seconds // 3600}h {seconds % 3600 // 60:02d}m"
 
 
 def run_cli(args, secret=None, timeout=120):
@@ -633,11 +625,3 @@ def rounded_end_bar(cr, x, y, width, height, radius=4):
     cr.arc(x + width - radius, y + height - radius, radius, 0, 0.5 * math.pi)
     cr.line_to(x, y + height)
     cr.close_path()
-
-
-def nice_step(maximum):
-    """A round gridline step in seconds for a time axis."""
-    for step in (60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600):
-        if maximum / step <= 4:
-            return step
-    return 43200

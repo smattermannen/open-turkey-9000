@@ -32,7 +32,7 @@ public sealed class StatsPage : IPage
     (DateOnly First, DateOnly Last)? range;
     string lastPeriod = "7";
     string kind = "site";
-    List<UsageRow> rows = [];
+    StatsOutput? page;
     bool enabled = true, filling, reading, readAgain;
     string usersShown = "", blocksShown = "";
     Controller C => window.Controller;
@@ -65,7 +65,7 @@ public sealed class StatsPage : IPage
         top.Items.Add(new ComboBoxItem { Content = "Top 5", Tag = "5" });
         top.Items.Add(new ComboBoxItem { Content = "Top 10", Tag = "10" });
         top.SelectedIndex = 0;
-        top.SelectionChanged += (_, _) => Show();
+        top.SelectionChanged += (_, _) => _ = Read(); // the CLI lists --top
         blockFilter = new ComboBox { MinWidth = 160 }.Named("Which block", "StatsBlock");
         blockFilter.Items.Add(new ComboBoxItem { Content = "All blocks", Tag = "" });
         blockFilter.SelectedIndex = 0;
@@ -97,7 +97,6 @@ public sealed class StatsPage : IPage
                 Ui.SettingRow("Record time spent on websites and apps", "Stored only on this computer and kept for a year.", statsSwitch),
                 Ui.SettingRow("Leave out private windows", "Time on websites in private windows isn't counted.", privateSwitch),
                 Ui.Button("Delete all statistics…", () => _ = Clear(), "StatsClear", glyph: Glyphs.Delete))));
-        daily.Format = Words.Spent;
     }
 
     Brush? Brush(string name) =>
@@ -151,6 +150,7 @@ public sealed class StatsPage : IPage
         if (Key(user) is { Length: > 0 } u) args.AddRange(["--user", u]);
         if (search.Text.Trim() is { Length: > 0 } q) args.AddRange(["--search", q]);
         if (Key(blockFilter) is { Length: > 0 } b) args.AddRange(["--block", b]);
+        args.AddRange(["--top", Key(top) is { Length: > 0 } n ? n : "5"]);
         return args;
     }
 
@@ -180,8 +180,9 @@ public sealed class StatsPage : IPage
                 return;
             }
             var stats = StatsOutput.Parse(result.Output[Math.Max(0, result.Output.IndexOf('{'))..]);
-            rows = stats.Rows;
+            page = stats;
             enabled = stats.Enabled;
+            ShowFrame(stats.FrameWords);
             var users = stats.Users;
             if (string.Join("|", users) != usersShown)
             {
@@ -205,42 +206,25 @@ public sealed class StatsPage : IPage
         }
     }
 
+    /// <summary>The page from the CLI's sums and words (stats --json kinds, W60 (12)).</summary>
     void Show()
     {
-        Func<long, string> fmt = kind == "blocked" ? n => $"{n}×" : Words.Spent; // §4.9: times blocked are counts
-        daily.Format = topChart.Format = fmt;
-        var (first, last) = Frame();
-        var dates = Enumerable.Range(0, last.DayNumber - first.DayNumber + 1).Select(first.AddDays).ToList();
-        var perDay = dates.ToDictionary(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), _ => 0L);
-        var byName = perDay.Keys.ToDictionary(k => k, _ => new Dictionary<string, long>());
-        var totals = new Dictionary<string, long>();
-        foreach (var r in rows.Where(r => r.Kind == kind && perDay.ContainsKey(r.Day)))
-        {
-            perDay[r.Day] += r.Seconds;
-            byName[r.Day][r.Name] = byName[r.Day].GetValueOrDefault(r.Name) + r.Seconds;
-            totals[r.Name] = totals.GetValueOrDefault(r.Name) + r.Seconds;
-        }
-        var sum = perDay.Values.Sum();
         offBar.IsOpen = !enabled;
-        total.Set(fmt(sum));
-        average.Set(fmt(sum / Math.Max(dates.Count, 1)));
-        average.Visibility = dates.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        count.Set(totals.Count.ToString(CultureInfo.InvariantCulture));
+        if (page?.Kinds.GetValueOrDefault(kind) is not { } k) return;
+        total.Set(k.TotalWords);
+        average.Set(k.AverageWords);
+        average.Visibility = k.Days.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        count.Set(k.Count.ToString(CultureInfo.InvariantCulture));
         if (count.Children[0] is TextBlock t) t.Text = kind switch { "site" => "Different websites", "app" => "Different apps", _ => "Different sites blocked" };
-        dailySection.Visibility = dates.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        var ranked = totals.OrderByDescending(x => x.Value).ThenBy(x => x.Key).ToList();
-        var topN = int.TryParse(Key(top), out var n) ? n : 5;
-        var shownTop = ranked.Take(topN).ToList();
-        // The chart: the top names in at most seven colours, the rest Other.
-        var named = shownTop.Select(x => x.Key).Take(Series.Light.Length).ToList();
-        current = series.Assign(named);
-        var colored = named.Where(x => current[x] is not null).ToList();
+        dailySection.Visibility = k.Days.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        // The chart: the CLI's series in their colours, the rest Other.
+        current = series.Assign(k.Series);
+        var colored = k.Series.Where(x => current[x] is not null).ToList();
         var dark = View is FrameworkElement fe && fe.ActualTheme == ElementTheme.Dark;
-        var stacks = dates.Select(d =>
+        var stacks = k.Days.Select(d =>
         {
-            var day = byName[d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)];
-            var stack = colored.Select(x => (x, day.GetValueOrDefault(x))).ToList();
-            var rest = day.Where(kv => !colored.Contains(kv.Key)).Sum(kv => kv.Value);
+            var stack = colored.Select(x => (x, d.Parts.GetValueOrDefault(x))).ToList();
+            var rest = d.Parts.Where(kv => !colored.Contains(kv.Key)).Sum(kv => kv.Value);
             if (rest > 0) stack.Add(("Other", rest));
             return (d, stack);
         }).ToList();
@@ -251,9 +235,9 @@ public sealed class StatsPage : IPage
         foreach (var (name, color) in legendItems)
             legend.Children.Add(Ui.Row(6, new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Parse(color)) }, Ui.Text(name, wrap: false)));
         topTitle.Text = kind switch { "site" => "Most used websites", "app" => "Most used apps", _ => "Most blocked sites" };
-        topChart.SetItems(shownTop.Select(x => (x.Key, x.Value)).ToList());
-        topChart.Visibility = shownTop.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        topEmpty.Visibility = shownTop.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        topChart.SetItems(k.Top);
+        topChart.Visibility = k.Top.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        topEmpty.Visibility = k.Top.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     async Task PeriodChanged()
@@ -297,11 +281,16 @@ public sealed class StatsPage : IPage
                 from.DateChanged += (_, _) => { Check(); w(); };
                 to.DateChanged += (_, _) => { Check(); w(); };
             })) return false;
-        range = (D(from), D(to));
-        rangeButton.Content = Ui.Row(8, Ui.Icon(Glyphs.Calendar, 14), new TextBlock { Text = Words.Range(range.Value.First, range.Value.Last) });
-        AutomationProperties.SetName(rangeButton, "Time frame: " + Words.Range(range.Value.First, range.Value.Last));
+        range = (D(from), D(to)); // its words come with the read (ShowFrame)
         if (read) await Read();
         return true;
+    }
+
+    /// <summary>The time frame in the CLI's words (stats --json frame_words).</summary>
+    void ShowFrame(string words)
+    {
+        rangeButton.Content = Ui.Row(8, Ui.Icon(Glyphs.Calendar, 14), new TextBlock { Text = words });
+        AutomationProperties.SetName(rangeButton, "Time frame: " + words);
     }
 
     async Task Export()
@@ -325,8 +314,7 @@ public sealed class StatsPage : IPage
 /// says its day and total (Narrator, tooltip).</summary>
 public sealed partial class DailyChart : Grid
 {
-    public Func<long, string> Format { get; set; } = Words.Spent;
-    List<(DateOnly Day, List<(string Name, long Value)> Stack)> data = [];
+    List<(StatsDay Day, List<(string Name, long Value)> Stack)> data = [];
     Dictionary<string, string> colors = [];
 
     public DailyChart()
@@ -336,7 +324,8 @@ public sealed partial class DailyChart : Grid
         AutomationProperties.SetName(this, "Per day");
     }
 
-    public void Set(List<(DateOnly, List<(string, long)>)> stacks, Dictionary<string, string> palette)
+    /// <summary>Each day (its label and tip the CLI's words, W60 (12)) and its stack.</summary>
+    public void Set(List<(StatsDay, List<(string, long)>)> stacks, Dictionary<string, string> palette)
     {
         data = stacks;
         colors = palette;
@@ -370,9 +359,7 @@ public sealed partial class DailyChart : Grid
                     Margin = new Thickness(0, 1, 0, 0),
                 });
             }
-            var sum = stack.Sum(s => s.Value);
-            var words = $"{day.ToString("ddd d MMM", CultureInfo.InvariantCulture)}: {Format(sum)}" +
-                        (stack.Count > 0 ? " (" + string.Join(", ", stack.Where(s => s.Value > 0).Select(s => $"{s.Name} {Format(s.Value)}")) + ")" : "");
+            var words = day.Tip;
             var holder = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
             holder.Children.Add(column);
             ToolTipService.SetToolTip(holder, words);
@@ -381,7 +368,7 @@ public sealed partial class DailyChart : Grid
             Children.Add(holder);
             if (i % labelEvery == 0)
             {
-                var label = Ui.Note(data.Count <= 7 ? day.ToString("ddd", CultureInfo.InvariantCulture) : day.ToString("d MMM", CultureInfo.InvariantCulture));
+                var label = Ui.Note(day.Label);
                 label.HorizontalAlignment = HorizontalAlignment.Center;
                 label.TextWrapping = TextWrapping.NoWrap;
                 Grid.SetColumn(label, i);

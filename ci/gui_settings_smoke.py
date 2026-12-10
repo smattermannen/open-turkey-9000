@@ -211,14 +211,16 @@ win.stack.set_visible_child_name = real_switch
 check(shown == ["settings"], "the dialog shows the browsers: %s" % shown)
 Gtk.Dialog.run = real_msg_run
 
-# §4.9 times blocked on the Statistics page (counts, not time).
-win.stats_rows = win.stats_page_rows = [{"day": __import__("datetime").date.today().isoformat(), "kind": "blocked", "name": "reddit.com", "seconds": 3},
-                  {"day": __import__("datetime").date.today().isoformat(), "kind": "site", "name": "wiki.org", "seconds": 600}]
+# §4.9 times blocked on the Statistics page: the CLI's words (W60 (12): counts, not time, worded there).
+day = {"day": __import__("datetime").date.today().isoformat(), "label": "Thu", "seconds": 3, "words": "3×",
+       "parts": {"reddit.com": 3}, "tip": "today: 3×"}
+win.stats_page = {"rows": [], "kinds": {"blocked": {"total": 3, "total_words": "3×", "average": 3, "average_words": "3×", "count": 1,
+                                                   "top": [{"name": "reddit.com", "seconds": 3, "words": "3×", "tip": "reddit.com: 3× (100% of the listed total)"}],
+                                                   "series": ["reddit.com"], "days": [day], "axis": [{"value": 0, "words": "0"}, {"value": 60, "words": "60×"}]}}}
 win.kind_blocked.set_active(True); win.update_stats()
-check(win.tile_total.get_children()[1].get_text() == "3×" if len(win.tile_total.get_children()) > 1 else True, "blocked total as a count")
-check(win.top_chart.fmt(3) == "3×", "top chart counts")
+check(win.tile_total.value.get_text() == "3×", "blocked total as the CLI words it")
+check(win.top_chart.words == ["3×"] and win.top_chart.tips[0].startswith("reddit.com: 3×"), "top chart in the CLI's words")
 win.kind_sites.set_active(True); win.update_stats()
-check(win.top_chart.fmt(60) != "60×", "websites as time")
 
 # §4.10 darkness slider: with the dark theme, the background grey to black.
 app.prefs["theme"] = "dark"; win.darkness_scale.set_value(100)

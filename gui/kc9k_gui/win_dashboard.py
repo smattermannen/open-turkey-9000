@@ -200,15 +200,13 @@ class _DashboardPage:
         self.refresh()
 
     def update_dashboard_stats(self):
-        today = datetime.date.today().isoformat()
-        rows = [r for r in self.stats_rows if r["day"] == today]
-        sites = sum(r["seconds"] for r in rows if r["kind"] == "site")
-        apps = sum(r["seconds"] for r in rows if r["kind"] == "app")
-        self.tile_sites.set_value(fmt_spent(sites) if self.stats_on else "off")
-        self.tile_apps.set_value(fmt_spent(apps) if self.stats_on else "off")
-        top = sorted(((r["name"], r["seconds"]) for r in rows if r["kind"] in ("site", "app")),
-                     key=lambda item: -item[1])[:5]
-        self.dash_top.set_items(top)
+        # Today's words from the CLI (stats --json today, W60 (12)).
+        today = self.stats_today
+        self.tile_sites.set_value(today.get("sites_words", "0s") if self.stats_on else "off")
+        self.tile_apps.set_value(today.get("apps_words", "0s") if self.stats_on else "off")
+        items = today.get("top") or []
+        top = [(i["name"], i["seconds"]) for i in items]
+        self.dash_top.set_items(top, [i["words"] for i in items], [i["tip"] for i in items])
         self.dash_top.set_visible(bool(top))
         self.dash_top_empty.set_visible(not top)
         self.dash_top_empty.set_text(

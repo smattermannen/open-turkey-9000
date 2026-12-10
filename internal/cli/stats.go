@@ -19,6 +19,8 @@ type statsOutput struct {
 	Until   string        `json:"until"` // the last day included
 	Rows    []db.UsageRow `json:"rows"`
 	Users   []string      `json:"users"` // §4.9: users with statistics
+	// The words both GUIs show (W60 (12), statswords.go), --top long.
+	statsWords
 }
 
 var statsCmd = &cobra.Command{
@@ -135,6 +137,8 @@ this computer and is kept for a year.
 			return err
 		}
 		if asJSON, _ := cmd.Flags().GetBool("json"); asJSON {
+			top, _ := cmd.Flags().GetInt("top")
+			out.statsWords = wordStats(rows, since, until, top, enforce.Day(time.Now()))
 			data, err := json.Marshal(out)
 			if err != nil {
 				return err
@@ -242,7 +246,7 @@ func init() {
 	statsCmd.Flags().Bool("json", false, "Print the rows as JSON (for the graphical interface)")
 	statsCmd.Flags().String("user", "", "Only this user's time on websites and apps (times blocked are counted for all)")
 	statsCmd.Flags().Bool("users", false, "List the users with statistics")
-	statsCmd.Flags().Int("top", 15, "Show this many of each (e.g. 5 or 10)")
+	statsCmd.Flags().Int("top", 15, "Show this many of each (e.g. 5 or 10; with --json, the top lists' length)")
 	statsCmd.Flags().String("search", "", "Only names containing this text")
 	statsCmd.Flags().String("block", "", "Only the sites and apps of this block")
 	rootCmd.AddCommand(statsCmd)

@@ -34,7 +34,6 @@ public sealed partial class StatTile : StackPanel
 /// <summary>The most used sites or apps: horizontal bars with name and time.</summary>
 public sealed partial class TopChart : Grid
 {
-    public Func<long, string> Format { get; set; } = Words.Spent;
     /// <summary>A name's colour (the daily chart's series); the accent otherwise.</summary>
     public Func<string, Brush?> ColorOf { get; set; } = _ => null;
 
@@ -47,15 +46,15 @@ public sealed partial class TopChart : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
     }
 
-    public void SetItems(IReadOnlyList<(string Name, long Value)> items)
+    /// <summary>The most used, in the CLI's words (stats --json, W60 (12)).</summary>
+    public void SetItems(IReadOnlyList<StatsItem> items)
     {
         Children.Clear();
         RowDefinitions.Clear();
-        var max = Math.Max(1, items.Count > 0 ? items.Max(i => i.Value) : 1);
-        var total = Math.Max(1, items.Sum(i => i.Value));
+        var max = Math.Max(1, items.Count > 0 ? items.Max(i => i.Seconds) : 1);
         for (var r = 0; r < items.Count; r++)
         {
-            var (name, v) = items[r];
+            var (name, v) = (items[r].Name, items[r].Seconds);
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var label = Ui.Text(name, wrap: false);
             label.MaxWidth = 250;
@@ -72,13 +71,13 @@ public sealed partial class TopChart : Grid
             var holder = new Grid();
             holder.Children.Add(bar);
             holder.SizeChanged += (_, e) => bar.Width = Math.Max(2, e.NewSize.Width * v / max);
-            var text = $"{name}: {Format(v)} ({Math.Round(100.0 * v / total)}% of the listed total)";
+            var text = items[r].Tip;
             ToolTipService.SetToolTip(holder, text);
             AutomationProperties.SetName(holder, text);
             Grid.SetRow(holder, r);
             Grid.SetColumn(holder, 1);
             Children.Add(holder);
-            var value = Ui.Note(Format(v));
+            var value = Ui.Note(items[r].Words);
             value.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(value, r);
             Grid.SetColumn(value, 2);

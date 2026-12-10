@@ -467,8 +467,52 @@ public sealed class StatsOutput
     public string Until { get; set; } = "";
     public List<UsageRow> Rows { get; set; } = [];
     public List<string> Users { get; set; } = [];
+    /// <summary>The words shown, the CLI's (W60 (12)): the time frame, each
+    /// kind's sums and charts (site, app, blocked), today's for the overview.</summary>
+    public string FrameWords { get; set; } = "";
+    public Dictionary<string, StatsKind> Kinds { get; set; } = [];
+    public StatsToday Today { get; set; } = new();
 
     public static StatsOutput Parse(string json) => Kc9kJson.Parse<StatsOutput>(json);
+}
+
+public sealed class StatsKind
+{
+    public long Total { get; set; }
+    public string TotalWords { get; set; } = "";
+    public long Average { get; set; }
+    public string AverageWords { get; set; } = "";
+    public int Count { get; set; }
+    /// <summary>The most used (stats --top), most first.</summary>
+    public List<StatsItem> Top { get; set; } = [];
+    /// <summary>The names the daily chart colours; a day's others are Other.</summary>
+    public List<string> Series { get; set; } = [];
+    public List<StatsDay> Days { get; set; } = [];
+}
+
+public sealed class StatsItem
+{
+    public string Name { get; set; } = "";
+    public long Seconds { get; set; }
+    public string Words { get; set; } = "";
+    public string Tip { get; set; } = "";
+}
+
+public sealed class StatsDay
+{
+    public string Day { get; set; } = "";
+    public string Label { get; set; } = "";
+    public long Seconds { get; set; }
+    public string Words { get; set; } = "";
+    public Dictionary<string, long> Parts { get; set; } = [];
+    public string Tip { get; set; } = "";
+}
+
+public sealed class StatsToday
+{
+    public string SitesWords { get; set; } = "";
+    public string AppsWords { get; set; } = "";
+    public List<StatsItem> Top { get; set; } = [];
 }
 
 public sealed class UsageRow

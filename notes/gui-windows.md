@@ -91,7 +91,8 @@
   also takes super+; `Words.HotkeyProblem` takes the keys Windows can
   have, as `ParseAccel` and `windowsKeys`: letters, digits, F1–F24, named
   keys in any spelling), `PresetsPage`, `StatsPage` (own `stats --json` read
-  with frame and filters; JSON export, GTK has none), `CircadianPage`,
+  with frame, filters and `--top`, its sums and words the CLI's
+  (notes/allowance.md); JSON export, GTK has none), `CircadianPage`,
   `SettingsPage` (Windows wording; `Startup`: Open at sign-in shortcut).
 - **Controls** (`Controls/`): `EditableList` (§4.3 keys: Enter adds,
   Delete/Backspace removes, Ctrl+A, Ctrl+F, Enter/double-click edits; a
@@ -133,9 +134,10 @@
   `stats.json` from `KC9K_FAKE_DIR`, answers `responses.json` (by leading
   arguments), logs each command and its stdin to `commands.log`;
   `gui-parse` goes, unlogged, to a real kc9k.exe (`KC9K_PARSE_EXE`, which
-  `GuiApp` sets from `KC9K_SCRATCH_EXE`), with `KC9K_DB`; so does
+  `GuiApp` sets from `KC9K_SCRATCH_EXE`), with `KC9K_DB`; so do
   `gui-state`'s fixture (`kc9k gui-words` with the read's clock flags), so
-  a state a test changed shows the CLI's words. `Kc9k.Tests`
+  a state a test changed shows the CLI's words, and `stats.json` (moved
+  to today, in the frame asked: `gui-words --stats --top`). `Kc9k.Tests`
   read fields through a real kc9k too (`RealParser`, `KC9K_PARSE_EXE`:
   `check.sh` builds one with Go, CI's build job before the unit tests). Fixtures
   from the real Linux CLI: `fixtures/make-fixtures.sh path/to/kc9k`, as a

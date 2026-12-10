@@ -41,7 +41,7 @@ class _StatsPage:
         for n in ("5", "10"):
             self.stats_top.append(n, f"Top {n}")
         self.stats_top.set_active_id("5")
-        self.stats_top.connect("changed", lambda _c: self.update_stats())
+        self.stats_top.connect("changed", lambda _c: self.refresh_stats())
         self.stats_search = Gtk.SearchEntry(placeholder_text="Find a site or app", width_chars=18)
         self.stats_search.connect("search-changed", lambda _e: self.refresh_stats())
         self.stats_block = Gtk.ComboBoxText()
@@ -187,8 +187,7 @@ class _StatsPage:
         dialog.destroy()
         if answer != Gtk.ResponseType.OK or stats_range_problem(*chosen, datetime.date.today()):
             return False
-        self.stats_range = chosen
-        self.stats_range_button.set_label(range_words(*chosen))
+        self.stats_range = chosen  # its words come with the read (apply_stats)
         return True
 
     def refresh_stats(self):
@@ -215,7 +214,8 @@ class _StatsPage:
                 if block in self.block_passwords:
                     secret = self.block_passwords[block] + "\n"
 
-        page_args = ["stats", "--json", *frame, *user, *filters]
+        top = ["--top", self.stats_top.get_active_id() or "5"] if hasattr(self, "stats_top") else []
+        page_args = ["stats", "--json", *frame, *top, *user, *filters]
         same = not filters and last == datetime.date.today()
 
         def work():
@@ -234,10 +234,13 @@ class _StatsPage:
         if page_ok is None:
             page_ok, page_output = ok, output
         data = json.loads(output)
-        self.stats_rows = data["rows"]
+        self.stats_rows, self.stats_today = data["rows"], data.get("today") or {}
         self.stats_on = data["enabled"]
         if page_ok:
-            self.stats_page_rows = json.loads(page_output)["rows"]
+            self.stats_page = json.loads(page_output)
+            self.stats_page_rows = self.stats_page["rows"]
+            if hasattr(self, "stats_range_button"):
+                self.stats_range_button.set_label(self.stats_page.get("frame_words") or "")
         elif "block password" in (page_output or "") and hasattr(self, "stats_block"):
             self.message("That block's sites and apps are behind its block password: open the block "
                          "and use Show contents… first.", Gtk.MessageType.INFO)
@@ -289,61 +292,50 @@ class _StatsPage:
         return out
 
     def update_stats(self):
+        """The page from the CLI's sums and words (`stats --json` kinds,
+        W60 (12)): tiles, the daily chart and the most used."""
         kind = "site" if self.kind_sites.get_active() else "blocked" if self.kind_blocked.get_active() else "app"
-        # §4.9: times blocked are counts, not seconds.
-        fmt = fmt_count if kind == "blocked" else fmt_spent
-        self.daily_chart.fmt = self.top_chart.fmt = fmt
-        first, last = self.stats_frame()
-        dates = [first + datetime.timedelta(days=n) for n in range((last - first).days + 1)]
-        days = len(dates)
-        per_day = {d.isoformat(): 0 for d in dates}
-        by_name = {d.isoformat(): {} for d in dates}
-        totals = {}
-        for row in self.stats_page_rows:
-            if row["kind"] != kind or row["day"] not in per_day:
-                continue
-            per_day[row["day"]] += row["seconds"]
-            by_name[row["day"]][row["name"]] = by_name[row["day"]].get(row["name"], 0) + row["seconds"]
-            totals[row["name"]] = totals.get(row["name"], 0) + row["seconds"]
-        total = sum(per_day.values())
-
+        k = (self.stats_page.get("kinds") or {}).get(kind)
         self.stats_off.set_visible(not self.stats_on)
         if not self.stats_on:
             self.stats_off.show_all()
-        self.tile_total.set_value(fmt(total))
-        self.tile_average.set_value(fmt(total // days))
-        self.tile_average.set_visible(days > 1)
+        if not k:
+            return
+        days = k["days"]
+        self.tile_total.set_value(k["total_words"])
+        self.tile_average.set_value(k["average_words"])
+        self.tile_average.set_visible(len(days) > 1)
         self.tile_count.get_children()[0].set_text(
             {"site": "Different websites", "app": "Different apps", "blocked": "Different sites blocked"}[kind])
-        self.tile_count.set_value(str(len(totals)))
-        self.daily_section.set_visible(days > 1)
+        self.tile_count.set_value(str(k["count"]))
+        self.daily_section.set_visible(len(days) > 1)
 
-        ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
-        top_n = int(self.stats_top.get_active_id() or 5)
-        top = ranked[:top_n]
-        # The chart: the top names, in at most seven colours, the rest Other.
-        named = [name for name, _v in top][:len(SERIES_LIGHT)]
+        # The chart: the CLI's series in their colours, the rest Other.
+        named = k.get("series") or []
         slots = self.assign_series(named)
         series = [(name, slots[name]) for name in named if slots[name] is not None]
         shown = {name for name, _slot in series}
         stacks = []
-        for d in dates:
-            day = by_name[d.isoformat()]
-            stack = {name: day.get(name, 0) for name in shown}
-            rest = sum(v for n, v in day.items() if n not in shown)
+        for day in days:
+            parts = day["parts"]
+            stack = {name: parts.get(name, 0) for name in shown}
+            rest = sum(v for n, v in parts.items() if n not in shown)
             if rest:
                 stack["Other"] = rest
             stacks.append(stack)
         if any("Other" in stack for stack in stacks):
             series.append(("Other", None))
-        self.daily_chart.set_stacks([(d, per_day[d.isoformat()]) for d in dates], stacks, series)
+        self.daily_chart.set_stacks([(datetime.date.fromisoformat(d["day"]), d["seconds"]) for d in days], stacks, series,
+                                    [d["tip"] for d in days], [d["label"] for d in days],
+                                    [(t["value"], t["words"]) for t in k["axis"]])
         self.daily_legend.set_series(series)
 
+        top = k["top"]
         self.top_title.set_markup(
             f"<span size='medium' weight='bold'>"
             f"{ {'site': 'Most used websites', 'app': 'Most used apps', 'blocked': 'Most blocked sites'}[kind] }</span>")
-        self.top_chart.colors = {name: slots.get(name) for name, _v in top}
-        self.top_chart.set_items(top)
+        self.top_chart.colors = {i["name"]: slots.get(i["name"]) for i in top}
+        self.top_chart.set_items([(i["name"], i["seconds"]) for i in top], [i["words"] for i in top], [i["tip"] for i in top])
         self.top_chart.set_visible(bool(top))
         self.top_empty.set_visible(not top)
 

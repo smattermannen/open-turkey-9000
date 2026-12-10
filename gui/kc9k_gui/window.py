@@ -24,6 +24,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         self.last_input = GLib.get_monotonic_time()  # for locking again when idle
         self.connect("event-after", self.note_input)
         self.stats_rows = self.stats_page_rows = []  # the dashboard's and the Statistics page's (filtered)
+        self.stats_today, self.stats_page = {}, {}  # their words (stats --json today, kinds)
         self.stats_on = True
 
         header = Gtk.HeaderBar(show_close_button=True, title="Killer Chicken 9000")

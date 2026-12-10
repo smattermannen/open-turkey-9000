@@ -435,17 +435,6 @@ def stats_range_problem(first, last, today):
     return None
 
 
-def range_words(first, last):
-    """A time frame in words: 2 – 16 Nov 2026, 28 Oct – 3 Nov 2026."""
-    if first == last:
-        return first.strftime("%-d %b %Y")
-    if first.year != last.year:
-        return f"{first.strftime('%-d %b %Y')} – {last.strftime('%-d %b %Y')}"
-    if first.month != last.month:
-        return f"{first.strftime('%-d %b')} – {last.strftime('%-d %b %Y')}"
-    return f"{first.day} – {last.strftime('%-d %b %Y')}"
-
-
 STATS_KEEP_DAYS = 365  # enforce.StatsKeepDays
 
 

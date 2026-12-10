@@ -73,7 +73,8 @@
   schedules' and modes' `summary` and `window_words`, browsers' `status`,
   setting locks' `parts`, `nepsis_words`/`nepsis_ladder`; the words both
   GUIs had (`TestGUIWords*`); hidden `gui-words` words a gui-state JSON
-  read on stdin, for the Windows fake (`TestGUIWordsOfAState`). Both GUIs
+  read on stdin, for the Windows fake (`TestGUIWordsOfAState`; `--stats`:
+  a `stats --json` output, notes/allowance.md). Both GUIs
   show them (Windows: notes/gui-windows.md); GTK passes `words_args` on
   every read and reads them with `words` and `pills_of`; its `schedule_summary` stays for the
   automation editor's unsaved windows; the smoke tests check the CLI's

@@ -13,8 +13,8 @@
 //                   and its answer passed on (W32: the same test against
 //                   the fake and the real CLI)
 //   KC9K_PARSE_EXE  a real kc9k.exe that reads the GUI's typed fields
-//                   (gui-parse, W60 (12)) and words gui-state.json
-//                   (gui-words); those calls aren't logged
+//                   (gui-parse, W60 (12)) and words gui-state.json and
+//                   stats.json (gui-words); those calls aren't logged
 // An answer with "delay_ms" waits that long first (a slow kc9k); one with
 // only "delay_ms" (no "output") then goes on as if it weren't there.
 using System.Text;
@@ -94,7 +94,15 @@ public static class FakeCli
                 if (rest.IndexOf(flag) is var i && i >= 0 && i + 1 < rest.Count) words.AddRange([flag, rest[i + 1]]);
             return RunReal(parser, [.. words], state, db: Path.Combine(dir, "parse.db"), log: false);
         }
-        if (rest.Count > 0 && rest[0] == "stats" && rest.Contains("--json")) return (0, StatsUpToToday(File.ReadAllText(Path.Combine(dir, "stats.json"))));
+        if (rest.Count > 0 && rest[0] == "stats" && rest.Contains("--json"))
+        {
+            var stats = StatsUpToToday(File.ReadAllText(Path.Combine(dir, "stats.json")));
+            // W60 (12): its sums and words are the CLI's, for the moved days.
+            if (Environment.GetEnvironmentVariable("KC9K_PARSE_EXE") is not { Length: > 0 } parser) return (0, stats);
+            string? Arg(string flag) => rest.IndexOf(flag) is var i && i >= 0 && i + 1 < rest.Count ? rest[i + 1] : null;
+            return RunReal(parser, ["gui-words", "--stats", "--top", Arg("--top") ?? "15"], InFrame(stats, Arg("--days"), Arg("--from"), Arg("--to")),
+                db: Path.Combine(dir, "parse.db"), log: false);
+        }
         if (rest.Count > 0 && rest[0] is "--version" or "version") return (0, "kc9k fake (windows/amd64)");
         // Other reads the GUI makes, each from its fixture.
         foreach (var (want, file) in new[] { (new[] { "circadian", "show", "--json" }, "circadian.json"),
@@ -117,6 +125,26 @@ public static class FakeCli
         foreach (var row in root["rows"]?.AsArray() ?? [])
             if (row?["day"]?.GetValue<string>() is { } v) row["day"] = Move(v);
         return root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// <summary>The time frame the GUI asked for (--days N, or --from and
+    /// --to), as `kc9k stats` would set it: its days are the ones worded.</summary>
+    static string InFrame(string json, string? days, string? from, string? to)
+    {
+        var root = JsonNode.Parse(json)!.AsObject();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        string Day(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (from is not null)
+        {
+            root["since"] = from;
+            root["until"] = to ?? Day(today);
+        }
+        else if (int.TryParse(days ?? "7", out var n))
+        {
+            root["since"] = Day(today.AddDays(-(n - 1)));
+            root["until"] = Day(today);
+        }
+        return root.ToJsonString();
     }
 
     static (int Code, string Output) RunReal(string exe, string[] args, string stdin, string? db = null, bool log = true)

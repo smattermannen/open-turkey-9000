@@ -168,13 +168,10 @@ public sealed class OverviewPage : IPage
 
     public void UpdateStats(StatsOutput stats)
     {
-        var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var rows = stats.Rows.Where(r => r.Day == today).ToList();
-        long sites = rows.Where(r => r.Kind == "site").Sum(r => r.Seconds), apps = rows.Where(r => r.Kind == "app").Sum(r => r.Seconds);
-        tileSites.Set(stats.Enabled ? Words.Spent(sites) : "off");
-        tileApps.Set(stats.Enabled ? Words.Spent(apps) : "off");
-        var items = rows.Where(r => r.Kind is "site" or "app").OrderByDescending(r => r.Seconds).Take(5)
-            .Select(r => (r.Name, r.Seconds)).ToList();
+        // Today's words from the CLI (stats --json today, W60 (12)).
+        tileSites.Set(stats.Enabled ? stats.Today.SitesWords : "off");
+        tileApps.Set(stats.Enabled ? stats.Today.AppsWords : "off");
+        var items = stats.Today.Top;
         top.SetItems(items);
         top.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         topEmpty.Visibility = items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;

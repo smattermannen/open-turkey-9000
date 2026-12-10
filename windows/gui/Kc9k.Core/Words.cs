@@ -102,14 +102,6 @@ public static class Words
         return h != 0 ? $"{h} h {rest / 60} min" : $"{Math.Max(rest / 60, 1)} min";
     }
 
-    /// <summary>Time spent: '45s', '12m', '3h 04m'.</summary>
-    public static string Spent(long seconds)
-    {
-        if (seconds < 60) return $"{seconds}s";
-        if (seconds < 3600) return $"{seconds / 60}m";
-        return $"{seconds / 3600}h {seconds % 3600 / 60:00}m";
-    }
-
     /// <summary>A length for reading: '69 days 10 hours 40 minutes', '1 hour', '45 seconds'.</summary>
     public static string Duration(long seconds)
     {
@@ -185,15 +177,6 @@ public static class Words
     }
 
     static string D(DateOnly d, string format) => d.ToString(format, CultureInfo.InvariantCulture);
-
-    /// <summary>A time frame in words: 2 – 16 Nov 2026, 28 Oct – 3 Nov 2026.</summary>
-    public static string Range(DateOnly first, DateOnly last)
-    {
-        if (first == last) return D(first, "d MMM yyyy");
-        if (first.Year != last.Year) return $"{D(first, "d MMM yyyy")} – {D(last, "d MMM yyyy")}";
-        if (first.Month != last.Month) return $"{D(first, "d MMM")} – {D(last, "d MMM yyyy")}";
-        return $"{first.Day} – {D(last, "d MMM yyyy")}";
-    }
 
     public const int StatsKeepDays = 365; // enforce.StatsKeepDays
 

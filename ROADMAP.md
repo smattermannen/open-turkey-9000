@@ -349,8 +349,12 @@ items §3.1.
       `browser_status` gone); the Windows GUI too (`Words.cs`'
       `BlockPills`, `LockState`, `Breaks`, `BlockSummary`, `Nepsis`,
       `LadderPosition`, `BrowserStatus`, `SettingLockParts` gone; its
-      fake has a real kc9k word the state, `gui-words`). Left: `stats
-      --json`'s words.
+      fake has a real kc9k word the state, `gui-words`); `stats --json`
+      carries the statistics' sums and words (`cli/statswords.go`; GTK's
+      `fmt_spent`, `fmt_count`, `nice_step`, `range_words` and
+      `Words.Spent`, `Words.Range` gone). Left: the time frame dialog's
+      check and day count (`stats_range_problem`,
+      `Words.StatsRangeProblem`) are the GUIs' own.
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.
   Done when: each step has Go tests (fakes for group membership, user

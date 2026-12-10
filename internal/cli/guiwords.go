@@ -12,8 +12,10 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/smattermannen/kc9k/internal/db"
+	"github.com/smattermannen/kc9k/internal/enforce"
 	"github.com/spf13/cobra"
 )
 
@@ -612,15 +614,27 @@ func (c wordClock) windowsWords(windows []guiWin) []string {
 	return out
 }
 
-// guiWordsCmd words a state as gui-state does, read from standard input:
-// the Windows GUI's fake kc9k words the states its tests change with it
-// (W60 (12)), so those tests show the CLI's words, not copies of them.
+// guiWordsCmd words a state as gui-state does, read from standard input
+// (with --stats, a `stats --json` output as it words one): the Windows
+// GUI's fake kc9k words its fixtures and the states its tests change with
+// it (W60 (12)), so those tests show the CLI's words, not copies of them.
 var guiWordsCmd = &cobra.Command{
 	Use:    "gui-words",
 	Short:  "Internal: word a gui-state JSON read on stdin (for the GUIs' test fakes)",
 	Hidden: true,
 	Args:   cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		out := json.NewEncoder(cmd.OutOrStdout())
+		out.SetEscapeHTML(false)
+		if stats, _ := cmd.Flags().GetBool("stats"); stats {
+			var s statsOutput
+			if err := json.NewDecoder(stdinLines).Decode(&s); err != nil {
+				return fmt.Errorf("gui-words --stats reads a stats --json output: %w", err)
+			}
+			top, _ := cmd.Flags().GetInt("top")
+			s.statsWords = wordStats(s.Rows, s.Since, s.Until, top, enforce.Day(time.Now()))
+			return out.Encode(s)
+		}
 		c, err := wordClockFlags(cmd)
 		if err != nil {
 			return err
@@ -630,14 +644,14 @@ var guiWordsCmd = &cobra.Command{
 			return fmt.Errorf("gui-words reads a gui-state JSON: %w", err)
 		}
 		state.addWords(c)
-		out := json.NewEncoder(cmd.OutOrStdout())
-		out.SetEscapeHTML(false)
 		return out.Encode(state)
 	},
 }
 
 func init() {
 	addWordClockFlags(guiWordsCmd)
+	guiWordsCmd.Flags().Bool("stats", false, "Word a stats --json output instead")
+	guiWordsCmd.Flags().Int("top", 15, "With --stats: the top lists' length")
 	accessExempt = append(accessExempt, "gui-words")
 	rootCmd.AddCommand(guiWordsCmd)
 }

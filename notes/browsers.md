@@ -64,8 +64,8 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
   `/etc/apt/keyrings/google-chrome.asc`, amd64 only). Firefox needs signed
   extensions; Brave/Edge/Opera/Vivaldi not set up. gui-state/`browsers`
   `waiting` (2.12): what a found browser waits for before it can get the
-  extension (`chrome-web-store`, `mozilla-signature`); GTK says so
-  (`browser_status`), no Install button for a waiting one.
+  extension (`chrome-web-store`, `mozilla-signature`); the GUIs show the
+  CLI's `status` (notes/gui.md), no Install button for a waiting one.
 - Mozilla-signed copy (`webext/signed.go`, 2.12, SPEC §7): a file
   `webext/signed/kc9k-<version>.xpi` carrying `META-INF/mozilla.rsa` and
   exactly the embedded files is installed instead of the packed `.xpi`

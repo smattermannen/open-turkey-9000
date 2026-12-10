@@ -27,8 +27,8 @@
   (`enter_presses_ok`): OK/Accept/Yes/Apply is the default response and
   entries activate it, so Enter presses OK (A15, `ci/gui_enter_smoke.py`).
 - Blocks page (§4.2): `blocks_stack` "cards" (`update_block_cards`,
-  `block_card`: name, switch, Continuous/Automated, `breaks_words`,
-  `lock_words`), "detail" (`open_block(name, tab)`; top fixed, only tabs
+  `block_card`: name, switch, Continuous/Automated, the block's `words`
+  `breaks` and `lock`), "detail" (`open_block(name, tab)`; top fixed, only tabs
   scroll in `detail_scroll`), "mode" (`open_mode`, `update_mode_view`).
   Modes above blocks (`mode_card`, drop target `BLOCK_TARGET`; drag a
   card's title, or ⋯ "Move to the mode"); a block in a mode greys
@@ -36,7 +36,7 @@
   sidebar Schedules (`build_schedules_page`) and Places
   (`build_places_page`).
 - Design layer (R-GUI-3, `APP_CSS`): `page_header`, `section` (card;
-  `help=` → ? popover), `card`, `pill`/`block_pills`, `flow_row` (into a
+  `help=` → ? popover), `card`, `pill`/`pill_row` (`pills_of`), `flow_row` (into a
   `WrapBox`: laid out like words). `WrapBox` is a `Gtk.Fixed` overriding
   only size vfuncs: never write a container in Python (`do_forall`): GTK
   calls it on a finalized wrapper and spins.
@@ -72,8 +72,10 @@
   `summary`, `nepsis` with its count while active, `ladder`, `windows`),
   schedules' and modes' `summary` and `window_words`, browsers' `status`,
   setting locks' `parts`, `nepsis_words`/`nepsis_ladder`; the words both
-  GUIs had (`TestGUIWords*`). The GUIs don't read them yet (ROADMAP W60
-  (12)).
+  GUIs had (`TestGUIWords*`). GTK shows them (`words_args` on every
+  read, `words`, `pills_of`); its `schedule_summary` stays for the
+  automation editor's unsaved windows; the smoke tests check the CLI's
+  words are shown.
 - Locks: Start runs `kc9k start` at once (`start_block`, D2); once on, Add
   locks… (`add_locks`). Lock state follows unlock order (`lock_order`,
   R-LOCK-6): cards name the next lock to unlock, pills in that order;

@@ -76,7 +76,7 @@ class _SchedulesPlacesPages:
         if name == self.shown_schedule:
             top.pack_end(pill("Shown below", "on"), False, False, 0)
         used = (sc.get("blocks") or []) + [f"mode {m}" for m in sc.get("modes") or []]
-        lines = [dim(schedule_summary(sc.get("windows") or [])),
+        lines = [dim(sc.get("summary") or ""),
                  dim("Used by " + ", ".join(used) if used else "Not used yet")]
         return card(top, *lines, spacing=4)
 

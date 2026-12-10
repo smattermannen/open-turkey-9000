@@ -225,7 +225,7 @@ class _BlockActions:
         if not password:
             return
         args = ["--reveal", name]
-        ok, output = cli_with_access(list(self.access_passwords), ["gui-state", *args], password + "\n")
+        ok, output = cli_with_access(list(self.access_passwords), ["gui-state", *words_args(), *args], password + "\n")
         try:
             hidden = ok and next(b for b in json.loads(output)["blocks"] if b["name"] == name).get("hidden")
         except (ValueError, StopIteration, KeyError):

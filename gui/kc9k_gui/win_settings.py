@@ -472,7 +472,7 @@ class _SettingsPages:
         return ["browser", "unlock", name] if verb == "unlock" else ["browser", name, verb]
 
     def setting_locked(self, name):
-        return bool(describe_setting_lock(self.setting_lock_info(name)))
+        return bool(self.setting_lock_info(name).get("parts"))
 
     def build_hotkeys_page(self):
         """§4.13 (owner 2026-11-17): hotkeys on their own page: what each
@@ -826,7 +826,7 @@ class _SettingsPages:
     def update_settings(self):
         self.update_wallpaper_default()
         lock = self.state.get("nepsis_lock", {})
-        text = describe_nepsis(self.state.get("nepsis"), self.state.get("nepsis_count"))
+        text = self.state.get("nepsis_words") or ""
         if lock.get("lock_seconds"):
             text += f" Locked for {fmt_seconds(lock['lock_seconds'])}."
         self.nepsis_label.set_text(text)
@@ -845,7 +845,7 @@ class _SettingsPages:
             self.notice_advance.set_text(",".join(str(m) for m in notices.get("advance") or [5]))
         for name, (label, unlock) in self.setting_locks.items():
             info = self.setting_lock_info(name)
-            parts = describe_setting_lock(info)
+            parts = info.get("parts") or []
             text = "Locked: " + ", ".join(parts) if parts else ""
             if info.get("relock_in"):
                 # Unlocked with re-lock: on again by itself unless turned off.
@@ -917,7 +917,7 @@ class _SettingsPages:
                 row.show_all()
                 self.browser_rows[b["id"]] = (status, install)
             status, install = self.browser_rows[b["id"]]
-            status.set_text(browser_status(b))
+            status.set_text(b.get("status") or "")
             install.set_visible(not b.get("installed") and not b.get("waiting"))  # KC9K installs only ready ones
         any_installed = any(b.get("installed") for b in browsers)
         if any_installed:

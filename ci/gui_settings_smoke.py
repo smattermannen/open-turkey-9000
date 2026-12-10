@@ -98,10 +98,11 @@ for b in win.state["browsers"]:
 waits = {b["id"]: b.get("waiting") for b in win.state["browsers"]}
 check(waits.get("edge") == "chrome-web-store" and waits.get("firefox") in ("mozilla-signature", None),
       f"Edge and Firefox wait: {waits}")
-check("Mozilla's signature" in gui.browser_status({"found": True, "waiting": "mozilla-signature"}),
-      "a found Firefox says what it waits for")
-check(gui.browser_status({"installed": True, "checkin_seconds": 5}) == "Installed. Extension working.", "fresh check-in")
-check("not seen" in gui.browser_status({"installed": True, "checkin_seconds": -1}), "never checked in")
+# W60 (12): each line is the CLI's (gui-state's status; its wording is
+# TestGUIWordsBrowsersAndSettingLocks').
+for b in win.state["browsers"]:
+    check(win.browser_rows[b["id"]][0].get_text() == b["status"] and b["status"],
+          f"{b['name']} shows the CLI's line: {b['status']}")
 # A fresh setup: only what KC9K always did is on (§4.10, 2026-11-21 By Opus).
 check(win.tamper_summary.get_text() == "On: Close browsers if the extension stops; Block inactive tabs; Block embedded content",
       "tamper summary of a fresh setup: " + win.tamper_summary.get_text())

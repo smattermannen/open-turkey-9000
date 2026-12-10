@@ -59,11 +59,11 @@ class _ModesAndBlockView:
         top.pack_end(state, False, False, 0)
         if mode.get("freeze"):
             what = ("No scheduled freezes: switched on with an end time" if mode.get("continuous") else
-                    "Scheduled: " + schedule_summary(mode.get("windows") or []).split(" · ")[0])
+                    "Scheduled: " + (mode.get("summary") or "").split(" · ")[0])
         elif mode.get("monk"):
             what = ("No windows or places: on until switched off" if mode.get("continuous") else
-                    "Automated: " + (", ".join(mode.get("schedules") or []) or schedule_summary(mode.get("windows") or [])
-                                     .split(" · ")[0] or "") + (" · at " + ", ".join(mode["places"]) if mode.get("places") else ""))
+                    "Automated: " + (", ".join(mode.get("schedules") or []) or (mode.get("summary") or "")
+                                     .split(" · ")[0]) + (" · at " + ", ".join(mode["places"]) if mode.get("places") else ""))
         else:
             what = ("Continuous" if mode.get("continuous") else "Automated") + " · " + (
                 f"{len(blocks)} {'block' if len(blocks) == 1 else 'blocks'}: {', '.join(blocks)}" if blocks else
@@ -807,10 +807,10 @@ class _ModesAndBlockView:
         self.title_label.set_text(block["name"])
         for child in self.status_pills.get_children():
             self.status_pills.remove(child)
-        for text, kind in block_pills(block):
+        for text, kind in pills_of(block):
             self.status_pills.pack_start(pill(text, kind), False, False, 0)
         self.status_pills.show_all()
-        self.status_label.set_text(block_summary(block))
+        self.status_label.set_text(words(block, "summary"))
         users = block.get("users") or []
         self.users_button.set_label("Users: " + (", ".join(users) if users else "all"))
         self.users_button.set_visible(len(self.state.get("accounts") or []) > 1 or bool(users))
@@ -937,8 +937,7 @@ class _ModesAndBlockView:
             + (f" · sessions {block.get('quota_sessions_used', 0)} of {block['quota_sessions']}"
                if block.get("quota_sessions") else "")
             + (" · session open" if block["quota_open"] else "") if limit else "No allowance set.")
-        self.block_nepsis_label.set_text(describe_nepsis(block.get("nepsis"), block.get("nepsis_count")
-                                                         if block["active"] else None))
+        self.block_nepsis_label.set_text(words(block, "nepsis"))
         self.block_nepsis_off_button.set_visible(bool((block.get("nepsis") or {}).get("steps")))
         # §4.3: settings of these two tabs kept in the draft until Save edits.
         kept = block.get("draft_kept") or []

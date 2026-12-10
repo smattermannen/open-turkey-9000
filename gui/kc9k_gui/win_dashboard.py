@@ -174,7 +174,7 @@ class _DashboardPage:
             if extra:
                 texts.pack_start(dim(" · ".join(extra)), False, False, 0)
             inner.pack_start(texts, True, True, 0)
-            pills = pill_row(block_pills(block))
+            pills = pill_row(pills_of(block))
             pills.set_valign(Gtk.Align.CENTER)
             inner.pack_end(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU), False, False, 0)
             inner.pack_end(pills, False, False, 0)

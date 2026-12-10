@@ -139,7 +139,11 @@ check(not win.mode_switch.get_sensitive() and "Mode action" in win.mode_status.g
 # Ladder steps describe both.
 step = {"count": 3, "minutes": 10, "actions": [{"action": "mode", "param": "Work", "minutes": 60},
                                                 {"action": "custom", "param": '[{"open": "https://example.org"}]'}]}
-words = gui.describe_step(step)
+# W60 (12): the CLI words it (gui-state's nepsis_words); the page shows that.
+r = cli("nepsis", "set", "--step-json", json.dumps(step), "--no-confirm-ok")
+check(r.returncode == 0, "nepsis set: %s" % r.stderr.strip())
+settle(); win.update_settings()
+words = win.nepsis_label.get_text()
 check("run Work, locked, for 1 h" in words and "open https://example.org" in words, "a step: %s" % words)
 check(not [m for m in msgs if m.startswith("Error")], "no errors: %s" % msgs)
 win.destroy()

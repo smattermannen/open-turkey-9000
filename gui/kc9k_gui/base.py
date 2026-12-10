@@ -259,40 +259,6 @@ TIMED = {"lock-screen": True, "logout": False, "shutdown": False, "monk": True, 
 NEPSIS_MAX_COUNT = 1000  # db.MaxNepsisCount
 
 
-def describe_step(step):
-    actions = []
-    for action in step["actions"]:
-        if action["action"] == "mode":
-            text = f"run {action.get('param', '')}, locked, for {fmt_minutes(action.get('minutes', 0))}"
-        elif action["action"] == "custom":
-            try:
-                text = "; ".join(f"{list(i)[0]} {list(i.values())[0]}" for i in json.loads(action.get("param") or "[]"))
-            except (ValueError, IndexError, AttributeError):
-                text = "a custom action"
-        else:
-            text = dict(CONSEQUENCES).get(action["action"], action["action"]).lower()
-            if action.get("minutes"):
-                text += f" for {fmt_minutes(action['minutes'])}"
-        actions.append(text)
-    return f"{step['count']} stopped things within {fmt_minutes(step['minutes'])}: {', '.join(actions)}."
-
-
-def describe_nepsis(nepsis, count=None):
-    """A bypass prevention setting in words: one line per step of its ladder."""
-    steps = (nepsis or {}).get("steps") or []
-    if not steps:
-        return "Off."
-    if len(steps) == 1:
-        text = describe_step(steps[0])
-    else:
-        text = "\n".join(f"Step {n}: {describe_step(step)}" for n, step in enumerate(steps, start=1))
-    quiet = (nepsis or {}).get("quiet_minutes")
-    if quiet and len(steps) > 1:
-        text += f"\nFalls back a step after {fmt_minutes(quiet)} without tripping."
-    if count is not None:
-        text += f" {count} so far."
-    return text
-
 # Where a list looks.
 # A list's scope boxes (SPEC §3.2).
 LIST_PLACES = (
@@ -307,46 +273,6 @@ AD_PLACE = ("ads", "Ads")
 
 
 # Helpers -----------------------------------------------------------------
-
-def describe_setting_lock(info):
-    """The parts of a setting lock that hold, as words."""
-    parts = []
-    if info.get("lock_seconds"):
-        parts.append(f"for {fmt_seconds(info['lock_seconds'])}")
-    if info.get("restart_locked"):
-        parts.append("until restart")
-    if info.get("char_locked"):
-        parts.append("text lock")
-    if info.get("password_locked"):
-        parts.append("password")
-    if info.get("timer_after"):
-        parts.append(f"timer {fmt_seconds(info['timer_after'])} after the locks before it")
-    if info.get("relock") and (info.get("char_locked") or info.get("password_locked")):
-        parts.append(f"re-lock {fmt_seconds(info['relock'])} after unlocking")
-    if len(info.get("lock_order") or []) > 1:
-        parts.append("unlock order: " + " → ".join(LOCK_KIND_NAMES.get(k, k) for k in info["lock_order"]))
-    return parts
-
-
-def browser_status(browser):
-    """A supported browser's line in the Browsers list (gui-state 'browsers')."""
-    waiting = {"chrome-web-store": "the extension's Chrome Web Store listing",
-               "mozilla-signature": "Mozilla's signature on the extension"}.get(browser.get("waiting") or "")
-    if waiting and browser.get("found"):
-        return f"Installed. Gets the extension once there is {waiting}; until then it is closed as a browser without it."
-    if waiting:
-        return f"Not installed. Supported once there is {waiting}."
-    if not browser.get("installed"):
-        return "Not installed."
-    seconds = browser.get("checkin_seconds", -1)
-    if seconds < 0:
-        return "Installed. Extension not seen yet: open it once."
-    if seconds < 120:
-        return "Installed. Extension working."
-    if seconds < 2 * 86400:
-        return f"Installed. Extension last seen {fmt_seconds(seconds)} ago."
-    return f"Installed. Extension last seen {seconds // 86400} days ago."
-
 
 def fmt_seconds(seconds):
     """A remaining time, rounded to minutes: '69 days 10 h', '2 h 5 min',
@@ -416,6 +342,22 @@ def parse_clock(text, end=False):
     None."""
     answer = gui_parse({"kind": "end" if end else "time", "text": text or ""})[0]
     return None if answer.get("problem") else answer.get("value", 0)
+
+
+def words_args():
+    """gui-state words its sentences by the clock and first weekday shown
+    (W60 (12): the CLI words them, R-GUI-1)."""
+    return ["--clock", "24" if CLOCK_24 else "12", "--first-day", "sunday" if FIRST_DAY == 6 else "monday"]
+
+
+def words(item, key):
+    """A sentence gui-state worded for a block ('words')."""
+    return (item.get("words") or {}).get(key) or ""
+
+
+def pills_of(block):
+    """A block's pills as gui-state words them: (text, kind)."""
+    return [(p["text"], p["kind"]) for p in (block.get("words") or {}).get("pills") or []]
 
 
 def cli_with_access(passwords, args, secret=None, timeout=120):
@@ -622,46 +564,6 @@ def page_header(box, title, subtitle="", help=None):
     return head
 
 
-def block_pills(block):
-    """A block's state as pills: on/off, enabled/lifted, and each lock with
-    its time (R-GUI-3: lock state shown where the block appears)."""
-    out = []
-    if not block["active"]:
-        out.append(("Off", "off"))
-    elif block.get("enabled"):
-        out.append(("On", "on"))
-    else:
-        out.append(("Lifted now", "lifted"))
-    locks = []  # (kind, pill)
-    if block.get("lock_seconds"):
-        locks.append(("timer", (f"Locked {fmt_seconds(block['lock_seconds'])}", "locked")))
-    if block.get("char_locked"):
-        locks.append(("text", ("Text lock", "locked")))
-    if block.get("password_locked"):
-        locks.append(("password", ("Password lock", "locked")))
-    if block.get("restart_locked"):
-        locks.append(("restart", ("Until restart", "locked")))
-    if block.get("delay_left"):
-        locks.append(("delay", (f"Unlocks in {fmt_seconds(block['delay_left'])}", "warn")))
-    elif block.get("delay_seconds"):
-        locks.append(("delay", (f"Delay {fmt_seconds(block['delay_seconds'])}", "locked")))
-    if block.get("timer_after"):
-        locks.append(("timer", (f"Then locked {fmt_seconds(block['timer_after'])}", "locked")))
-    if block.get("range_lock"):
-        locks.append(("range", (f"Range {block['range_lock']}", "locked" if block.get("range_on") else "off")))
-    # R-LOCK-6: in the order they are unlocked; locks not in it (off now) last.
-    order = block.get("lock_order") or []
-    locks.sort(key=lambda kp: order.index(kp[0]) if kp[0] in order else len(order))
-    out += [p for _k, p in locks]
-    if block.get("schedule_lock"):
-        out.append(("Schedule lock", "locked"))
-    if block.get("paused_seconds"):
-        out.append((f"Break {fmt_seconds(block['paused_seconds'])}", "lifted"))
-    if block.get("quota_open"):
-        out.append(("Allowance session", "lifted"))
-    return out
-
-
 def pill_row(pills):
     row = Gtk.Box(spacing=6)
     for text, kind in pills:
@@ -677,10 +579,6 @@ def page_box():
     return scroll, box
 
 
-LOCK_KIND_NAMES = {"timer": "timer lock", "text": "text lock", "password": "password lock",
-                   "restart": "restart lock", "delay": "delay lock", "range": "range lock"}
-
-
 NOTICE_KINDS = (
     ("window-start", "A window opens"),
     ("window-end", "A window closes"),
@@ -689,89 +587,6 @@ NOTICE_KINDS = (
     ("allowance", "An allowance runs out"),
     ("app-blocked", "A blocked app was closed"),
 )
-
-
-def breaks_words(block):
-    """What breaks a block allows, in short (§4.2 block list)."""
-    parts = []
-    if block.get("break_allowance"):
-        per = block.get("break_per") or 3600
-        every = "hour" if per == 3600 else f"{per // 3600} hours" if per % 3600 == 0 else fmt_seconds(per)
-        parts.append(f"{fmt_seconds(block['break_allowance'])} every {every}")
-    if block.get("relock"):
-        parts.append("on unlocking")
-    if block.get("delay_break"):
-        parts.append("after a wait")
-    if block.get("pomodoro_on"):
-        parts.append("Pomodoro")
-    if block.get("quota_limit"):
-        parts.append("allowance")
-    return "Breaks: " + ", ".join(parts) if parts else "No breaks"
-
-
-CARD_LOCK_WORDS = {"text": "text lock", "password": "password", "restart": "until restart",
-                   "range": "range lock", "delay": "delay lock", "timer": "timer lock"}
-
-
-def lock_words(block):
-    """A block's lock state, in short (§4.2 block list): the lock unlocked
-    next (R-LOCK-6), the first of its unlock order."""
-    if not block.get("held"):
-        return "Unlocked"
-    first = (block.get("lock_order") or [None])[0]
-    if block.get("lock_seconds") and first in (None, "timer"):
-        return f"Locked, {fmt_seconds(block['lock_seconds'])} left"
-    if first in CARD_LOCK_WORDS:
-        return f"Locked: {CARD_LOCK_WORDS[first]}"
-    for key, words in (("char_locked", "text lock"), ("password_locked", "password"),
-                       ("restart_locked", "until restart"), ("range_lock", "range lock")):
-        if block.get(key):
-            return f"Locked: {words}"
-    return "Locked"
-
-
-def block_summary(block):
-    """One line describing a block's state and locks."""
-    # §3.3: active (switched on) and enabled (enforcing now) or lifted.
-    parts = [("Active, enabled" if block.get("enabled") else "Active, lifted") if block["active"] else "Inactive"]
-    if block["lock_seconds"]:
-        parts.append(f"timer lock, {fmt_seconds(block['lock_seconds'])} left")
-    if block["char_locked"]:
-        parts.append("text lock")
-    if block["password_locked"]:
-        parts.append("password-locked")
-    if block["restart_locked"]:
-        parts.append("on until restart")
-    if block["stop_seconds"]:
-        parts.append(f"stops in {fmt_seconds(block['stop_seconds'])}")
-    if block.get("delay_left"):
-        parts.append(f"delay lock unlocks in {fmt_seconds(block['delay_left'])}")
-    elif block["delay_seconds"]:
-        parts.append(f"delay lock of {fmt_seconds(block['delay_seconds'])}")
-    if block.get("timer_after"):
-        parts.append(f"timer lock of {fmt_seconds(block['timer_after'])} after the locks before it")
-    if block.get("range_lock"):
-        parts.append(f"range lock {block['range_lock']} ({'on' if block.get('range_on') else 'off'} now)")
-    if len(block.get("lock_order") or []) > 1:
-        # R-LOCK-6: unlocked one at a time in this order.
-        parts.append("unlock order: " + " → ".join(LOCK_KIND_NAMES.get(k, k) for k in block["lock_order"]))
-    if block["pomodoro_on"]:
-        parts.append(f"Pomodoro {block['pomodoro_on'] // 60}+{block['pomodoro_off'] // 60} min")
-    if block.get("paused_seconds"):
-        parts.append(f"on a break for {fmt_seconds(block['paused_seconds'])}")
-    if block["on_break"]:
-        parts.append("on a break")
-    if block["scheduled"]:
-        parts.append("automated")  # §3.3: windows or places switch it
-    if block.get("lifted"):
-        parts.append("lifted by its automation now")
-    if block.get("today_windows"):
-        parts.append("today: " + ", ".join(block["today_windows"]))
-    if block["quota_limit"]:
-        parts.append(f"allowance {block['quota_used'] // 60} of {block['quota_limit'] // 60} min")
-    if block["quota_open"]:
-        parts.append("allowance session open")
-    return " · ".join(parts)
 
 
 def theme_colors(widget):

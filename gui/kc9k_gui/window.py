@@ -645,7 +645,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         reveal = dict(self.block_passwords)
 
         def work():
-            args = ["gui-state"]
+            args = ["gui-state", *words_args()]
             for name in reveal:
                 args += ["--reveal", name]
             ok, output = cli_with_access(passwords, args, "".join(p + "\n" for p in reveal.values()) or None)
@@ -799,7 +799,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         if password in self.access_passwords:
             return True
         passwords = self.access_passwords + [password]
-        ok, output = cli_with_access(passwords, ["gui-state"])
+        ok, output = cli_with_access(passwords, ["gui-state", *words_args()])
         if not ok:
             return False
         if len(passwords) - 1 in (json.loads(output).get("access_unused") or []):

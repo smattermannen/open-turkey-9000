@@ -484,7 +484,7 @@ class _BlocksPage:
         automated, its breaks, its locks; above them one card per mode."""
         blocks = [b for b in self.state.get("blocks", []) if not b.get("draft_of")]
         modes = self.state.get("modes") or []
-        shown = [(b["name"], b["active"], b.get("held"), b.get("continuous"), breaks_words(b), lock_words(b),
+        shown = [(b["name"], b["active"], b.get("held"), b.get("continuous"), words(b, "breaks"), words(b, "lock"),
                   b.get("enabled"), b.get("mode"), b.get("draft")) for b in blocks] + [json.dumps(modes, sort_keys=True)]
         if self.blocks_stack.get_visible_child_name() == "mode":
             self.update_mode_view()
@@ -548,9 +548,9 @@ class _BlocksPage:
                               f"Automated by '{block['mode']}'" if block.get("mode") else
                               "What switches it by itself: schedule and places",
                               lambda: self.open_automation(name)), False, False, 0)
-        links.set_center_widget(link(breaks_words(block), "preferences-system-time-symbolic", "Its breaks",
+        links.set_center_widget(link(words(block, "breaks"), "preferences-system-time-symbolic", "Its breaks",
                                      lambda: self.open_block(name, "Breaks & allowance")))
-        links.pack_end(link(lock_words(block), "changes-prevent-symbolic" if block.get("held") else
+        links.pack_end(link(words(block, "lock"), "changes-prevent-symbolic" if block.get("held") else
                             "changes-allow-symbolic", "Unlock it" if block.get("held") else "Add locks",
                             lambda: self.card_locks(name)), False, False, 0)
         # §4.2 (owner 2026-11-17): dragged onto a mode it goes in; nothing

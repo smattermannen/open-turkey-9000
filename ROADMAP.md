@@ -344,12 +344,12 @@ items §3.1.
       `redraw_everything`). `gui-state --clock --first-day` carries the
       sentences (`cli/guiwords.go`: block pills, lock, breaks, summary,
       bypass prevention and ladder, windows, schedule and mode summaries,
-      browser status, setting lock parts). Left: both GUIs show them
+      browser status, setting lock parts); GTK shows them (`block_pills`,
+      `lock_words`, `breaks_words`, `block_summary`, `describe_nepsis`,
+      `browser_status` gone). Left: the Windows GUI shows them
       (`Words.cs`' `BlockPills`, `LockState`, `Breaks`, `BlockSummary`,
-      `ScheduleSummary`, `WindowWords`, `Nepsis`, `LadderPosition`,
-      `BrowserStatus`, `SettingLockParts` and GTK's `block_pills`,
-      `lock_words`, `breaks_words`, `block_summary`, `schedule_summary`
-      go; the Windows fake's fixtures from the real CLI again); `stats
+      `Nepsis`, `LadderPosition`, `BrowserStatus`, `SettingLockParts`
+      go; the fake's fixtures from the real CLI again); `stats
       --json`'s words.
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.

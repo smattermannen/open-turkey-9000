@@ -295,7 +295,7 @@ public sealed class SettingsPage : IPage
         _ => verb == "unlock" ? ["browser", "unlock", name] : ["browser", name, verb],
     };
 
-    bool SettingLocked(string name) => Words.SettingLockParts(LockInfo(name)).Count > 0;
+    bool SettingLocked(string name) => LockInfo(name).Parts.Count > 0;
 
     public async Task LockSetting(string name, string title)
     {
@@ -350,7 +350,7 @@ public sealed class SettingsPage : IPage
             foreach (var (name, (status, unlock)) in settingLocks)
             {
                 var info = LockInfo(name);
-                var parts = Words.SettingLockParts(info);
+                var parts = info.Parts;
                 var text = parts.Count > 0 ? "Locked: " + string.Join(", ", parts) : "";
                 if (info.RelockIn > 0) text = (text.Length > 0 ? text + "; " : "") + $"unlocked, locks on again in {Words.Seconds(info.RelockIn)}";
                 status.Text = text.Length > 0 ? text : name == "unsupported-browsers" ? "not locked" : "";
@@ -365,7 +365,7 @@ public sealed class SettingsPage : IPage
             var on = Tables.Tamper.Where(t => Tables.TamperValue(s, t.Key)).Select(t => t.Title).ToList();
             tamperSummary.Text = on.Count > 0 ? "On: " + string.Join("; ", on) : "All off.";
             UpdateBrowsers(s);
-            var nep = Words.Nepsis(s.Nepsis, s.NepsisCount);
+            var nep = s.NepsisWords;
             if (s.NepsisLock.LockSeconds > 0) nep += $" Locked for {Words.Seconds(s.NepsisLock.LockSeconds)}.";
             nepsisLabel.Text = nep;
             nepsisOff.Visibility = s.Nepsis.IsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -413,7 +413,7 @@ public sealed class SettingsPage : IPage
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(Ui.Strong(b.Name));
-            var status = Ui.Dim(Words.BrowserStatus(b));
+            var status = Ui.Dim(b.Status);
             Grid.SetColumn(status, 1);
             g.Children.Add(status);
             if (!b.Installed && !b.Found)

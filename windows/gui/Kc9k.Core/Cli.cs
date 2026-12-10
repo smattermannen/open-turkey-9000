@@ -193,10 +193,11 @@ public sealed class CliSession(ICliProcess process)
         return Process.RunAsync(a, s, timeout);
     }
 
-    /// <summary>`kc9k gui-state`, with the block passwords typed (--reveal).</summary>
+    /// <summary>`kc9k gui-state`, worded on the GUI's clock (W60 (12)), with
+    /// the block passwords typed (--reveal).</summary>
     public async Task<(GuiState? State, string Json, CliResult Result)> ReadStateAsync()
     {
-        var args = new List<string> { "gui-state" };
+        var args = new List<string> { "gui-state", "--clock", Clock.Use24 ? "24" : "12", "--first-day", Clock.FirstDay == 6 ? "sunday" : "monday" };
         var secret = new StringBuilder();
         var sent = BlockPasswords.ToList();
         foreach (var (block, password) in sent)

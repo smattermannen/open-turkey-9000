@@ -207,150 +207,6 @@ public static class Words
         return null;
     }
 
-    public static readonly Dictionary<string, string> LockKindNames = new()
-    {
-        ["timer"] = "timer lock", ["text"] = "text lock", ["password"] = "password lock",
-        ["restart"] = "restart lock", ["delay"] = "delay lock", ["range"] = "range lock",
-    };
-
-    static readonly Dictionary<string, string> CardLockWords = new()
-    {
-        ["text"] = "text lock", ["password"] = "password", ["restart"] = "until restart",
-        ["range"] = "range lock", ["delay"] = "delay lock", ["timer"] = "timer lock",
-    };
-
-    static string KindName(string k) => LockKindNames.TryGetValue(k, out var n) ? n : k;
-
-    /// <summary>A block's state as pills (on/off, enabled/lifted, each lock with its time).</summary>
-    public static List<Pill> BlockPills(Block b)
-    {
-        var output = new List<Pill>();
-        if (!b.Active) output.Add(new("Off", PillKind.Off));
-        else if (b.Enabled) output.Add(new("On", PillKind.On));
-        else output.Add(new("Lifted now", PillKind.Lifted));
-        var locks = new List<(string Kind, Pill Pill)>();
-        if (b.LockSeconds > 0) locks.Add(("timer", new($"Locked {Seconds(b.LockSeconds)}", PillKind.Locked)));
-        if (b.CharLocked) locks.Add(("text", new("Text lock", PillKind.Locked)));
-        if (b.PasswordLocked) locks.Add(("password", new("Password lock", PillKind.Locked)));
-        if (b.RestartLocked) locks.Add(("restart", new("Until restart", PillKind.Locked)));
-        if (b.DelayLeft > 0) locks.Add(("delay", new($"Unlocks in {Seconds(b.DelayLeft)}", PillKind.Warn)));
-        else if (b.DelaySeconds > 0) locks.Add(("delay", new($"Delay {Seconds(b.DelaySeconds)}", PillKind.Locked)));
-        if (b.TimerAfter > 0) locks.Add(("timer", new($"Then locked {Seconds(b.TimerAfter)}", PillKind.Locked)));
-        if (!string.IsNullOrEmpty(b.RangeLock)) locks.Add(("range", new($"Range {b.RangeLock}", b.RangeOn ? PillKind.Locked : PillKind.Off)));
-        // R-LOCK-6: in the order they are unlocked; locks not in it (off now) last.
-        var order = b.LockOrder;
-        output.AddRange(locks.Select((l, i) => (l, i))
-            .OrderBy(x => order.IndexOf(x.l.Kind) is var n && n >= 0 ? n : order.Count).ThenBy(x => x.i)
-            .Select(x => x.l.Pill));
-        if (b.ScheduleLock) output.Add(new("Schedule lock", PillKind.Locked));
-        if (b.PausedSeconds > 0) output.Add(new($"Break {Seconds(b.PausedSeconds)}", PillKind.Lifted));
-        if (b.QuotaOpen) output.Add(new("Allowance session", PillKind.Lifted));
-        return output;
-    }
-
-    /// <summary>What breaks a block allows, in short (§4.2 block list).</summary>
-    public static string Breaks(Block b)
-    {
-        var parts = new List<string>();
-        if (b.BreakAllowance > 0)
-        {
-            var per = b.BreakPer > 0 ? b.BreakPer : 3600;
-            var every = per == 3600 ? "hour" : per % 3600 == 0 ? $"{per / 3600} hours" : Seconds(per);
-            parts.Add($"{Seconds(b.BreakAllowance)} every {every}");
-        }
-        if (b.Relock > 0) parts.Add("on unlocking");
-        if (b.DelayBreak > 0) parts.Add("after a wait");
-        if (b.PomodoroOn > 0) parts.Add("Pomodoro");
-        if (b.QuotaLimit > 0) parts.Add("allowance");
-        return parts.Count > 0 ? "Breaks: " + string.Join(", ", parts) : "No breaks";
-    }
-
-    /// <summary>A block's lock state in short: the lock unlocked next (R-LOCK-6).</summary>
-    public static string LockState(Block b)
-    {
-        if (!b.Held) return "Unlocked";
-        var first = b.LockOrder.Count > 0 ? b.LockOrder[0] : null;
-        if (b.LockSeconds > 0 && (first is null or "timer")) return $"Locked, {Seconds(b.LockSeconds)} left";
-        if (first is not null && CardLockWords.TryGetValue(first, out var w)) return $"Locked: {w}";
-        if (b.CharLocked) return "Locked: text lock";
-        if (b.PasswordLocked) return "Locked: password";
-        if (b.RestartLocked) return "Locked: until restart";
-        if (!string.IsNullOrEmpty(b.RangeLock)) return "Locked: range lock";
-        return "Locked";
-    }
-
-    /// <summary>One line describing a block's state and locks.</summary>
-    public static string BlockSummary(Block b)
-    {
-        var parts = new List<string> { b.Active ? (b.Enabled ? "Active, enabled" : "Active, lifted") : "Inactive" };
-        if (b.LockSeconds > 0) parts.Add($"timer lock, {Seconds(b.LockSeconds)} left");
-        if (b.CharLocked) parts.Add("text lock");
-        if (b.PasswordLocked) parts.Add("password-locked");
-        if (b.RestartLocked) parts.Add("on until restart");
-        if (b.StopSeconds > 0) parts.Add($"stops in {Seconds(b.StopSeconds)}");
-        if (b.DelayLeft > 0) parts.Add($"delay lock unlocks in {Seconds(b.DelayLeft)}");
-        else if (b.DelaySeconds > 0) parts.Add($"delay lock of {Seconds(b.DelaySeconds)}");
-        if (b.TimerAfter > 0) parts.Add($"timer lock of {Seconds(b.TimerAfter)} after the locks before it");
-        if (!string.IsNullOrEmpty(b.RangeLock)) parts.Add($"range lock {b.RangeLock} ({(b.RangeOn ? "on" : "off")} now)");
-        if (b.LockOrder.Count > 1) parts.Add("unlock order: " + string.Join(" → ", b.LockOrder.Select(KindName)));
-        if (b.PomodoroOn > 0) parts.Add($"Pomodoro {b.PomodoroOn / 60}+{b.PomodoroOff / 60} min");
-        if (b.PausedSeconds > 0) parts.Add($"on a break for {Seconds(b.PausedSeconds)}");
-        if (b.OnBreak) parts.Add("on a break");
-        if (b.Scheduled) parts.Add("automated");
-        if (b.Lifted) parts.Add("lifted by its automation now");
-        if (b.TodayWindows.Count > 0) parts.Add("today: " + string.Join(", ", b.TodayWindows));
-        if (b.QuotaLimit > 0) parts.Add($"allowance {b.QuotaUsed / 60} of {b.QuotaLimit / 60} min");
-        if (b.QuotaOpen) parts.Add("allowance session open");
-        return string.Join(" · ", parts);
-    }
-
-    /// <summary>The parts of a setting lock that hold, as words.</summary>
-    public static List<string> SettingLockParts(SettingLock l)
-    {
-        var parts = new List<string>();
-        if (l.LockSeconds > 0) parts.Add($"for {Seconds(l.LockSeconds)}");
-        if (l.RestartLocked) parts.Add("until restart");
-        if (l.CharLocked) parts.Add("text lock");
-        if (l.PasswordLocked) parts.Add("password");
-        if (l.TimerAfter > 0) parts.Add($"timer {Seconds(l.TimerAfter)} after the locks before it");
-        if (l.Relock > 0 && (l.CharLocked || l.PasswordLocked)) parts.Add($"re-lock {Seconds(l.Relock)} after unlocking");
-        if (l.LockOrder.Count > 1) parts.Add("unlock order: " + string.Join(" → ", l.LockOrder.Select(KindName)));
-        return parts;
-    }
-
-    /// <summary>A supported browser's line in the Browsers list.</summary>
-    public static string BrowserStatus(BrowserInfo b)
-    {
-        if (!b.Installed && b.Found)
-            return "Installed, but Killer Chicken 9000 can't give it the extension yet" +
-                   (b.Waiting switch
-                   {
-                       "chrome-web-store" => " (its Chrome Web Store listing doesn't exist yet)",
-                       "mozilla-signature" => " (Mozilla hasn't signed it yet)",
-                       _ => "",
-                   }) + ", so it counts as an unsupported browser: closed while anything is locked.";
-        if (!b.Installed) return "Not installed.";
-        var s = b.CheckinSeconds;
-        if (s < 0) return "Installed. Extension not seen yet: open it once.";
-        if (s < 120) return "Installed. Extension working.";
-        if (s < 2 * 86400) return $"Installed. Extension last seen {Seconds(s)} ago.";
-        return $"Installed. Extension last seen {s / 86400} days ago.";
-    }
-
-    /// <summary>A bypass prevention step in words.</summary>
-    public static string Step(NepsisStep step)
-    {
-        var actions = step.Actions.Select(a =>
-        {
-            if (a.Action == "mode") return $"run {a.Param}, locked, for {Minutes(a.Minutes)}";
-            if (a.Action == "custom") return CustomWords(a.Param) is { Length: > 0 } c ? c : "a custom action";
-            var text = (Tables.Consequences.FirstOrDefault(c => c.Key == a.Action).Title ?? a.Action).ToLowerInvariant();
-            if (a.Minutes > 0) text += $" for {Minutes(a.Minutes)}";
-            return text;
-        });
-        return $"{step.Count} stopped things within {Minutes(step.Minutes)}: {string.Join(", ", actions)}.";
-    }
-
     /// <summary>A custom action's JSON ([{"open": "..."}, {"run": "..."}]) as "open x; run y".</summary>
     public static string CustomWords(string? json)
     {
@@ -361,18 +217,6 @@ public static class Words
                 .SelectMany(i => i.EnumerateObject().Take(1)).Select(p => $"{p.Name} {p.Value.GetString()}"));
         }
         catch (Exception) { return ""; }
-    }
-
-    /// <summary>A bypass prevention setting in words: one line per step of its ladder.</summary>
-    public static string Nepsis(Nepsis? n, int? count = null)
-    {
-        var steps = n?.Steps ?? [];
-        if (steps.Count == 0) return "Off.";
-        var text = steps.Count == 1 ? Step(steps[0])
-            : string.Join("\n", steps.Select((s, i) => $"Step {i + 1}: {Step(s)}"));
-        if (n!.QuietMinutes > 0 && steps.Count > 1) text += $"\nFalls back a step after {Minutes(n.QuietMinutes)} without tripping.";
-        if (count is not null) text += $" {count} so far.";
-        return text;
     }
 
     /// <summary>The levels of custom security (principle 3) as they hold on
@@ -390,17 +234,6 @@ public static class Words
         var levels = ProtectionLevels(strict, noEscape, resetGuard, firmwareLocked);
         var on = levels.Where(l => l.On).Select(l => l.Title.ToLowerInvariant()).ToList();
         return "On now: " + string.Join(", ", on) + (on.Count < levels.Length ? ". Nothing stricter is on until you turn it on." : ".");
-    }
-
-    /// <summary>Where a ladder stands (§4.1 ladder positions): its step and
-    /// how many events count towards it; null when it is off.</summary>
-    public static string? LadderPosition(Nepsis? n, int level, int count)
-    {
-        if (n is null || n.Steps.Count == 0) return null;
-        var i = Math.Clamp(level, 0, n.Steps.Count - 1);
-        var step = n.Steps[i];
-        var where = n.Steps.Count == 1 ? "bypass prevention" : $"bypass prevention step {i + 1} of {n.Steps.Count}";
-        return $"{where}: {count} of {step.Count} in {Minutes(step.Minutes)}";
     }
 
     static readonly Dictionary<string, string> HotkeyModifiers = new()
@@ -481,7 +314,9 @@ public static class Words
         return covered.Count / 60.0;
     }
 
-    /// <summary>A schedule's windows in a line, and its hours a week.</summary>
+    /// <summary>A schedule's windows in a line, and its hours a week: the
+    /// automation editor's windows as they are typed, not yet saved. Saved
+    /// ones come worded from gui-state (W60 (12)).</summary>
     public static string ScheduleSummary(IReadOnlyList<TimeWindow> windows)
     {
         var parts = new List<string>();

@@ -72,8 +72,10 @@
   `summary`, `nepsis` with its count while active, `ladder`, `windows`),
   schedules' and modes' `summary` and `window_words`, browsers' `status`,
   setting locks' `parts`, `nepsis_words`/`nepsis_ladder`; the words both
-  GUIs had (`TestGUIWords*`). GTK shows them (`words_args` on every
-  read, `words`, `pills_of`); its `schedule_summary` stays for the
+  GUIs had (`TestGUIWords*`); hidden `gui-words` words a gui-state JSON
+  read on stdin, for the Windows fake (`TestGUIWordsOfAState`). Both GUIs
+  show them (Windows: notes/gui-windows.md); GTK passes `words_args` on
+  every read and reads them with `words` and `pills_of`; its `schedule_summary` stays for the
   automation editor's unsaved windows; the smoke tests check the CLI's
   words are shown.
 - Locks: Start runs `kc9k start` at once (`start_block`, D2); once on, Add

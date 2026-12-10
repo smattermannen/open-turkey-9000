@@ -160,7 +160,7 @@ public class StateTests
         var gossip = Assert.Single(work.PhraseSets);
         Assert.Equal("[celebrity, star] [divorce, scandal]", gossip.Phrases[0].Text);
         Assert.Equal(["celebrity", "star"], gossip.Phrases[0].Sets[0].Terms);
-        Assert.StartsWith("Locked, ", Words.LockState(work));
+        Assert.StartsWith("Locked, ", work.Words.Lock);
         var social = s.FindBlock("Social media")!;
         Assert.Equal(["timer", "delay"], social.LockOrder);
         Assert.True(social.Automation.DefaultOn);
@@ -188,18 +188,24 @@ public class StateTests
     }
 
     [Fact]
-    public void WordsBlocksAsTheGtkGuiDoes()
+    public void ReadsTheCliWords()
     {
+        // W60 (12): the words are the CLI's (internal/cli/guiwords.go, tested there).
         var s = GuiState.Parse(Fixture("gui-state.json"));
         var evening = s.FindBlock("Evening")!;
-        Assert.Equal("Breaks: Pomodoro", Words.Breaks(evening));
-        Assert.Equal("Unlocked", Words.LockState(evening));
-        Assert.Equal(new Pill("Lifted now", PillKind.Lifted), Words.BlockPills(evening)[0]);
+        Assert.Equal("Breaks: Pomodoro", evening.Words.Breaks);
+        Assert.Equal("Unlocked", evening.Words.Lock);
+        Assert.Equal(new Pill("Lifted now", PillKind.Lifted), evening.Words.Pills[0].ToPill());
         var social = s.FindBlock("Social media")!;
-        var pills = Words.BlockPills(social);
+        var pills = social.Words.Pills.Select(p => p.ToPill()).ToList();
         Assert.StartsWith("Locked ", pills[1].Text); // the timer lock first: R-LOCK-6 order
+        Assert.Equal(PillKind.Locked, pills[1].Kind);
         Assert.StartsWith("Delay ", pills[2].Text);
-        Assert.Equal("Breaks: allowance", Words.Breaks(s.FindBlock("Games")!));
+        Assert.Equal("Breaks: allowance", s.FindBlock("Games")!.Words.Breaks);
+        Assert.Contains("h a week", s.Schedules[0].Summary);
+        Assert.Equal("Sat, Sun 00:00–24:00", s.Schedules[0].WindowWords[0]);
+        Assert.Equal("5 stopped things within 10 min: show a warning. 0 so far.", s.NepsisWords);
+        Assert.All(s.Browsers, b => Assert.NotEmpty(b.Status));
     }
 }
 
@@ -462,25 +468,7 @@ public class CliTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // W30: a browser on the computer that KC9K can't give the extension yet.
-    [Fact]
-    public void BrowserFoundButNotSupported()
-    {
-        Assert.Equal("Not installed.", Words.BrowserStatus(new BrowserInfo { Id = "edge" }));
-        Assert.Contains("Chrome Web Store", Words.BrowserStatus(new BrowserInfo { Id = "edge", Found = true, Waiting = "chrome-web-store" }));
-        Assert.StartsWith("Installed. Extension working", Words.BrowserStatus(new BrowserInfo { Id = "chrome", Installed = true, Found = true, CheckinSeconds = 5 }));
-    }
 
-    // W31: a ladder's position in words.
-    [Fact]
-    public void LadderPositionInWords()
-    {
-        var n = new Nepsis { Steps = [new() { Count = 3, Minutes = 10 }, new() { Count = 2, Minutes = 30 }] };
-        Assert.Null(Words.LadderPosition(new Nepsis(), 0, 0));
-        Assert.Equal("bypass prevention step 2 of 2: 1 of 2 in 30 min", Words.LadderPosition(n, 1, 1));
-        Assert.Equal("bypass prevention step 2 of 2: 0 of 2 in 30 min", Words.LadderPosition(n, 7, 0));
-        Assert.Equal("bypass prevention: 2 of 5 in 10 min", Words.LadderPosition(new Nepsis { Steps = [new() { Count = 5, Minutes = 10 }] }, 0, 2));
-    }
 
     // W35: the tray's quick actions only strengthen.
     [Fact]
@@ -524,11 +512,14 @@ public class CliTests
         foreach (var name in new[] { "Gone", "Right", "Wrong", "Open" }) session.BlockPasswords[name] = name.ToLowerInvariant();
         var (state, _, _) = await session.ReadStateAsync();
         Assert.NotNull(state);
-        Assert.Equal(["gui-state", "--reveal", "Gone", "--reveal", "Right", "--reveal", "Wrong", "--reveal", "Open"], p.Calls[0].Args);
+        Assert.Equal(["gui-state", "--clock", "24", "--first-day", "monday", "--reveal", "Gone", "--reveal", "Right", "--reveal", "Wrong", "--reveal", "Open"], p.Calls[0].Args);
         Assert.Equal("gone\nright\nwrong\nopen\n", p.Calls[0].Stdin);
         Assert.Equal(["Right"], session.BlockPasswords.Keys);
-        await session.ReadStateAsync();
-        Assert.Equal(["gui-state", "--reveal", "Right"], p.Calls[1].Args);
+        Clock.Use24 = false;
+        Clock.FirstDay = 6;
+        try { await session.ReadStateAsync(); }
+        finally { Clock.Use24 = true; Clock.FirstDay = 0; }
+        Assert.Equal(["gui-state", "--clock", "12", "--first-day", "sunday", "--reveal", "Right"], p.Calls[1].Args);
     }
 
     // W39: the protection levels, and only basic on by default (principle 3).

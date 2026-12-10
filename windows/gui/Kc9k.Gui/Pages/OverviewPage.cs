@@ -139,10 +139,10 @@ public sealed class OverviewPage : IPage
             // §4.1 break status and ladder positions (W31).
             if (b.PausedSeconds > 0) extra.Add($"on a break for {Words.Seconds(b.PausedSeconds)}");
             else if (b.OnBreak) extra.Add("on a Pomodoro break");
-            if (Words.LadderPosition(b.Nepsis, b.NepsisLevel, b.NepsisCount) is { } ladder) extra.Add(ladder);
+            if (b.Words.Ladder.Length > 0) extra.Add(b.Words.Ladder);
             var texts = Ui.Column(2, Ui.Strong(b.Name));
             if (extra.Count > 0) texts.Children.Add(Ui.Note(string.Join(" · ", extra)));
-            var pills = Ui.Pills(Words.BlockPills(b));
+            var pills = Ui.Pills(b.Words.Pills.Select(p => p.ToPill()));
             pills.VerticalAlignment = VerticalAlignment.Center;
             var chevron = Ui.Icon(Glyphs.Next, 12);
             var grid = Ui.Side(texts, Ui.Row(12, pills, chevron));
@@ -152,7 +152,7 @@ public sealed class OverviewPage : IPage
                 Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
                 Padding = new Thickness(4, 8, 4, 8),
             };
-            row.Named($"{b.Name}: {Words.BlockSummary(b)}", "OnNow_" + b.Name);
+            row.Named($"{b.Name}: {b.Words.Summary}", "OnNow_" + b.Name);
             row.Click += (_, _) => window.OpenBlock(b.Name);
             onNow.Children.Add(row);
         }
@@ -160,7 +160,7 @@ public sealed class OverviewPage : IPage
         var locks = new List<string> { s.Strict ? "Strict mode on" : "Strict mode off", s.NoEscape ? "no-escape on" : "no-escape off" };
         if (s.FreezeSeconds > 0) locks.Insert(0, $"Frozen Chicken ({s.FreezeMode}) for {Words.Seconds(s.FreezeSeconds)}");
         if (s.MonkSeconds > 0) locks.Insert(0, $"Monk mode for {Words.Seconds(s.MonkSeconds)}");
-        if (Words.LadderPosition(s.Nepsis, s.NepsisLevel, s.NepsisCount) is { } global) locks.Add("global " + global);
+        if (s.NepsisLadder.Length > 0) locks.Add("global " + s.NepsisLadder);
         var line = string.Join(" · ", locks);
         deviceLine.Text = char.ToUpperInvariant(line[0]) + line[1..];
         if (window.Controller.Stats is { } stats) UpdateStats(stats);

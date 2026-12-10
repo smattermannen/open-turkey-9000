@@ -366,6 +366,8 @@ func browserStatus(b guiBrowser) string {
 		return "Installed. Gets the extension once there is " + waiting + "; until then it is closed as a browser without it."
 	case waiting != "":
 		return "Not installed. Supported once there is " + waiting + "."
+	case !b.Installed && b.Found:
+		return "Installed, but Killer Chicken 9000 can't give it the extension yet, so it counts as an unsupported browser: closed while anything is locked."
 	case !b.Installed:
 		return "Not installed."
 	}
@@ -608,4 +610,34 @@ func (c wordClock) windowsWords(windows []guiWin) []string {
 		out[i] = c.windowWords(w)
 	}
 	return out
+}
+
+// guiWordsCmd words a state as gui-state does, read from standard input:
+// the Windows GUI's fake kc9k words the states its tests change with it
+// (W60 (12)), so those tests show the CLI's words, not copies of them.
+var guiWordsCmd = &cobra.Command{
+	Use:    "gui-words",
+	Short:  "Internal: word a gui-state JSON read on stdin (for the GUIs' test fakes)",
+	Hidden: true,
+	Args:   cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := wordClockFlags(cmd)
+		if err != nil {
+			return err
+		}
+		var state guiState
+		if err := json.NewDecoder(stdinLines).Decode(&state); err != nil {
+			return fmt.Errorf("gui-words reads a gui-state JSON: %w", err)
+		}
+		state.addWords(c)
+		out := json.NewEncoder(cmd.OutOrStdout())
+		out.SetEscapeHTML(false)
+		return out.Encode(state)
+	},
+}
+
+func init() {
+	addWordClockFlags(guiWordsCmd)
+	accessExempt = append(accessExempt, "gui-words")
+	rootCmd.AddCommand(guiWordsCmd)
 }

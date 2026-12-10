@@ -52,6 +52,10 @@ public sealed class GuiState
     /// <summary>The ladder's current step, 0-based (§4.1 ladder positions, W31).</summary>
     public int NepsisLevel { get; set; }
     public SettingLock NepsisLock { get; set; } = new();
+    /// <summary>Global bypass prevention in words, with its count (W60 (12): the CLI's words).</summary>
+    public string NepsisWords { get; set; } = "";
+    /// <summary>Where the global ladder stands, or "" when it is off.</summary>
+    public string NepsisLadder { get; set; } = "";
     public SettingLock StrictLock { get; set; } = new();
     public bool NoWeakening { get; set; }
     public bool PasswordForLocks { get; set; }
@@ -113,6 +117,9 @@ public sealed class Schedule
     public List<TimeWindow> Windows { get; set; } = [];
     public List<string> Blocks { get; set; } = [];
     public List<string> Modes { get; set; } = [];
+    /// <summary>Its first windows and hours a week, in words (the CLI's).</summary>
+    public string Summary { get; set; } = "";
+    public List<string> WindowWords { get; set; } = [];
 }
 
 public sealed class Preset
@@ -161,6 +168,9 @@ public sealed class Mode
     public long RunLeft { get; set; }
     public List<string> TodayWindows { get; set; } = [];
     public List<Picture> Wallpapers { get; set; } = [];
+    /// <summary>Its first windows and hours a week, in words (the CLI's).</summary>
+    public string Summary { get; set; } = "";
+    public List<string> WindowWords { get; set; } = [];
 }
 
 public sealed class WallpaperSettings
@@ -315,6 +325,8 @@ public sealed class Block
     public long DelayWait { get; set; }
     public long DelayBreakIn { get; set; }
     public long PausedSeconds { get; set; }
+    /// <summary>Its sentences, worded by the CLI (W60 (12), R-GUI-1).</summary>
+    public BlockWords Words { get; set; } = new();
 
     public bool InMode => !string.IsNullOrEmpty(Mode);
     public bool HasLocks => Held;
@@ -343,6 +355,34 @@ public sealed class Hotkey
     public string Does { get; set; } = "";
 }
 
+public sealed class BlockWords
+{
+    /// <summary>State, then locks in unlock order (R-LOCK-6).</summary>
+    public List<PillWords> Pills { get; set; } = [];
+    /// <summary>The lock unlocked next, in short.</summary>
+    public string Lock { get; set; } = "";
+    public string Breaks { get; set; } = "";
+    /// <summary>State and locks in a line.</summary>
+    public string Summary { get; set; } = "";
+    /// <summary>Its bypass prevention, a line per step; its count while it is active.</summary>
+    public string Nepsis { get; set; } = "";
+    /// <summary>Where its ladder stands, or "" when it is off.</summary>
+    public string Ladder { get; set; } = "";
+    public List<string> Windows { get; set; } = [];
+}
+
+public sealed class PillWords
+{
+    public string Text { get; set; } = "";
+    /// <summary>on, locked, lifted, off or warn.</summary>
+    public string Kind { get; set; } = "";
+
+    public Pill ToPill() => new(Text, Kind switch
+    {
+        "on" => PillKind.On, "locked" => PillKind.Locked, "lifted" => PillKind.Lifted, "warn" => PillKind.Warn, _ => PillKind.Off,
+    });
+}
+
 public sealed class SettingLock
 {
     public long LockSeconds { get; set; }
@@ -354,6 +394,8 @@ public sealed class SettingLock
     public long RelockIn { get; set; }
     public long TimerAfter { get; set; }
     public List<string> LockOrder { get; set; } = [];
+    /// <summary>The locks that hold, in words (the CLI's); empty when none does.</summary>
+    public List<string> Parts { get; set; } = [];
 
     public bool IsLocked => LockSeconds > 0 || CharLocked || PasswordLocked || RestartLocked || TimerAfter > 0;
 }
@@ -406,6 +448,8 @@ public sealed class BrowserInfo
     /// <summary>What KC9K waits for before it can give it the extension (2.12):
     /// "chrome-web-store", "mozilla-signature", or "" for nothing.</summary>
     public string Waiting { get; set; } = "";
+    /// <summary>Its line in the Browsers list (the CLI's words).</summary>
+    public string Status { get; set; } = "";
 }
 
 public sealed class SocialPreset

@@ -44,8 +44,13 @@
 - **Drafts** (§4.3, `Core/Drafts.cs`, GTK's `DRAFT_EDITS`/`DRAFT_READS`):
   an edit to the opened block goes to `NAME (draft)`, the first making it.
 - **State** (`Core/State.cs`): typed `gui-state`/`stats --json`
-  (unknown fields ignored; `TimeWindow` = window type). GTK words ported
-  one to one (`Words.cs`, `Phrases.cs`), tested against the fixtures.
+  (unknown fields ignored; `TimeWindow` = window type). The sentences
+  shown come worded from `gui-state` (W60 (12), notes/gui.md): `Block.Words`
+  (`PillWords.ToPill`), schedules' and modes' `Summary`, `Status`,
+  `SettingLock.Parts`, `NepsisWords`/`NepsisLadder`; every read passes
+  `--clock`/`--first-day` (`CliSession.ReadStateAsync`). `Words.cs`
+  keeps lengths, dates and the automation editor's unsaved windows
+  (`ScheduleSummary`, `WindowWords`); `Phrases.cs` GTK's other words.
 - **Typed fields** (R-GUI-1, W60 (12), `Core/Parser.cs`): lengths,
   numbers, times and list entries are read by `kc9k gui-parse` (notes/gui.md):
   `Parser.Known` gives a kept answer or asks (fields changed within 30 ms
@@ -128,7 +133,9 @@
   `stats.json` from `KC9K_FAKE_DIR`, answers `responses.json` (by leading
   arguments), logs each command and its stdin to `commands.log`;
   `gui-parse` goes, unlogged, to a real kc9k.exe (`KC9K_PARSE_EXE`, which
-  `GuiApp` sets from `KC9K_SCRATCH_EXE`), with `KC9K_DB`. `Kc9k.Tests`
+  `GuiApp` sets from `KC9K_SCRATCH_EXE`), with `KC9K_DB`; so does
+  `gui-state`'s fixture (`kc9k gui-words` with the read's clock flags), so
+  a state a test changed shows the CLI's words. `Kc9k.Tests`
   read fields through a real kc9k too (`RealParser`, `KC9K_PARSE_EXE`:
   `check.sh` builds one with Go, CI's build job before the unit tests). Fixtures
   from the real Linux CLI: `fixtures/make-fixtures.sh path/to/kc9k`, as a

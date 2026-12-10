@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bufio"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -110,6 +111,10 @@ func TestGUIWordsBlock(t *testing.T) {
 		"unlock order: text lock → timer lock · allowance 10 of 60 min" {
 		t.Errorf("summary %q", got)
 	}
+	if got := unlockOrderWords([]string{"password", "text", "timer", "range"}); got !=
+		"unlock order: password lock → text lock → timer lock → range lock" {
+		t.Errorf("unlock order %q", got)
+	}
 	timerFirst := guiBlock{Held: true, LockSeconds: 600}
 	if got := lockWords(timerFirst); got != "Locked, 10 min left" {
 		t.Errorf("timer first: %q", got)
@@ -159,8 +164,14 @@ func TestGUIWordsBrowsersAndSettingLocks(t *testing.T) {
 		"Not installed. Supported once there is Mozilla's signature on the extension." {
 		t.Errorf("%q", got)
 	}
+	if got := browserStatus(guiBrowser{ID: "edge", Found: true}); !strings.HasPrefix(got, "Installed, but Killer Chicken 9000 can't give it the extension yet") {
+		t.Errorf("found, not supported: %q", got)
+	}
 	if got := browserStatus(guiBrowser{ID: "chrome", Installed: true, Found: true, CheckIn: 5}); got != "Installed. Extension working." {
 		t.Errorf("%q", got)
+	}
+	if got := browserStatus(guiBrowser{Installed: true, CheckIn: -1}); got != "Installed. Extension not seen yet: open it once." {
+		t.Errorf("never checked in: %q", got)
 	}
 	if got := browserStatus(guiBrowser{Installed: true, CheckIn: 3 * 86400}); got != "Installed. Extension last seen 3 days ago." {
 		t.Errorf("%q", got)
@@ -212,5 +223,44 @@ func TestGUIStateWords(t *testing.T) {
 	}
 	if err := runCLI(t, "gui-state", "--clock", "13"); err == nil {
 		t.Error("--clock 13 taken")
+	}
+}
+
+// gui-words words a state read back as gui-state words it: nothing the words
+// need is lost on the way through JSON (the Windows fake relies on it).
+func TestGUIWordsOfAState(t *testing.T) {
+	testDB(t)
+	mustRun(t, "block", "create", "b")
+	mustRun(t, "block", "add", "b", "example.com")
+	mustRun(t, "schedule", "add", "b", "--days", "sat,sun", "--from", "09:00", "--to", "17:30")
+	mustRun(t, "pomodoro", "set", "b", "25m", "5m")
+	mustRun(t, "bypass", "set", "--count", "5", "--within", "10m", "--then", "warning")
+	mustRun(t, "start", "b", "--for", "2h", "--yes")
+	plain := capture(t, "gui-state")
+	want := capture(t, "gui-state", "--clock", "12", "--first-day", "sunday")
+	old := stdinLines
+	t.Cleanup(func() { stdinLines = old })
+	stdinLines = bufio.NewReader(strings.NewReader(plain))
+	got := capture(t, "gui-words", "--clock", "12", "--first-day", "sunday")
+	var a, b map[string]any
+	if err := json.Unmarshal([]byte(want), &a); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(got), &b); err != nil {
+		t.Fatalf("%v: %.300s", err, got)
+	}
+	// Seconds left may tick between the reads: compare the words only.
+	words := func(m map[string]any) []any {
+		out := []any{m["nepsis_words"], m["nepsis_ladder"], m["schedules"], m["modes"], m["browsers"]}
+		for _, bl := range m["blocks"].([]any) {
+			out = append(out, bl.(map[string]any)["words"])
+		}
+		return out
+	}
+	if !reflect.DeepEqual(words(a), words(b)) {
+		t.Errorf("gui-words:\n%v\ngui-state:\n%v", words(b), words(a))
+	}
+	if !strings.Contains(got, "PM") {
+		t.Errorf("no 12-hour clock: %.300s", got)
 	}
 }

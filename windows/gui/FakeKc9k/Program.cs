@@ -13,7 +13,8 @@
 //                   and its answer passed on (W32: the same test against
 //                   the fake and the real CLI)
 //   KC9K_PARSE_EXE  a real kc9k.exe that reads the GUI's typed fields
-//                   (gui-parse, W60 (12)); those calls aren't logged
+//                   (gui-parse, W60 (12)) and words gui-state.json
+//                   (gui-words); those calls aren't logged
 // An answer with "delay_ms" waits that long first (a slow kc9k); one with
 // only "delay_ms" (no "output") then goes on as if it weren't there.
 using System.Text;
@@ -82,7 +83,17 @@ public static class FakeCli
             }
         }
         if (Environment.GetEnvironmentVariable("KC9K_FAKE_REAL") is { Length: > 0 } real) return RunReal(real, args, stdin);
-        if (rest.Count > 0 && rest[0] == "gui-state") return (0, File.ReadAllText(Path.Combine(dir, "gui-state.json")));
+        if (rest.Count > 0 && rest[0] == "gui-state")
+        {
+            var state = File.ReadAllText(Path.Combine(dir, "gui-state.json"));
+            // W60 (12): the state's words are the CLI's, on the GUI's clock:
+            // a real kc9k words it (a test's changed state too).
+            if (Environment.GetEnvironmentVariable("KC9K_PARSE_EXE") is not { Length: > 0 } parser) return (0, state);
+            var words = new List<string> { "gui-words" };
+            foreach (var flag in new[] { "--clock", "--first-day" })
+                if (rest.IndexOf(flag) is var i && i >= 0 && i + 1 < rest.Count) words.AddRange([flag, rest[i + 1]]);
+            return RunReal(parser, [.. words], state, db: Path.Combine(dir, "parse.db"), log: false);
+        }
         if (rest.Count > 0 && rest[0] == "stats" && rest.Contains("--json")) return (0, StatsUpToToday(File.ReadAllText(Path.Combine(dir, "stats.json"))));
         if (rest.Count > 0 && rest[0] is "--version" or "version") return (0, "kc9k fake (windows/amd64)");
         // Other reads the GUI makes, each from its fixture.
@@ -108,7 +119,7 @@ public static class FakeCli
         return root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
-    static (int Code, string Output) RunReal(string exe, string[] args, string stdin, string? db = null)
+    static (int Code, string Output) RunReal(string exe, string[] args, string stdin, string? db = null, bool log = true)
     {
         var info = new System.Diagnostics.ProcessStartInfo(exe)
         {
@@ -127,7 +138,7 @@ public static class FakeCli
         var answer = (p.ExitCode, (stdout.Result + stderr.Result).TrimEnd());
         // What the real CLI said, for a failing test's log.
         var dir = Environment.GetEnvironmentVariable("KC9K_FAKE_DIR");
-        if (!string.IsNullOrEmpty(dir))
+        if (log && !string.IsNullOrEmpty(dir))
             try { File.AppendAllText(Path.Combine(dir, "real.log"), $"kc9k {string.Join(' ', args)} -> {answer.ExitCode}: {(answer.Item2.Length > 300 ? answer.Item2[..300] + "…" : answer.Item2)}\n"); }
             catch (IOException) { }
         return answer;

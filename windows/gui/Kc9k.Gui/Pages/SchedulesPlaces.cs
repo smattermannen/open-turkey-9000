@@ -82,7 +82,7 @@ public sealed class SchedulesPage : IPage
         Grid.SetColumn(more, 1);
         top.Children.Add(more);
         var used = sc.Blocks.Concat(sc.Modes.Select(m => $"mode {m}")).ToList();
-        return Ui.Card(Ui.Column(4, top, Ui.Dim(Words.ScheduleSummary(sc.Windows)), Ui.Dim(used.Count > 0 ? "Used by " + string.Join(", ", used) : "Not used yet")));
+        return Ui.Card(Ui.Column(4, top, Ui.Dim(sc.Summary), Ui.Dim(used.Count > 0 ? "Used by " + string.Join(", ", used) : "Not used yet")));
     }
 
     async Task Create()

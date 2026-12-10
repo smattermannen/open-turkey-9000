@@ -375,8 +375,8 @@ public sealed class BlockView
         block = b;
         title.Text = b.Name;
         pills.Children.Clear();
-        foreach (var p in Words.BlockPills(b)) pills.Children.Add(Ui.Pill(p));
-        summary.Text = Words.BlockSummary(b);
+        foreach (var p in b.Words.Pills) pills.Children.Add(Ui.Pill(p.ToPill()));
+        summary.Text = b.Words.Summary;
         usersItem.Text = "Users: " + (b.Users.Count > 0 ? string.Join(", ", b.Users) : "all");
         usersItem.Visibility = s.Accounts.Count > 1 || b.Users.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         hiddenBar.IsOpen = b.Hidden;
@@ -408,7 +408,7 @@ public sealed class BlockView
         extendButton.IsEnabled = b.Active && b.LockOrder.Contains("timer");
         deleteItem.IsEnabled = !b.Active && !b.Held;
 
-        nepsisLabel.Text = Words.Nepsis(content.Nepsis, b.Active ? content.NepsisCount : null);
+        nepsisLabel.Text = content.Words.Nepsis;
         nepsisOff.Visibility = content.Nepsis.IsOn ? Visibility.Visible : Visibility.Collapsed;
         // §4.3: settings of these two tabs kept in the draft until Save edits.
         var kept = b.DraftKept.Concat(content.DraftKept).Distinct().ToList();

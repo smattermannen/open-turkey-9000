@@ -346,10 +346,10 @@ items §3.1.
       bypass prevention and ladder, windows, schedule and mode summaries,
       browser status, setting lock parts); GTK shows them (`block_pills`,
       `lock_words`, `breaks_words`, `block_summary`, `describe_nepsis`,
-      `browser_status` gone). Left: the Windows GUI shows them
-      (`Words.cs`' `BlockPills`, `LockState`, `Breaks`, `BlockSummary`,
-      `Nepsis`, `LadderPosition`, `BrowserStatus`, `SettingLockParts`
-      go; the fake's fixtures from the real CLI again); `stats
+      `browser_status` gone); the Windows GUI too (`Words.cs`'
+      `BlockPills`, `LockState`, `Breaks`, `BlockSummary`, `Nepsis`,
+      `LadderPosition`, `BrowserStatus`, `SettingLockParts` gone; its
+      fake has a real kc9k word the state, `gui-words`). Left: `stats
       --json`'s words.
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.

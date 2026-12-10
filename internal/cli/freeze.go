@@ -148,23 +148,23 @@ type guiPreset struct {
 
 // guiMode is a mode (§3.2, §3.8) for the Blocks page.
 type guiMode struct {
-	Name       string                `json:"name"`
-	Monk       bool                  `json:"monk"`
-	Active     bool                  `json:"active"` // monk mode: its automation runs it
-	Blocks     []string              `json:"blocks"`
-	Windows    []guiWin              `json:"windows"` // its own and its schedules', numbered as 'schedule list'
+	Name    string   `json:"name"`
+	Monk    bool     `json:"monk"`
+	Active  bool     `json:"active"` // monk mode: its automation runs it
+	Blocks  []string `json:"blocks"`
+	Windows []guiWin `json:"windows"` // its own and its schedules', numbered as 'schedule list'
 	// WindowWords: each window in words; Summary: the first windows and
 	// hours a week (W60 (12)).
-	WindowWords []string `json:"window_words"`
-	Summary     string   `json:"summary"`
-	Schedules  []string              `json:"schedules"`
-	Places     []string              `json:"places"`
-	Automation db.AutomationSettings `json:"automation"`
-	Continuous bool                  `json:"continuous"`
-	Running    bool                  `json:"running"`   // monk mode: its automation runs it now
-	On         int                   `json:"on"`        // its blocks switched on
-	Locked     int                   `json:"locked"`    // its blocks locked
-	MonkLeft   int64                 `json:"monk_left"` // monk mode: seconds it runs on
+	WindowWords []string              `json:"window_words"`
+	Summary     string                `json:"summary"`
+	Schedules   []string              `json:"schedules"`
+	Places      []string              `json:"places"`
+	Automation  db.AutomationSettings `json:"automation"`
+	Continuous  bool                  `json:"continuous"`
+	Running     bool                  `json:"running"`   // monk mode: its automation runs it now
+	On          int                   `json:"on"`        // its blocks switched on
+	Locked      int                   `json:"locked"`    // its blocks locked
+	MonkLeft    int64                 `json:"monk_left"` // monk mode: seconds it runs on
 	// Frozen Chicken (§3.8, owner 2026-11-17): a mode whose automation is
 	// its scheduled freezes.
 	Freeze     bool   `json:"freeze"`
@@ -384,7 +384,7 @@ type guiState struct {
 	Strict        bool     `json:"strict"`
 	NoEscape      bool     `json:"no_escape"`
 	EscapeHatch   bool     `json:"escape_hatch"` // testing builds (TAGS=devmaster): the GUI shows its button
-	ResetGuard    bool     `json:"reset_guard"` // §3.8 installer media guard
+	ResetGuard    bool     `json:"reset_guard"`  // §3.8 installer media guard
 	Stats         bool     `json:"stats"`
 	StatsPrivate  bool     `json:"stats_skip_private"` // §4.9
 	Accounts      []string `json:"accounts"`           // §3.2: people accounts of this computer

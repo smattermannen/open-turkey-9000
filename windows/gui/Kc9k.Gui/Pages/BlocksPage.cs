@@ -125,7 +125,7 @@ public sealed class BlocksPage : IPage
     {
         var blocks = s.RealBlocks.ToList();
         var modeNames = string.Join(",", s.Modes.Select(m => $"{m.Name}:{m.Monk}:{m.Freeze}"));
-        string BlockKey(Block b) => $"{b.Name}|{b.Active}|{b.Held}|{b.Continuous}|{Words.Breaks(b)}|{Words.LockState(b)}|{b.Enabled}|{b.Mode}|{b.Draft}|{modeNames}";
+        string BlockKey(Block b) => $"{b.Name}|{b.Active}|{b.Held}|{b.Continuous}|{b.Words.Breaks}|{b.Words.Lock}|{b.Enabled}|{b.Mode}|{b.Draft}|{modeNames}";
         string ModeKey(Mode m) => System.Text.Json.JsonSerializer.Serialize(m, Kc9kJson.Options);
         var shown = string.Join("\n", blocks.Select(BlockKey)) + string.Join("\n", s.Modes.Select(ModeKey));
         if (shown == cardsShown) return;
@@ -170,8 +170,8 @@ public sealed class BlocksPage : IPage
         var links = Ui.Wrap(16,
             CardLink(automated ? "Automated block" : "Continuous block", automated ? Glyphs.Clock : Glyphs.Sync,
                 b.InMode ? $"Automated by '{b.Mode}'" : "What switches it by itself: schedule and places", () => OpenAutomation(name), "BlockAuto_" + name),
-            CardLink(Words.Breaks(b), Glyphs.Coffee, "Its breaks", () => OpenBlock(name, "breaks"), "BlockBreaks_" + name));
-        var locks = CardLink(Words.LockState(b), b.Held ? Glyphs.Lock : Glyphs.Unlock, b.Held ? "Unlock it" : "Add locks", () => _ = CardLocks(name), "BlockLocks_" + name);
+            CardLink(b.Words.Breaks, Glyphs.Coffee, "Its breaks", () => OpenBlock(name, "breaks"), "BlockBreaks_" + name));
+        var locks = CardLink(b.Words.Lock, b.Held ? Glyphs.Lock : Glyphs.Unlock, b.Held ? "Unlock it" : "Add locks", () => _ = CardLocks(name), "BlockLocks_" + name);
         var body = Ui.Side(Ui.Column(6, left, links), RightColumn(Ui.Row(10, stateText, toggle), locks));
         var card = Ui.Card(body);
         if (!b.Active) card.Opacity = 0.85;
@@ -287,10 +287,10 @@ public sealed class BlocksPage : IPage
     static string ModeWhat(Mode m)
     {
         if (m.Freeze)
-            return m.Continuous ? "No scheduled freezes: switched on with an end time" : "Scheduled: " + Words.ScheduleSummary(m.Windows).Split(" · ")[0];
+            return m.Continuous ? "No scheduled freezes: switched on with an end time" : "Scheduled: " + m.Summary.Split(" · ")[0];
         if (m.Monk)
             return m.Continuous ? "No windows or places: on until switched off"
-                : "Automated: " + (m.Schedules.Count > 0 ? string.Join(", ", m.Schedules) : Words.ScheduleSummary(m.Windows).Split(" · ")[0])
+                : "Automated: " + (m.Schedules.Count > 0 ? string.Join(", ", m.Schedules) : m.Summary.Split(" · ")[0])
                   + (m.Places.Count > 0 ? " · at " + string.Join(", ", m.Places) : "");
         var what = (m.Continuous ? "Continuous" : "Automated") + " · " +
                    (m.Blocks.Count > 0 ? $"{Words.Plural(m.Blocks.Count, "block")}: {string.Join(", ", m.Blocks)}" : "drag blocks here");

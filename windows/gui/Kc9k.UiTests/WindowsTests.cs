@@ -25,7 +25,8 @@ public class WindowsTests
         });
         gui.Page("settings");
         gui.Find("InstallBrowser_librewolf");
-        gui.FindName(Kc9k.Core.Words.BrowserStatus(new() { Id = "edge", Found = true }));
+        // The CLI's words (W60 (12)), worded by a real kc9k from the changed state.
+        gui.FindName("Installed, but Killer Chicken 9000 can't give it the extension yet, so it counts as an unsupported browser: closed while anything is locked.");
         Assert.Null(gui.ById("InstallBrowser_edge"));
         gui.Shot("browsers");
         gui.Invoke("InstallBrowser_librewolf");
@@ -46,9 +47,13 @@ public class WindowsTests
     {
         BrowserInfoNode[] browsers =
         [
-            new("librewolf", "LibreWolf", true, true, 30), new("firefox", "Firefox", false, true, -1, "mozilla-signature"),
-            new("edge", "Microsoft Edge", false, true, -1, "chrome-web-store"), new("chrome", "Google Chrome", true, true, -1),
-            new("bing", "Microsoft Bing", false, false, -1),
+            new("librewolf", "LibreWolf", true, true, 30, "", "Installed. Extension working."),
+            new("firefox", "Firefox", false, true, -1, "mozilla-signature",
+                "Installed. Gets the extension once there is Mozilla's signature on the extension; until then it is closed as a browser without it."),
+            new("edge", "Microsoft Edge", false, true, -1, "chrome-web-store",
+                "Installed. Gets the extension once there is the extension's Chrome Web Store listing; until then it is closed as a browser without it."),
+            new("chrome", "Google Chrome", true, true, -1, "", "Installed. Extension not seen yet: open it once."),
+            new("bing", "Microsoft Bing", false, false, -1, "", "Not installed."),
         ];
         using var gui = new GuiApp("browsers-212", prepare: dir =>
         {
@@ -58,12 +63,10 @@ public class WindowsTests
         gui.Page("settings");
         foreach (var b in browsers)
         {
-            var info = new Kc9k.Core.BrowserInfo { Id = b.Id, Name = b.Name, Installed = b.Installed, Found = b.Found, CheckinSeconds = b.Checkin, Waiting = b.Waiting };
             gui.FindName(b.Name);
-            gui.FindName(Kc9k.Core.Words.BrowserStatus(info));
+            gui.FindName(b.Status); // the CLI's words (W60 (12))
             Assert.Equal(!b.Installed && !b.Found, gui.ById("InstallBrowser_" + b.Id) is not null);
         }
-        Assert.Contains("Mozilla", Kc9k.Core.Words.BrowserStatus(new() { Id = "firefox", Found = true, Waiting = "mozilla-signature" }));
         gui.Shot("browsers-212");
         gui.Invoke("InstallBrowser_bing");
         gui.Invoke(gui.FindButton("Continue"));
@@ -72,7 +75,7 @@ public class WindowsTests
         gui.Invoke(gui.FindButton("OK"));
     }
 
-    sealed record BrowserInfoNode(string Id, string Name, bool Installed, bool Found, long Checkin, string Waiting = "")
+    sealed record BrowserInfoNode(string Id, string Name, bool Installed, bool Found, long Checkin, string Waiting, string Status)
     {
         public JsonObject Json() => new() { ["id"] = Id, ["name"] = Name, ["installed"] = Installed, ["found"] = Found, ["checkin_seconds"] = Checkin, ["waiting"] = Waiting };
     }

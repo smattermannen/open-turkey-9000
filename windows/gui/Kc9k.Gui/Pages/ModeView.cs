@@ -135,7 +135,7 @@ public sealed class ModeView
             status.Text = (m.RunLeft > 0 ? $"Run by a Mode action: locked for {Words.Seconds(m.RunLeft)} more. " : "") +
                           (m.Blocks.Count > 0 ? $"{m.On} of {Words.Plural(m.Blocks.Count, "block")} on" + (m.Locked > 0 ? $", {m.Locked} locked" : "") + "."
                               : "No blocks yet: drag blocks onto its card, or add them here.");
-            var shown = m.Name + string.Join("|", m.Blocks.Select(b => s.FindBlock(b) is { } x ? $"{x.Name}{x.Active}{x.Held}{x.Enabled}{Words.Breaks(x)}{Words.LockState(x)}{x.Draft}" : b));
+            var shown = m.Name + string.Join("|", m.Blocks.Select(b => s.FindBlock(b) is { } x ? $"{x.Name}{x.Active}{x.Held}{x.Enabled}{x.Words.Breaks}{x.Words.Lock}{x.Draft}" : b));
             if (shown != blocksShown)
             {
                 blocksShown = shown;

@@ -266,15 +266,17 @@ func SyncBoot(resetGuard, noEscape bool) ([]string, error) {
 func syncBoot(w bootWant) ([]string, error) {
 	bootMu.Lock()
 	defer bootMu.Unlock()
+	s, had := loadBootState()
+	// Neither acts and nothing was ever changed: nothing is read (no
+	// bcdedit, which the MSI's uninstall as SYSTEM may not run).
+	if !w.ResetGuard && !w.NoEscape && !had && !oldBootFiles() {
+		return nil, nil
+	}
 	cur, err := readBoot()
 	if err != nil {
 		return nil, err
 	}
-	s, had := loadBootState()
 	if !w.ResetGuard && !w.NoEscape {
-		if !had && !oldBootFiles() {
-			return nil, nil
-		}
 		if !had {
 			s.Original = originalFromOld(cur)
 		}

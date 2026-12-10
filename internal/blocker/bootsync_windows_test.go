@@ -186,6 +186,39 @@ func TestWinBootSyncFailure(t *testing.T) {
 	bootIs(t, "back", f.v, shippedBoot())
 }
 
+// TestWinBootSyncNothingToPutBack: neither acting and nothing ever changed,
+// the boot settings aren't even read (uninstall from the MSI as SYSTEM:
+// bcdedit /v refused "a required privilege is not held", exit 1603), and
+// no file is made; PutBootBack and RemoveBootLock likewise.
+func TestWinBootSyncNothingToPutBack(t *testing.T) {
+	f := &fakeBoot{v: shippedBoot(), readFail: true}
+	useFakeBoot(t, f)
+	if _, err := syncBoot(bootWant{}); err != nil {
+		t.Fatalf("sync with nothing to put back read the boot settings: %v", err)
+	}
+	if err := PutBootBack(); err != nil {
+		t.Fatalf("PutBootBack with nothing to put back: %v", err)
+	}
+	if err := RemoveBootLock(); err != nil {
+		t.Fatalf("RemoveBootLock with nothing on: %v", err)
+	}
+	if len(f.sets) != 0 {
+		t.Fatalf("set %v", f.sets)
+	}
+	if _, err := os.Stat(bootStatePath); !os.IsNotExist(err) {
+		t.Fatalf("boot.json made: %v", err)
+	}
+	// Once something acted, a read is needed again and its failure reported.
+	f.readFail = false
+	if _, err := syncBoot(bootWant{ResetGuard: true}); err != nil {
+		t.Fatal(err)
+	}
+	f.readFail = true
+	if err := PutBootBack(); err == nil {
+		t.Fatal("PutBootBack after a change must read, and report the failed read")
+	}
+}
+
 // TestWinBootSyncFromEarlierBuild: the earlier build's files give the
 // originals it found (the recovery environment was on), then go.
 func TestWinBootSyncFromEarlierBuild(t *testing.T) {

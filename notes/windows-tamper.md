@@ -104,7 +104,10 @@
   (W58), the BCD store's registry view (`BCD00000000\Objects\…\Elements`);
   `{current}`'s GUID from `bcdedit /v` once per run. CLI `no-escape
   on/off` (`ApplyBootLock`/`RemoveBootLock`) syncs at once; uninstall
-  turns no-escape off and `PutBootBack`. `TestWinBootSync*`,
+  turns no-escape off and `PutBootBack`. Neither acting and nothing ever
+  changed (no `boot.json`, no earlier build's file): nothing is read, no
+  `bcdedit` (the MSI's uninstall as SYSTEM was refused it: "a required
+  privilege is not held"). `TestWinBootSync*`,
   `TestRecoveryEnabledIn`, `TestWinBootValuesForReal` (against `reagentc
   /info`).
 - Guided setup (W15, `cli/guidedsetup_windows.go`): `other-admins`

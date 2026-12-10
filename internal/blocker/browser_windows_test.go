@@ -332,3 +332,24 @@ func TestWinChromeDevToolsNotOnTheExtension(t *testing.T) {
 		}
 	}
 }
+
+// W60 (11): every Chromium browser refuses remote debugging by policy
+// (Chrome and Edge 93+), but for testing builds driving one; the value is
+// the setup's own, so uninstall removes it.
+func TestWinChromeRemoteDebuggingRefused(t *testing.T) {
+	for _, b := range chromiumBrowsers {
+		if got, ok := chromeSetupFor(ChromeSetup{}, b)["RemoteDebuggingAllowed"]; !ok || got != false {
+			t.Errorf("%s: RemoteDebuggingAllowed %v (set %v), want false", b.name, got, ok)
+		}
+		if _, ok := chromeSetupFor(ChromeSetup{AllowRemoteDebugging: true}, b)["RemoteDebuggingAllowed"]; ok {
+			t.Errorf("%s: set while remote control is allowed", b.name)
+		}
+	}
+	owned := false
+	for _, v := range setupValues {
+		owned = owned || v == "RemoteDebuggingAllowed"
+	}
+	if !owned {
+		t.Error("RemoteDebuggingAllowed is not among the setup's values (uninstall would leave it)")
+	}
+}

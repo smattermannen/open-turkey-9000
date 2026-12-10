@@ -47,6 +47,18 @@ func TestChromeSetup(t *testing.T) {
 		if _, ok := policy["DefaultSearchProviderSearchURL"]; ok {
 			t.Errorf("%s: search engine forced while force-search is off", path)
 		}
+		// W60 (11): remote debugging refused by Chrome itself.
+		if policy["RemoteDebuggingAllowed"] != false {
+			t.Errorf("%s: RemoteDebuggingAllowed %v, want false", path, policy["RemoteDebuggingAllowed"])
+		}
+	}
+
+	// Testing builds driving a browser (RemoteControlAllowed) leave it out.
+	if err := EnsureChromeSetup(ChromeSetup{AllowRemoteDebugging: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := read(ChromeSetupPaths[0])["RemoteDebuggingAllowed"]; ok {
+		t.Error("RemoteDebuggingAllowed set while remote control is allowed")
 	}
 
 	if err := EnsureChromeSetup(ChromeSetup{DisableDevTools: true, ForceSearch: true}); err != nil {

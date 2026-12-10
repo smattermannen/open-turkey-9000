@@ -325,12 +325,6 @@ items §3.1.
   has. The bugs listed go with the code; W57 points here for them:
   don't fix them there. With W57, before more §4 work; one step per
   merge. (L)
-  11. Remote control (§3.13, both systems): Chromium browsers get the
-      policy refusing remote debugging (`RemoteDebuggingAllowed` false:
-      check its name and versions in Chrome's and Edge's policy lists);
-      Firefox family: a locked pref if one stops the remote agent and
-      Marionette, else the command line as now. Bug part gone: long
-      command lines hiding `--remote-debugging-port`.
   12. Computer GUIs (R-GUI-1): `gui-state`/`stats --json` carry the
       sentences shown (clock and first weekday as arguments); typed
       times, lengths and entries go to the CLI as typed (12-hour times

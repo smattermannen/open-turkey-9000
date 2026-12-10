@@ -61,6 +61,11 @@ func chromeSetupPolicy(s ChromeSetup) map[string]interface{} {
 		"ExtensionDeveloperModeSettings": 1,
 		"DeveloperToolsAvailability":     devTools,
 	}
+	if !s.AllowRemoteDebugging {
+		// Chrome 93+: --remote-debugging-port and -pipe refused, however
+		// long the command line that hides them (W60 (11)).
+		policy["RemoteDebuggingAllowed"] = false
+	}
 	if s.ExtensionID != "" {
 		policy["ExtensionSettings"] = map[string]interface{}{
 			s.ExtensionID: map[string]interface{}{

@@ -38,7 +38,9 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
   `X-KC9K-Extension` within 60 s (traced via `/proc/net/tcp`); at once if
   remote-controlled (`remotecontrol.go`, `remotecontrol_shared.go`: Chrome
   `--disable-extensions[-except]`, `--remote-debugging-pipe`, Firefox
-  `--marionette`/remote debugging) or started before the last protecting
+  `--marionette`/remote debugging: no Firefox pref or policy stops
+  Marionette, so the command line stays the check for that family; for
+  Chromium the policy below refuses it too) or started before the last protecting
   change (`noteSettingsChange`; older windows close a minute later).
   Decision in `closeReason`.
 - Browser detection (`browserdetect.go`): by name or engine (libxul.so or
@@ -105,7 +107,10 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
   `/etc/chromium/…`; Chrome for Testing `/etc/opt/chrome_for_testing/policies`):
   force-install, pinned, incognito/guest/dev mode off;
   `DeveloperToolsAvailability` 0 (not on force-installed extensions:
-  KC9K's; Windows' `chromeSetupFor` too), 2 with `block-devtools`; `force-search` sets
+  KC9K's; Windows' `chromeSetupFor` too), 2 with `block-devtools`;
+  `RemoteDebuggingAllowed` false (W60 (11), Chrome and Edge 93+, every
+  Chromium browser on Windows: `--remote-debugging-port`/`-pipe` refused
+  by the browser, however long the command line); `force-search` sets
   Google web results as default.
 - Worker state across restarts: `storage.session` (e.g.
   `kc9kDownloadPages`). A restarted worker may let the first page through

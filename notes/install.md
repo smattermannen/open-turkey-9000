@@ -48,7 +48,8 @@
   lift the same plus the settings password. Release builds have neither
   (`TestReleaseBuildHasNoEscapeHatch`, `!devmaster`). Root-owned
   `/var/lib/kc9k/allow-remote-control`: remote-controlled browsers not
-  closed, devtools policy dropped (Marionette needs it).
+  closed, devtools policy dropped (Marionette needs it), no
+  `RemoteDebuggingAllowed` policy.
 - Installer guard (tamper `installer`, §4.10): hidden `prepare-install`
   (`cli/installguard.go`) refuses (logged) while on and anything locked.
   `install.sh` runs the installed binary's `prepare-install` first; the

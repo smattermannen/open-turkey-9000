@@ -87,7 +87,7 @@ var blocklistValues = []string{"URLBlocklist", "URLAllowlist", "DnsOverHttpsMode
 // browser's name for private windows).
 var setupValues = []string{"BrowserGuestModeEnabled", "ExtensionDeveloperModeSettings", "DeveloperToolsAvailability",
 	"ExtensionSettings", "ExtensionInstallForcelist", "DefaultSearchProviderEnabled", "DefaultSearchProviderName",
-	"DefaultSearchProviderSearchURL"}
+	"DefaultSearchProviderSearchURL", "RemoteDebuggingAllowed"}
 
 // writeRegPolicy makes key hold policy's values, and removes the values
 // in owned that policy doesn't set. Lists are subkeys of numbered strings;
@@ -401,6 +401,11 @@ func chromeSetupFor(s ChromeSetup, b chromiumBrowser) map[string]any {
 		"BrowserGuestModeEnabled":        false,
 		"ExtensionDeveloperModeSettings": 1,
 		"DeveloperToolsAvailability":     devTools,
+	}
+	if !s.AllowRemoteDebugging {
+		// Chrome and Edge 93+: --remote-debugging-port and -pipe refused,
+		// however long the command line that hides them (W60 (11)).
+		p["RemoteDebuggingAllowed"] = false
 	}
 	if s.ExtensionID != "" && chromeStoreID != "" {
 		p["ExtensionSettings"] = map[string]any{

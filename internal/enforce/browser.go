@@ -839,7 +839,8 @@ func enforceBrowser(d *db.DB) {
 	if err := blocker.EnsureBrowserSetup(setup); err != nil {
 		log.Printf("browser: %v", err)
 	}
-	chrome := blocker.ChromeSetup{DisableDevTools: setup.DisableDevTools, ForceSearch: setup.ForceSearch}
+	chrome := blocker.ChromeSetup{DisableDevTools: setup.DisableDevTools, ForceSearch: setup.ForceSearch,
+		AllowRemoteDebugging: blocker.RemoteControlAllowed()}
 	if id, _, err := chromeExtension(); err != nil {
 		log.Printf("browser: preparing the Chrome extension: %v", err)
 	} else {

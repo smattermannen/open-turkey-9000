@@ -37,6 +37,10 @@ type ChromeSetup struct {
 	// They are always blocked on the extension itself.
 	DisableDevTools bool
 	ForceSearch     bool
+	// AllowRemoteDebugging leaves out the policy refusing remote debugging
+	// (W60 (11)): testing builds that let browser tests drive a browser
+	// (RemoteControlAllowed) only.
+	AllowRemoteDebugging bool
 }
 
 // Reach says which desktop users a wallpaper or dark mode change goes to:

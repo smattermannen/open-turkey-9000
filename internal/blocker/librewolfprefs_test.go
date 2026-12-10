@@ -5,7 +5,6 @@ package blocker
 import (
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,9 +113,9 @@ func TestSyncLibreWolfDarkPages(t *testing.T) {
 	if err := SyncLibreWolfDarkPages(true); err != nil {
 		t.Fatal(err)
 	}
-	savedDir := LibreWolfOverridesDir
-	LibreWolfOverridesDir = filepath.Join(dir, "overrides")
-	defer func() { LibreWolfOverridesDir = savedDir }()
+	savedDir := oldOverridesDir
+	oldOverridesDir = filepath.Join(dir, "overrides")
+	defer func() { oldOverridesDir = savedDir }()
 	if err := SyncLibreWolfLocks(false); err != nil {
 		t.Fatal(err)
 	}
@@ -125,97 +124,57 @@ func TestSyncLibreWolfDarkPages(t *testing.T) {
 	}
 }
 
-func TestCleanOverrides(t *testing.T) {
-	input := strings.Join([]string{
-		`// my settings`,
-		`defaultPref("webgl.disabled", false);`,
-		`pref("privacy.resistFingerprinting", false); // keep my timezone`,
-		`lockPref("browser.startup.page", 3)`,
-		`pref("browser.startup.homepage", "https://example.org/");`,
-		`unlockPref("extensions.webextensions.restrictedDomains");`,
-		`pref("extensions.webextensions.restrictedDomains", "reddit.com");`,
-		`lockPref("Extensions.QuarantinedDomains.list", "reddit.com");`,
-		`pref("autoadmin.global_config_url", "file:///home/u/evil.cfg");`,
-		`pref("devtools.chrome.enabled", true);`,
-		`pref("xpinstall.signatures.required", false);`,
-		`var n = "devtools.chrome.enabled"; pref(n, true);`,
-		`pref("a.b", "x\"y");`,
-		`pref("a.b", "x"); unlockPref("devtools.chrome.enabled");`,
-		`Components.utils.import("resource://gre/modules/Services.jsm");`,
-	}, "\n")
-	out := cleanOverrides(input, "/home/u/.librewolf/librewolf.overrides.cfg")
-	for _, kept := range []string{
-		`defaultPref("webgl.disabled", false);`,
-		`pref("privacy.resistFingerprinting", false);`,
-		`lockPref("browser.startup.page", 3);`,
-		`pref("browser.startup.homepage", "https://example.org/");`,
-	} {
-		if !strings.Contains(out, kept+"\n") {
-			t.Errorf("dropped a plain line: %s", kept)
-		}
-	}
-	for _, gone := range []string{"restrictedDomains", "reddit.com", "evil", "devtools.chrome", "signatures", "Components", "unlockPref", `x\"y`} {
-		if strings.Contains(out, gone) {
-			t.Errorf("kept something it shouldn't (%s):\n%s", gone, out)
-		}
-	}
-	if !strings.Contains(out, "// 10 line(s) were left out") {
-		t.Errorf("wrong count of dropped lines:\n%s", out)
-	}
-}
-
-func TestSyncCleanedOverrides(t *testing.T) {
+// W60 (10): the locks keep LibreWolf from loading the overrides file, and
+// an earlier build's cleaned copies go (with LibreWolf or without).
+func TestSyncLibreWolfLocksDropsCleanedCopies(t *testing.T) {
 	dir := t.TempDir()
-	home := filepath.Join(dir, "home")
-	if err := os.MkdirAll(filepath.Join(home, ".librewolf"), 0755); err != nil {
+	cfg := filepath.Join(dir, "librewolf.cfg")
+	if err := os.WriteFile(cfg, []byte(sampleConfig), 0644); err != nil {
 		t.Fatal(err)
 	}
-	old := LibreWolfOverridesDir
-	LibreWolfOverridesDir = filepath.Join(dir, "cleaned")
-	defer func() { LibreWolfOverridesDir = old }()
-
-	alice := &user.User{Username: "alice", HomeDir: home}
-	overrides := filepath.Join(home, ".librewolf", "librewolf.overrides.cfg")
-	if err := os.WriteFile(overrides, []byte(`pref("webgl.disabled", false);`+"\n"+`unlockPref("devtools.chrome.enabled");`+"\n"), 0644); err != nil {
-		t.Fatal(err)
+	savedCfgs, savedDir := librewolfConfigs, oldOverridesDir
+	defer func() { librewolfConfigs, oldOverridesDir = savedCfgs, savedDir }()
+	oldOverridesDir = filepath.Join(dir, "cleaned")
+	copies := func() {
+		t.Helper()
+		if err := os.MkdirAll(oldOverridesDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(oldOverridesDir, "alice.cfg"), []byte(`pref("a", 1);`), 0644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := syncCleanedOverrides([]*user.User{alice}); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(LibreWolfOverridesDir, "alice.cfg"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), `pref("webgl.disabled", false);`) || strings.Contains(string(data), "unlockPref") {
-		t.Errorf("cleaned copy:\n%s", data)
-	}
-
-	// A link to another file is not followed.
-	if err := os.Remove(overrides); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("/etc/passwd", overrides); err != nil {
-		t.Fatal(err)
-	}
-	if err := syncCleanedOverrides([]*user.User{alice}); err != nil {
-		t.Fatal(err)
-	}
-	data, _ = os.ReadFile(filepath.Join(LibreWolfOverridesDir, "alice.cfg"))
-	if strings.Contains(string(data), "root") || strings.Count(string(data), "\n") != 2 {
-		t.Errorf("followed the link:\n%s", data)
-	}
-
-	if err := removeCleanedOverrides(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(LibreWolfOverridesDir); !os.IsNotExist(err) {
-		t.Error("cleaned overrides left behind")
+	for _, c := range []struct {
+		name  string
+		cfgs  []string
+		on    bool
+		locks bool
+	}{
+		{"on", []string{cfg}, true, true},
+		{"on, no LibreWolf", []string{filepath.Join(dir, "missing.cfg")}, true, false},
+		{"off", []string{cfg}, false, false},
+	} {
+		copies()
+		librewolfConfigs = c.cfgs
+		if err := SyncLibreWolfLocks(c.on); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if _, err := os.Stat(oldOverridesDir); !os.IsNotExist(err) {
+			t.Errorf("%s: cleaned copies left: %v", c.name, err)
+		}
+		if c.cfgs[0] != cfg {
+			continue
+		}
+		data, _ := os.ReadFile(cfg)
+		if got := strings.Contains(string(data), `lockPref("autoadmin.global_config_url", "");`); got != c.locks {
+			t.Errorf("%s: overrides URL locked empty = %v:\n%s", c.name, got, data)
+		}
 	}
 }
 
 // Runs the config with stand-ins for LibreWolf's autoconfig functions and
-// checks the outcome: it must parse, lock the protected settings, and point
-// the overrides at the cleaned copy for a valid user name only.
+// checks the outcome: it must parse, lock the protected settings, and load
+// no overrides file for any user (W60 (10)).
 func TestLockedConfigRuns(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -241,19 +200,14 @@ console.log(JSON.stringify({prefs, locked}));
 	if err := os.WriteFile(cfg, []byte(withSigningPref(withLocks(sampleConfig, true), true)), 0644); err != nil {
 		t.Fatal(err)
 	}
-	for user, wantURL := range map[string]string{
-		"tjena":       "file://" + LibreWolfOverridesDir + "/tjena.cfg",
-		"../../evil":  "",
-		"":            "",
-		"Robert'); x": "",
-	} {
+	for _, user := range []string{"tjena", "../../evil", "", "Robert'); x"} {
 		out, err := exec.Command(node, harness, cfg, user).CombinedOutput()
 		if err != nil {
 			t.Fatalf("config failed to run for user %q: %v\n%s", user, err, out)
 		}
 		text := string(out)
-		if !strings.Contains(text, `"autoadmin.global_config_url":"`+wantURL+`"`) {
-			t.Errorf("user %q: overrides URL wrong:\n%s", user, text)
+		if !strings.Contains(text, `"autoadmin.global_config_url":""`) {
+			t.Errorf("user %q: an overrides file is loaded:\n%s", user, text)
 		}
 		for _, p := range protectedPrefs {
 			if !strings.Contains(text, `"`+p.name+`":true`) {

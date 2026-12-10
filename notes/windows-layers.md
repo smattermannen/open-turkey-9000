@@ -34,8 +34,8 @@
   with it); the earlier build's (naming `blocker@kc9k`) removed
   (`removeOldFirefoxCopies`). CI: a new LibreWolf profile gets the
   extension from its key. LibreWolf's setting locks (`librewolfprefs.go`) at the end of
-  `librewolf.cfg`, per-account overrides in
-  `Program Files\KC9K\share\librewolf\<name>.cfg` via `USERNAME`.
+  `librewolf.cfg`, as on Linux ([browsers](browsers.md)): no overrides
+  file loaded.
 - Supported browsers (`extguard_windows.go`, 2.12): LibreWolf (bundled
   `.xpi`); Chrome and Edge once `ChromeStoreExtensionID` is set (the only
   step left, 2.17: `ExtensionSettings` force-install from the Chrome Web

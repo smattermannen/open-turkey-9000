@@ -14,6 +14,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/smattermannen/kc9k/internal/platform"
 	"github.com/smattermannen/kc9k/internal/winagent"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 var (
@@ -128,7 +130,7 @@ func SignedInUserIDs() []string {
 // RegularUsers are the computer's people (their profiles).
 func RegularUsers() []string {
 	var out []string
-	for _, u := range librewolfUsers() {
+	for _, u := range profileUsers() {
 		out = append(out, u.Username)
 	}
 	return out
@@ -719,4 +721,36 @@ func runHotkey(session uint32, id int) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		log.Printf("hotkey %d: %v: %s", id, err, strings.TrimSpace(string(out)))
 	}
+}
+
+// profileUsers are the computer's people: every profile of a local or
+// Microsoft account (ProfileList), with its home folder.
+func profileUsers() []*user.User {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return nil
+	}
+	defer k.Close()
+	sids, _ := k.ReadSubKeyNames(0)
+	var out []*user.User
+	for _, s := range sids {
+		if !strings.HasPrefix(s, "S-1-5-21-") {
+			continue // service accounts
+		}
+		sub, err := registry.OpenKey(k, s, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		home, _, err := sub.GetStringValue("ProfileImagePath")
+		sub.Close()
+		if err != nil {
+			continue
+		}
+		sid, err := windows.StringToSid(s)
+		if err != nil {
+			continue
+		}
+		out = append(out, &user.User{Uid: s, Username: platform.AccountName(sid), HomeDir: home})
+	}
+	return out
 }

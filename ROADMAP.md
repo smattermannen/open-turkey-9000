@@ -65,7 +65,6 @@ its bypass prevention).
 | N8 | Android wide screens, accessibility, three phones end to end | §8.5, R-ANDROID-1 | android/CLAUDE.md | owner |
 | N9 | Android bugs found by reading the code (2026-12-05) | R-WEAK-1–5, R-LOCK-9, R-ANDROID-5, §3.4, §8 | android/CLAUDE.md | agent, owner |
 | W57 | Windows bugs found by reading the code (2026-12-05) | R-LOCK-12, R-LOCK-6, R-GUI-1, R-GUI-3, §3.10, §3.11, §4.3, §4.5, §4.10, §4.11, §4.13 | gui-windows, windows, install-windows | agent, win-ci |
-| W59 | Third reading of the Windows code (2026-12-05): devtools on the extension, extension guard, renamed programs, long command lines, hotkeys, Store apps | §3.1, §3.7, §3.8, §3.10, §3.13, §4.10, §4.13 | windows-tamper, windows-layers, browsers | agent, win-vm, win-ci |
 | W60 | Windows made simpler (2026-12-05): strict mode = no administrators, time rights, monk mode by WFP, places leave Wi-Fi alone, Firefox by registry, one boot sync, challenge window only, task manager policies, brightness IOCTL, LibreWolf overrides off, remote debugging policy, GUI words and parsing in the CLI | §6 2026-12-05 (later), R-MONK-2, R-GUI-1, R-ESCAPE-1, R-LOCK-5, §3.8, §3.10, §4.6, §4.10 | windows-tamper, windows-layers, windows, gui-windows, gui, automation, device, browsers | agent, win-ci, win-vm, laptop |
 | W2 | Windows web layers: real browsers obeying; Chrome Web Store ID | §3.13, §4.10 | windows-layers | win-vm, laptop, owner |
 | W3 | Windows apps and desktop: notifications, challenge window on a real keyboard, lock freeze | §3.1, §3.7, §3.8, §4.8, §4.13, R-LOCK-5 | windows-layers | win-vm, laptop |
@@ -321,34 +320,16 @@ items §3.1.
   Unchecked (win-vm): the tray icon back after Explorer restarts
   (`TaskbarCreated`).
 
-- [ ] `W59` **A third reading of the Windows code, 2026-12-05** (what W57
-  and W58 left: `browser_windows.go`,
-  `extguard_windows.go`, `apps_windows.go`, `desktop_windows.go`,
-  `librewolfprefs_windows.go`, `winagent/desktop_windows.go`; none run on
-  Windows; Chrome's policy values checked against its policy list). Fix
-  with W57 and W58, before more §4 work. (M)
-  - LibreWolf overrides (§3.13): an account named with letters outside
-    `[A-Za-z0-9 ._-]` (José, Søren, Cyrillic or CJK names) silently gets
-    none. Goes with W60 (10).
-  Done when: each is fixed with a Go test (fakes for `processSnapshot`,
-  `commandLine` and window lists) and `make check` and a filtered Windows
-  run pass.
-
 - [ ] `W60` **Windows made simpler, 2026-12-05** (owner agreed; SPEC §6
   2026-12-05, later): each mechanism below replaced by one Windows already
-  has. The bugs listed go with the code; W57–W59 point here for them:
-  don't fix them there. With W57–W59, before more §4 work; one step per
+  has. The bugs listed go with the code; W57 points here for them:
+  don't fix them there. With W57, before more §4 work; one step per
   merge. (L)
-  10. LibreWolf setting locks (§3.13, Linux and Windows): while they are
-      on, `librewolf.cfg` loads no `librewolf.overrides.cfg`; the cleaned
-      copies (`LibreWolfOverridesDir`, `overridesLines`, `overridesName`,
-      `librewolfUsers`, `syncCleanedOverrides`) go. Bug gone (W59):
-      non-ASCII account names.
   11. Remote control (§3.13, both systems): Chromium browsers get the
       policy refusing remote debugging (`RemoteDebuggingAllowed` false:
       check its name and versions in Chrome's and Edge's policy lists);
       Firefox family: a locked pref if one stops the remote agent and
-      Marionette, else the command line as now. Bug part gone (W59): long
+      Marionette, else the command line as now. Bug part gone: long
       command lines hiding `--remote-debugging-port`.
   12. Computer GUIs (R-GUI-1): `gui-state`/`stats --json` carry the
       sentences shown (clock and first weekday as arguments); typed

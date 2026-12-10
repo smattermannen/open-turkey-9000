@@ -80,9 +80,12 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
 - `block-devtools` policy; locked prefs in librewolf.cfg
   (`extensions.webextensions.restrictedDomains`, two
   `extensions.quarantinedDomains*`, `devtools.chrome.enabled`,
-  `devtools.debugger.remote-enabled`); user overrides replaced by a cleaned
-  copy `/var/lib/kc9k/librewolf/<user>.cfg` (only `pref`/`defaultPref`/
-  `lockPref` lines).
+  `devtools.debugger.remote-enabled`), and `autoadmin.global_config_url`
+  locked empty: no `librewolf.overrides.cfg` is loaded while they are on
+  (W60 (10); it could unlock them); about:config still applies. The
+  earlier build's cleaned copies (`/var/lib/kc9k/librewolf/`, Windows
+  `share\librewolf\`) are removed by `SyncLibreWolfLocks` either way.
+  Uninstall removes the section: LibreWolf loads the overrides file again.
 - Dark pages (§4.10, `SyncLibreWolfDarkPages`, `darkPrefs`): own section in
   librewolf.cfg while `enforce.DarkPagesOn` (circadian on and dark pages
   on): `defaultPref` resistFingerprinting off, `fingerprintingProtection`

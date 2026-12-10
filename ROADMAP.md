@@ -341,11 +341,16 @@ items §3.1.
       overflow and 1-day logout/shutdown fixed); GTK too (`gui_parse`;
       `parse_duration` and its own clock and entry parsing gone); a clock
       or first weekday change redraws every page in both (`Redraw`,
-      `redraw_everything`). Left: the sentences in `gui-state`/`stats
-      --json` with the clock and first weekday as arguments (`Words.cs`'
-      `BlockPills`, `LockState`, `Breaks`, `BlockSummary`,
-      `ScheduleSummary`, `WindowWords`, `Nepsis`... and GTK's `fmt_*`,
-      `block_pills`, `lock_words`, `breaks_words` go).
+      `redraw_everything`). `gui-state --clock --first-day` carries the
+      sentences (`cli/guiwords.go`: block pills, lock, breaks, summary,
+      bypass prevention and ladder, windows, schedule and mode summaries,
+      browser status, setting lock parts). Left: both GUIs show them
+      (`Words.cs`' `BlockPills`, `LockState`, `Breaks`, `BlockSummary`,
+      `ScheduleSummary`, `WindowWords`, `Nepsis`, `LadderPosition`,
+      `BrowserStatus`, `SettingLockParts` and GTK's `block_pills`,
+      `lock_words`, `breaks_words`, `block_summary`, `schedule_summary`
+      go; the Windows fake's fixtures from the real CLI again); `stats
+      --json`'s words.
   Later: the boot sync's pattern (W60 (6), `bootsync_windows.go`) for
   `srp-made`, `firefox-registry.json`, the guest account.
   Done when: each step has Go tests (fakes for group membership, user

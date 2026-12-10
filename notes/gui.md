@@ -1,6 +1,6 @@
 # GUI
 
-- Covers: `gui/kc9k-gui.py`, `gui/kc9k_gui/*.py`, `gui/kc9k.desktop`, `ci/gui_*.py`, `ci/cloudfake/`, `cli/duration.go`, `cli/guiparse.go`
+- Covers: `gui/kc9k-gui.py`, `gui/kc9k_gui/*.py`, `gui/kc9k.desktop`, `ci/gui_*.py`, `ci/cloudfake/`, `cli/duration.go`, `cli/guiparse.go`, `cli/guiwords.go`
 - SPEC: §4.1–4.13, R-GUI-1–3
 - Connects to: every note (each GUI change runs a `kc9k` command); [testing](testing.md) (GUI smoke tests)
 
@@ -66,6 +66,14 @@
   end)`, `LockPicker.range_spec`, `split_entries`; the Windows GUI's
   `Parser.cs` (notes/gui-windows.md). A clock or first weekday change
   redraws every page from a fresh read (`redraw_everything`).
+  `kc9k gui-state --clock 12|24 --first-day monday|sunday` carries the
+  sentences shown (`cli/guiwords.go`, W60 (12)): each block's `words`
+  (`pills` with `kind` on/locked/lifted/off/warn, `lock`, `breaks`,
+  `summary`, `nepsis` with its count while active, `ladder`, `windows`),
+  schedules' and modes' `summary` and `window_words`, browsers' `status`,
+  setting locks' `parts`, `nepsis_words`/`nepsis_ladder`; the words both
+  GUIs had (`TestGUIWords*`). The GUIs don't read them yet (ROADMAP W60
+  (12)).
 - Locks: Start runs `kc9k start` at once (`start_block`, D2); once on, Add
   locks… (`add_locks`). Lock state follows unlock order (`lock_order`,
   R-LOCK-6): cards name the next lock to unlock, pills in that order;

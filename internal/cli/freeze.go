@@ -133,6 +133,10 @@ type guiSchedule struct {
 	Windows []guiWin `json:"windows"`
 	Blocks  []string `json:"blocks"` // blocks using it, not through a mode
 	Modes   []string `json:"modes"`
+	// Summary: its first windows and hours a week; WindowWords: each
+	// window in words (W60 (12)).
+	Summary     string   `json:"summary"`
+	WindowWords []string `json:"window_words"`
 }
 
 // guiPreset is a preset kept here (§3.2 Preset) for the Presets page.
@@ -149,6 +153,10 @@ type guiMode struct {
 	Active     bool                  `json:"active"` // monk mode: its automation runs it
 	Blocks     []string              `json:"blocks"`
 	Windows    []guiWin              `json:"windows"` // its own and its schedules', numbered as 'schedule list'
+	// WindowWords: each window in words; Summary: the first windows and
+	// hours a week (W60 (12)).
+	WindowWords []string `json:"window_words"`
+	Summary     string   `json:"summary"`
 	Schedules  []string              `json:"schedules"`
 	Places     []string              `json:"places"`
 	Automation db.AutomationSettings `json:"automation"`
@@ -292,6 +300,8 @@ type guiBlock struct {
 	DelayWait      int64  `json:"delay_wait,omitempty"`     // its countdown
 	DelayBreakIn   int64  `json:"delay_break_in,omitempty"` // asked: seconds until it begins
 	PausedSeconds  int64  `json:"paused_seconds"`
+	// Words are its sentences (W60 (12), guiwords.go).
+	Words guiBlockWords `json:"words"`
 }
 
 // guiSettingLock is a browser setting's locks for the interface.
@@ -315,6 +325,7 @@ type guiSettingLock struct {
 	RelockIn     int64    `json:"relock_in,omitempty"`   // unlocked: seconds until the locks are on again
 	TimerAfter   int64    `json:"timer_after,omitempty"` // a timer lock counted once the locks before it are unlocked
 	LockOrder    []string `json:"lock_order,omitempty"`  // locks on, in unlock order (R-LOCK-6)
+	Parts        []string `json:"parts,omitempty"`       // the locks that hold, in words (W60 (12))
 }
 
 // gui is the setting lock as the interface shows it.
@@ -328,6 +339,9 @@ func (s settingLockState) gui() guiSettingLock {
 	}
 	if l.LockedUntil > t {
 		g.Seconds = l.LockedUntil - t
+	}
+	if parts := settingLockParts(g); len(parts) > 0 {
+		g.Parts = parts
 	}
 	return g
 }
@@ -435,6 +449,10 @@ type guiState struct {
 	SocialPresets []db.SocialPreset `json:"social_presets"`
 	Access        map[string]string `json:"access"`
 	AccessUnused  []int             `json:"access_unused"`
+	// NepsisWords: global bypass prevention in words, with its count;
+	// NepsisLadder: where its ladder stands (W60 (12)).
+	NepsisWords  string `json:"nepsis_words"`
+	NepsisLadder string `json:"nepsis_ladder,omitempty"`
 }
 
 var guiStateCmd = &cobra.Command{
@@ -853,6 +871,11 @@ var guiStateCmd = &cobra.Command{
 			return err
 		}
 		state.hideLocked()
+		c, err := wordClockFlags(cmd)
+		if err != nil {
+			return err
+		}
+		state.addWords(c)
 
 		out, err := json.Marshal(state)
 		if err != nil {
@@ -870,6 +893,7 @@ func init() {
 	freezeCmd.Flags().String("mode", freeze.ModeLock, "How to freeze: lock, logout, shutdown, or apps (allowed apps only: kc9k freeze apps)")
 	_ = freezeCmd.MarkFlagRequired("for")
 	guiStateCmd.Flags().StringArray("reveal", nil, "Show a block with a block password (its password on stdin)")
+	addWordClockFlags(guiStateCmd)
 	rootCmd.AddCommand(freezeCmd, guiStateCmd)
 }
 

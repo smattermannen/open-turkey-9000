@@ -37,6 +37,8 @@ type guiBrowser struct {
 	// the listing, 2.17) or "mozilla-signature" (Firefox: Mozilla's
 	// signature, SPEC §7); left out when nothing.
 	Waiting string `json:"waiting,omitempty"`
+	// Status is its line in the Browsers list (W60 (12)).
+	Status string `json:"status"`
 }
 
 // supportedBrowsers lists the supported browsers' state.

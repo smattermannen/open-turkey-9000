@@ -50,6 +50,10 @@ if ($uninstall) {
     $p = Start-Process $exe -ArgumentList "$rest /norestart /log `"$logs\$name-remove.log`"" -Wait -PassThru
     Check ($p.ExitCode -in 0, 3010) "removal exits 0 (got $($p.ExitCode))"
 }
+# kc9k uninstall finishes after it exits (the service is deleted, then its
+# own exe): wait for that, as test-msi.ps1 does.
+$deadline = (Get-Date).AddSeconds(60)
+while (((Get-Service kc9k -ErrorAction SilentlyContinue) -or (Test-Path $kc9k)) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
 Check (-not (Get-Service kc9k -ErrorAction SilentlyContinue)) "the service is gone"
 Check (-not (Test-Path $kc9k)) "kc9k.exe is gone"
 Check ((Entries).Count -eq 0) "no Apps & features entry left"

@@ -46,7 +46,7 @@ its bypass prevention).
 | 2.11 | One-click installer: `.deb` built (clean Mint VM left), MSI; Android open | §4.11, §6 2026-11-23, §7 | install, install-windows | agent, vm, owner |
 | 2.12 | Chrome, Edge, Firefox, Bing as supported browsers everywhere (Windows, Linux: waiting for 2.17 and Mozilla's signature) | §3.13, §4.10 | browsers, windows-layers | agent, owner, win-vm |
 | 2.13 | Accountability partner: email provider, Windows GUI, more lock kinds | §4.15 | sync | owner, agent |
-| 2.14 | Website | §4.16 | — | agent, owner |
+| 2.14 | Website: owner's host and address; account sign-in | §4.16 | website | agent, owner |
 | 2.15 | Search results from blacklisted addresses: the engines' real pages | R-PAGE-2 | extension | box |
 | 2.16 | "Show dark web pages while dark mode is on": real sites, LibreWolf's window and Chrome on the desktop | §4.10 | circadian, browsers | box |
 | 2.17 | Chrome extension in the Chrome Web Store (unlisted) | §3.13, §6 2026-11-21 | browsers, windows-layers | owner, agent |
@@ -424,7 +424,7 @@ Only rows not fully built.
 | §3.13 Chrome, Edge, Firefox, Bing on every platform | Partial | `2.12` |
 | §4.14 Cross-device sync | Partial | `2.10` |
 | §4.15 Accountability partner | Partial | `2.13` |
-| §4.16 Website | Not built | `2.14` |
+| §4.16 Website | Partial | `2.14` |
 | §4.17 License | Partial | `2.18` |
 
 ## 2. Next features (after §0)
@@ -595,8 +595,16 @@ Only rows not fully built.
   - [x] `schema.sql` checked in a real Postgres (`ci/supabase_schema_test.sh`,
     in `test.yml`): found and fixed an accept that rewrote `owner_id`,
     making anyone a partner of anyone (2026-11-24).
-- **2.14 Website** (M; §4.16): Not built. Content per §4.16; hosting the
-  owner's choice when built.
+- **2.14 Website** (M; §4.16): Partial. Built (`notes/website.md`):
+  `website/` static pages (what KC9K does, protection levels, beta and
+  license offer, downloads, FAQ, privacy policy).
+  To do, owner:
+  - [ ] A host and domain; give the agent the contact address (stands in
+    as `beta@example.com`).
+  - [ ] Upload `website/` with `downloads/` holding setup.exe and the
+    `.deb` (and their `.sha256`) from the first release.
+  To do, agent: KC9K account sign-in once sync is on Windows (`2.10`);
+  the paid extras' table (§7).
 - **2.15 Search results from blacklisted addresses** (M; R-PAGE-2): Built
   (`notes/extension.md` Search results, extension 1.37.0);
   `ci/search_results_test.js` (Chromium) and
@@ -811,7 +819,7 @@ needs it and the Linux tests prove nothing changed.
   2026-12-11). One step per merge.
   - [x] License keys (`2.18`, `notes/license.md`).
   - [ ] `KillerChicken9000-Setup.exe` around the MSI (§4.11).
-  - [ ] Website for the owner's host (`2.14`).
+  - [x] Website for the owner's host (`2.14`, `notes/website.md`).
   To do, owner: signing certificate (W7); the license key pair and 50
   keys (`2.18`); the Chrome Web Store listing (`2.17`: until then Chrome
   and Edge get no extension on Windows); the host for the website; the

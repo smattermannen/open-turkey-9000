@@ -109,6 +109,7 @@ sections, connected notes.
 | [db-project](notes/db-project.md) | SQLite DB, project files, backup |
 | [sync](notes/sync.md) | KC9K account, cross-device sync, accountability partner (Supabase) |
 | [license](notes/license.md) | License keys, the owner's key tool |
+| [website](notes/website.md) | `website/`: the public site |
 | [windows](notes/windows.md) | Windows Go side: platform split, CI, service, session agent, pipe |
 | [windows-layers](notes/windows-layers.md) | Windows web layers, apps, desktop, places, circadian |
 | [windows-tamper](notes/windows-tamper.md) | Windows tamper protection, strict mode, no-escape, firmware lock |

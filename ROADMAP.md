@@ -818,7 +818,8 @@ needs it and the Linux tests prove nothing changed.
 - [ ] `W61` **Windows beta before Christmas 2026** (M; SPEC §6
   2026-12-11). One step per merge.
   - [x] License keys (`2.18`, `notes/license.md`).
-  - [ ] `KillerChicken9000-Setup.exe` around the MSI (§4.11).
+  - [x] `KillerChicken9000-Setup.exe` around the MSI (§4.11; CI installs
+    and removes it, plain and signed; its window by a person: win-vm).
   - [x] Website for the owner's host (`2.14`, `notes/website.md`).
   To do, owner: signing certificate (W7); the license key pair and 50
   keys (`2.18`); the Chrome Web Store listing (`2.17`: until then Chrome

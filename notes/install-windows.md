@@ -1,7 +1,7 @@
-# Install on Windows (the MSI)
+# Install on Windows (setup.exe and the MSI)
 
-- Covers: `windows/installer/` (`Package.wxs`, `Kc9k.Installer.wixproj`, `Actions/` custom actions, `License.rtf`, `test-msi.ps1`, `MsiUi/` (FlaUI console tool), `sign.ps1`), the `installer` job of `.github/workflows/windows-gui.yml`, `.github/workflows/windows-release.yml`, `cli/version.go`
-- SPEC: §4.11, R-LOCK-9, §4.10 (block the installer), §6 2026-11-21 (signing)
+- Covers: `windows/setup/` (`Bundle.wxs`, `Kc9k.Setup.wixproj`, `test-setup.ps1`), `windows/installer/` (`Package.wxs`, `Kc9k.Installer.wixproj`, `Actions/` custom actions, `License.rtf`, `test-msi.ps1`, `MsiUi/` (FlaUI console tool), `sign.ps1`), the `installer` job of `.github/workflows/windows-gui.yml`, `.github/workflows/windows-release.yml`, `cli/version.go`
+- SPEC: §4.11, §6 2026-12-11, R-LOCK-9, §4.10 (block the installer), §6 2026-11-21 (signing)
 - Connects to: [windows](windows.md) (Core: `kc9k install`/`uninstall`, the service), [install](install.md) (Linux's guards), [gui-windows](gui-windows.md)
 
 ## Code
@@ -31,6 +31,16 @@
   removes the old after `afterInstallExecute`, so its uninstall never runs.
 - Removal keeps `ProgramData\kc9k` and `%APPDATA%\kc9k\gui.json`. With a settings password, removal from Apps & features
   is refused (MSI can't type it): use `kc9k uninstall` as administrator.
+- `KillerChicken9000-Setup.exe` (W61, `windows/setup/`): WiX Burn
+  bundle (WixStdBA `rtfLicense`, `License.rtf`, no Options) whose chain
+  is the MSI, so the MSI's guards and kc9k's words hold (an MSI error
+  comes up in the bundle's message). UpgradeCode
+  `97496182-a563-47bf-a624-d0fe71870efe`. The MSI's own Apps & features
+  entry is hidden (MsiPackage not Visible); the bundle's entry removes it.
+  `dotnet build windows/setup -p:MsiFile=… -p:Version=x.y.z`. Signing:
+  `SignOutput` when sign.ps1's environment is set; the WiX targets
+  `SignBundleEngine` then `SignBundle` call `sign.ps1` (Burn: engine
+  first, then the whole).
 - Version: `kc9k version` → `kc9k VERSION (os/arch)` (`-ldflags -X
   …/internal/cli.Version=1.2.3`, else "dev"; no access password). GUI:
   `-p:Version`, `-p:InformationalVersion`.
@@ -42,7 +52,7 @@
   `AZURE_CLIENT_SECRET`; Microsoft.Trusted.Signing.Client's dlib from
   nuget.org, timestamp.acs.microsoft.com), chosen when the account is set.
 - Release (`windows-release.yml`): tag `v1.2.3` builds, signs, test-installs,
-  publishes MSI + `.sha256`
+  publishes `KillerChicken9000-Setup-<v>.exe` and the MSI, each with `.sha256`
   (ProductVersion: numbers before `-`/`+`). `workflow_dispatch`: no publish.
   Testers' MSI: same run builds `kc9k.exe` with `-tags devmaster`
   (version `…-devmaster`) into `KillerChicken9000-<v>-devmaster.msi`,
@@ -53,4 +63,7 @@
   with block the installer on and a block locked: reinstall, older, repair
   refused; newer installs, block stays locked, one Apps & features entry;
   removal refused with kc9k's words. Signing checked with a throwaway
-  self-signed certificate.
+  self-signed certificate. Before it, `windows/setup/test-setup.ps1`:
+  setup.exe (plain, then throwaway-signed) installs quietly, one Apps &
+  features entry, removed by that entry's quiet command. Unchecked
+  (win-vm): setup.exe's window by a person, a refusal's message in it.

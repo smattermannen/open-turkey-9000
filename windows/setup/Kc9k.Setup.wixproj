@@ -1,0 +1,27 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <!-- KillerChicken9000-Setup.exe (W61, §4.11): a Burn bundle around the
+       MSI. Built on Windows after the MSI (CI: windows-gui.yml installer,
+       windows-release.yml) with:
+         dotnet build windows/setup -p:MsiFile=…\KillerChicken9000.msi -p:Version=x.y.z
+       With the owner's signing configured (sign.ps1's environment), the
+       WiX targets sign the bundle's engine, then the bundle (a Burn bundle
+       is signed in two steps: the engine inside it, then the whole). -->
+  <PropertyGroup>
+    <OutputType>Bundle</OutputType>
+    <OutputName>KillerChicken9000-Setup</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Platform>x64</Platform>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <DefineConstants>Version=$(Version);MsiFile=$(MsiFile);IconFile=$(MSBuildThisFileDirectory)..\gui\Kc9k.Gui\Assets\kc9k.ico;LicenseFile=$(MSBuildThisFileDirectory)..\installer\License.rtf</DefineConstants>
+    <SignOutput Condition="'$(SIGNING_PFX_BASE64)' != '' or '$(AZURE_SIGNING_ACCOUNT)' != ''">true</SignOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.BootstrapperApplications.wixext" Version="6.0.2" />
+  </ItemGroup>
+  <Target Name="SignBundleEngine">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)..\installer\sign.ps1&quot; @(SignBundleEngine->'&quot;%(FullPath)&quot;', ' ')" />
+  </Target>
+  <Target Name="SignBundle">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)..\installer\sign.ps1&quot; @(SignBundle->'&quot;%(FullPath)&quot;', ' ')" />
+  </Target>
+</Project>

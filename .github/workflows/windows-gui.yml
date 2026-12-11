@@ -297,6 +297,32 @@ jobs:
         if: env.SIGNING_PFX_BASE64 != '' || env.AZURE_SIGNING_ACCOUNT != ''
         shell: pwsh
         run: pwsh windows/installer/sign.ps1 "$env:RUNNER_TEMP\msi\KillerChicken9000-A.msi"
+      # W61 (§4.11): setup.exe around MSI A installs and is removed through
+      # its Apps & features entry; a copy signed with a throwaway
+      # certificate (Burn's two steps: engine, then bundle) too. Before
+      # test-msi.ps1, which leaves a block locked.
+      - name: setup.exe installs and is removed
+        shell: pwsh
+        run: |
+          $msi = "$env:RUNNER_TEMP\msi\KillerChicken9000-A.msi"
+          dotnet build windows/setup -c Release --no-incremental -p:MsiFile="$msi" -p:Version=0.1.0 -o "$env:RUNNER_TEMP\setup"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pwsh windows/setup/test-setup.ps1 -Setup "$env:RUNNER_TEMP\setup\KillerChicken9000-Setup.exe" -Version 0.1.0
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=KC9K CI throwaway" -CertStoreLocation Cert:\CurrentUser\My
+          $pw = [guid]::NewGuid().ToString()
+          $pfx = Join-Path $env:RUNNER_TEMP "throwaway-setup.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $pw -AsPlainText -Force) | Out-Null
+          $env:SIGNING_PFX_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($pfx))
+          $env:SIGNING_PFX_PASSWORD = $pw
+          $env:AZURE_SIGNING_ACCOUNT = ""
+          Remove-Item -Recurse -Force windows/setup/obj, windows/setup/bin -ErrorAction SilentlyContinue
+          dotnet build windows/setup -c Release --no-incremental -p:MsiFile="$msi" -p:Version=0.1.0 -o "$env:RUNNER_TEMP\setup-signed"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pwsh windows/setup/test-setup.ps1 -Setup "$env:RUNNER_TEMP\setup-signed\KillerChicken9000-Setup.exe" -Version 0.1.0 -Thumbprint $cert.Thumbprint
+          $code = $LASTEXITCODE
+          Remove-Item $cert.PSPath
+          exit $code
       - name: Install, remove, refuse while locked, upgrade, downgrade, repair
         shell: pwsh
         run: pwsh windows/installer/test-msi.ps1 -A "$env:RUNNER_TEMP\msi\KillerChicken9000-A.msi" -B "$env:RUNNER_TEMP\msi\KillerChicken9000-B.msi" -Older "$env:RUNNER_TEMP\msi\KillerChicken9000-Older.msi" -Newer "$env:RUNNER_TEMP\msi\KillerChicken9000-Newer.msi"
@@ -306,5 +332,7 @@ jobs:
           name: kc9k-msi
           path: |
             ${{ runner.temp }}/msi/KillerChicken9000-A.msi
+            ${{ runner.temp }}/setup/KillerChicken9000-Setup.exe
             ${{ runner.temp }}/msi-logs/
+            ${{ runner.temp }}/setup-logs/
           if-no-files-found: ignore

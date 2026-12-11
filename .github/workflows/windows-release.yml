@@ -1,10 +1,10 @@
 name: Windows release
 
 # W40 (§4.11): a tag v1.2.3 builds kc9k.exe (kc9k version says 1.2.3), the
-# GUI and the MSI with that version, signs them when the owner's
-# certificate is configured (secrets SIGNING_PFX_BASE64 and
-# SIGNING_PFX_PASSWORD; unsigned otherwise), checks the MSI installs and
-# answers, and publishes a GitHub release with the MSI and its SHA-256.
+# GUI, the MSI and setup.exe around it (W61) with that version, signs them
+# when the owner's certificate is configured (secrets SIGNING_PFX_BASE64 and
+# SIGNING_PFX_PASSWORD, or Azure; unsigned otherwise), checks both install
+# and answer, and publishes a GitHub release with both and their SHA-256.
 # Run by hand (workflow_dispatch) it builds and checks without publishing.
 on:
   push:
@@ -95,13 +95,24 @@ jobs:
           if ($v -notmatch [regex]::Escape("${{ steps.v.outputs.version }}")) { Write-Host "kc9k version doesn't say ${{ steps.v.outputs.version }}"; exit 1 }
           $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Write-Host "removal failed: $($p.ExitCode)"; exit 1 }
-      - name: Checksum and signature
+      # W61: the one-click installer, signed by the WiX targets (engine, then
+      # bundle) when signing is configured.
+      - name: Build setup.exe
         run: |
-          $msi = Get-Item "$env:RUNNER_TEMP\out\KillerChicken9000-${{ steps.v.outputs.version }}.msi"
-          $hash = (Get-FileHash $msi.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($msi.Name)" | Set-Content -Encoding ascii "$($msi.FullName).sha256"
-          $sig = Get-AuthenticodeSignature $msi.FullName
-          Write-Host "SHA-256 $hash; signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          $msi = "$env:RUNNER_TEMP\out\KillerChicken9000-${{ steps.v.outputs.version }}.msi"
+          dotnet build windows/setup -c Release --no-incremental -p:MsiFile="$msi" -p:Version=${{ steps.v.outputs.msi }} -o "$env:RUNNER_TEMP\setup"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item "$env:RUNNER_TEMP\setup\KillerChicken9000-Setup.exe" "$env:RUNNER_TEMP\out\KillerChicken9000-Setup-${{ steps.v.outputs.version }}.exe"
+      - name: setup.exe installs, answers and is removed
+        run: pwsh windows/setup/test-setup.ps1 -Setup "$env:RUNNER_TEMP\out\KillerChicken9000-Setup-${{ steps.v.outputs.version }}.exe" -Version "${{ steps.v.outputs.version }}"
+      - name: Checksums and signatures
+        run: |
+          foreach ($f in Get-ChildItem "$env:RUNNER_TEMP\out" -Include *.msi, *.exe -Recurse) {
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)" | Set-Content -Encoding ascii "$($f.FullName).sha256"
+            $sig = Get-AuthenticodeSignature $f.FullName
+            Write-Host "$($f.Name): SHA-256 $hash; signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: kc9k-windows-${{ steps.v.outputs.version }}
@@ -130,5 +141,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $signed = if ($env:SIGNING_PFX_BASE64 -or $env:AZURE_SIGNING_ACCOUNT) { "Signed." } else { "Not code-signed yet: Windows SmartScreen will warn before it runs." }
-          $notes = "Killer Chicken 9000 for Windows ${{ steps.v.outputs.version }}: one MSI with the service, kc9k.exe and the window. $signed The .sha256 file holds the MSI's SHA-256."
+          $notes = "Killer Chicken 9000 for Windows ${{ steps.v.outputs.version }}: KillerChicken9000-Setup-${{ steps.v.outputs.version }}.exe installs everything with one click (the MSI is the same, for administrators). $signed The .sha256 files hold their SHA-256."
           gh release create "${{ github.ref_name }}" (Get-ChildItem "$env:RUNNER_TEMP\out" | ForEach-Object FullName) --title "Killer Chicken 9000 ${{ steps.v.outputs.version }}" --notes $notes

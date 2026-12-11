@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- KillerChicken9000-Setup.exe (SPEC §4.11, W61; notes/install-windows.md):
+     the one-click installer around the MSI, which decides nothing either
+     (kc9k does, through the MSI's custom actions). One window: the licence
+     and Install. The MSI's own entry in Apps & features is hidden (an
+     MsiPackage isn't Visible by default); the bundle's entry removes it,
+     and kc9k's refusals (removal while locked) come up in a message. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="Killer Chicken 9000"
+          Manufacturer="Killer Chicken 9000"
+          Version="$(Version)"
+          UpgradeCode="97496182-a563-47bf-a624-d0fe71870efe"
+          IconSourceFile="$(IconFile)">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense"
+                                              LicenseFile="$(LicenseFile)"
+                                              SuppressOptionsUI="yes"
+                                              ShowVersion="yes" />
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage SourceFile="$(MsiFile)" />
+    </Chain>
+  </Bundle>
+</Wix>

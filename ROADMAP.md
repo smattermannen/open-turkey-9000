@@ -97,7 +97,9 @@ items §3.1.
   (2026-11-24): `TestInputsKeptForTheSameBlocks` took 108 ms against 100 in
   one round on a loaded runner (branch run 748); it and
   `TestPolicySetsFollowThePolicy` judge by the fastest of 5 rounds, same
-  bound. Left, Windows: seen (Windows run 215,
+  bound. Fixed 2026-12-11: `TestWinProcKillTree` looked for cmd.exe's
+  ping after a fixed second (a busy runner was slower, main's run after
+  W61); it waits for the child up to 10 s. Left, Windows: seen (Windows run 215,
   no Windows change): `ci/windows_desktop_test.ps1`'s "the challenge typed
   in the window unlocks the block" got 50 % accuracy (a posted key lost),
   so `ci-lock` stayed locked and "uninstall" failed after it; passed in

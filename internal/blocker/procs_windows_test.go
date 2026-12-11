@@ -35,9 +35,16 @@ func TestWinProcKillTree(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(time.Second)
-	procs := processSnapshot()
-	tree := treeOf(uint32(cmd.Process.Pid), childrenOf(procs))
+	// cmd.exe starts ping when the runner gets to it (once more than 1 s on
+	// a busy runner, A17): wait for the child rather than a fixed time.
+	var procs map[uint32]*winProc
+	var tree []uint32
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		procs = processSnapshot()
+		if tree = treeOf(uint32(cmd.Process.Pid), childrenOf(procs)); len(tree) >= 2 {
+			break
+		}
+	}
 	if len(tree) < 2 {
 		t.Fatalf("tree of cmd.exe = %v, want it and ping", tree)
 	}

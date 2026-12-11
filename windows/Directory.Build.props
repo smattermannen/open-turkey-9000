@@ -8,7 +8,7 @@
     <Version>0.1.0</Version>
     <Company>Killer Chicken 9000</Company>
     <Product>Killer Chicken 9000</Product>
-    <Copyright>MIT License</Copyright>
+    <Copyright>Copyright (c) 2026 Bruno Oliveira. All rights reserved.</Copyright>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 </Project>

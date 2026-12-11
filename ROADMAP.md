@@ -823,7 +823,10 @@ needs it and the Linux tests prove nothing changed.
   To do, owner: signing certificate (W7); the license key pair and 50
   keys (`2.18`); the Chrome Web Store listing (`2.17`: until then Chrome
   and Edge get no extension on Windows); the host for the website; the
-  first tag (`v0.1.0-beta.1`).
+  first tag (`v0.1.0-beta.1`); read the installer's license terms
+  (`windows/installer/License.rtf`, a plain draft, not legal advice); the
+  repository's name and visibility (GitHub settings: it is public, under
+  its first name). The test VM's tree moved to `~/kc9k`.
   Left unchecked for the beta (W2–W6, W60): real browsers, a real
   keyboard, Safe Mode and reboots, the laptop.
 

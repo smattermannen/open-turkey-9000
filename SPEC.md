@@ -753,7 +753,7 @@ Windows mechanisms: `notes/windows.md`.
   - **Text lock challenge** on Windows: always in its window, also from a console.
   - **LibreWolf setting locks** (Linux and Windows): while they are on, the person's `librewolf.overrides.cfg` is not loaded (before: a cleaned copy was).
   - **Computer GUIs** (GTK, Windows): show the CLI's sentences and pass typed times, lengths and entries as typed; the CLI parses and words them (R-GUI-1), once for both.
-- 2026-12-11: Windows beta released before Christmas 2026. KC9K becomes paid: free core, paid extras, a license key (§4.17), Windows only for now; 50 lifetime keys for beta testers (principle 6 and §1 changed). Windows one-click installer = `KillerChicken9000-Setup.exe` around the MSI (§4.11). Website on the owner's own host (§4.16). Owner to get the signing certificate.
+- 2026-12-11: Windows beta released before Christmas 2026. KC9K becomes paid: free core, paid extras, a license key (§4.17), Windows only for now; 50 lifetime keys for beta testers (principle 6 and §1 changed). Windows one-click installer = `KillerChicken9000-Setup.exe` around the MSI (§4.11). Website on the owner's own host (§4.16). Owner to get the signing certificate. KC9K is proprietary (`LICENSE`, the installers' license terms), with no mention of any earlier project.
 - 2026-12-11 *(By claude)*: License keys are Ed25519-signed by a private key only the owner holds (`cmd/kc9k-license`); the public key is in the program; a leaked key's serial goes on a list in the program. No online activation for now (a shared key can't be told apart).
 
 ## 7. Open decisions
@@ -761,9 +761,8 @@ Windows mechanisms: `notes/windows.md`.
 - **Paid extras** (§4.17) *(By claude)*: which functions need a license
   key; the price, how people pay and get their key; when Linux needs one.
   Until decided nothing needs a key (the beta has every function). The
-  repository is public under the MIT License: anyone may build KC9K
-  without the key check and pass it on; whether paid versions keep that
-  licence is the owner's call.
+  code is proprietary (owner 2026-12-11), but the repository is public:
+  anyone can read it and build it without the key check.
 - **Android recovery** (principle 4, §8.7): the user's way out when a bug
   traps them on the phone; what becomes of the built "Lift everything".
 - **Factory reset protection with a trusted Google account** (§8.4):

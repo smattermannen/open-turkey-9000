@@ -5,7 +5,7 @@
 # computer.
 #
 # From the test machine (the VM reverted to its snapshot, kc9k installed in
-# it from this tree, the repo at ~/open-turkey-9000 there):
+# it from this tree, the repo at ~/kc9k there):
 #
 #     ci/monk_live_test.sh host [ssh-alias]      # default kc9k-vm
 #
@@ -169,7 +169,7 @@ host() {
 	local vm=${1:-kc9k-vm} end verdict
 	ssh "$vm" true || { echo "ssh $vm doesn't answer"; exit 2; }
 	echo "Starting in $vm; its network goes for ${MINUTES} minutes and it restarts."
-	ssh "$vm" "sudo systemd-run --unit kc9k-monk-live-1 --collect env MONK_MINUTES=$MINUTES /bin/bash ~/open-turkey-9000/ci/monk_live_test.sh inside 1"
+	ssh "$vm" "sudo systemd-run --unit kc9k-monk-live-1 --collect env MONK_MINUTES=$MINUTES /bin/bash ~/kc9k/ci/monk_live_test.sh inside 1"
 	end=$(($(date +%s) + MINUTES * 60 + 300))
 	sleep 30
 	until ssh -o ConnectTimeout=5 "$vm" "test -s $STATE/verdict" 2>/dev/null; do

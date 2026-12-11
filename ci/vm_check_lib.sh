@@ -20,7 +20,7 @@
 
 VM_URI=${VM_URI:-qemu:///system}
 VM_SNAPSHOT=${VM_SNAPSHOT:-clean}
-VM_REPO=open-turkey-9000           # the tree in the VM user's home
+VM_REPO=kc9k                       # the tree in the VM user's home
 KC=/usr/local/bin/kc9k-bin          # as root: the wrapper's sudo is gone during a lockdown
 
 say() { echo "$(date '+%H:%M:%S') $*" | tee -a "$STATE/log"; }

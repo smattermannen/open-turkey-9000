@@ -17,7 +17,7 @@ func TestRemoveKC9KSection(t *testing.T) {
 	}
 }
 
-func TestExtractOpenTurkeySection(t *testing.T) {
+func TestExtractKC9KSection(t *testing.T) {
 	input := "127.0.0.1 localhost\n" +
 		beginMarker + "\n" +
 		"0.0.0.0 facebook.com\n" +

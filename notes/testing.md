@@ -41,7 +41,7 @@
 ## Owner's VM (`kc9k-vm` on the test machine)
 
 - Ubuntu 24.04, Cinnamon autologin on X11 as `tester` (passwordless sudo),
-  kc9k + LibreWolf installed, repo `~/open-turkey-9000`; ssh alias
+  kc9k + LibreWolf installed, repo `~/kc9k`; ssh alias
   `kc9k-vm` (key `~/.ssh/kc9k-vm`), IP 192.168.122.80, snapshot `clean`
   (shut off).
 - `ci/monk_live_test.sh host [vm]` (R-MONK-2, VM only): ssh goes with the

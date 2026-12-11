@@ -11,8 +11,8 @@
 //   - nginx: the web server daemon
 //   - systemd: the "manager" of every other daemon
 //
-// WHY DOES OPEN TURKEY NEED A DAEMON?
-// -----------------------------------
+// WHY DOES KC9K NEED A DAEMON?
+// ----------------------------
 // Without a daemon, the block would be easy to get around. The user could:
 //   - Manually edit /etc/hosts to remove our blocks
 //   - Flush the iptables rules with "iptables -F"

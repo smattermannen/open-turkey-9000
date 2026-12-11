@@ -50,6 +50,7 @@ its bypass prevention).
 | 2.15 | Search results from blacklisted addresses: the engines' real pages | R-PAGE-2 | extension | box |
 | 2.16 | "Show dark web pages while dark mode is on": real sites, LibreWolf's window and Chrome on the desktop | §4.10 | circadian, browsers | box |
 | 2.17 | Chrome extension in the Chrome Web Store (unlisted) | §3.13, §6 2026-11-21 | browsers, windows-layers | owner, agent |
+| 2.18 | License: owner's key pair, 50 beta keys, which extras are paid | §4.17, §7 | license | owner, agent |
 | C1 | Build for the brothers' computers with `TAGS=devmaster` | §4.11 | install | agent |
 | C2 | Remove test helpers | §4.11 | install | agent |
 | C3 | Android: tapping jumps to the top; app works like the computer's GUI | R-GUI-3 | android | agent |
@@ -72,6 +73,7 @@ its bypass prevention).
 | W5 | Windows tamper protection: boot/Safe Mode | §3.10, §4.10 | windows-tamper | win-vm, laptop |
 | W6 | Windows circadian: gamma, brightness, Night light | §4.10 | windows-layers | win-vm, laptop |
 | W7 | Windows MSI: signing certificate, first tag, Apps & features by a person | §4.11 | install-windows | owner, win-vm |
+| W61 | Windows beta before Christmas 2026: setup.exe, license, website, signing, first tag | §6 2026-12-11, §4.11, §4.16, §4.17 | install-windows, license | agent, owner, win-vm |
 | W10 | Places on Windows: real networks | §3.6, R-MODE-5 | windows-layers, automation | laptop |
 | W13 | Recovery path on Windows: a real Safe Mode boot | R-ESCAPE-1 | windows-tamper, device | win-vm |
 | W19 | Firmware lock on Windows: real firmware | §3.8, §4.10 | windows-tamper, device | laptop, owner |
@@ -423,6 +425,7 @@ Only rows not fully built.
 | §4.14 Cross-device sync | Partial | `2.10` |
 | §4.15 Accountability partner | Partial | `2.13` |
 | §4.16 Website | Not built | `2.14` |
+| §4.17 License | Partial | `2.18` |
 
 ## 2. Next features (after §0)
 
@@ -601,6 +604,20 @@ Only rows not fully built.
   of 11 results pages. Left (box): each engine's real results page with a
   blacklisted site (markup drifts; DuckDuckGo Lite not covered).
   In `test.yml` (Chromium and LibreWolf, `notes/testing.md`).
+- **2.18 License** (S agent; §4.17, SPEC §6 2026-12-11): Partial. Built
+  (`notes/license.md`): signed keys checked offline, `kc9k license
+  [activate]`, the owner's `cmd/kc9k-license`, the Windows GUI's About
+  row. Nothing is paid yet, so nothing checks the license.
+  To do, owner:
+  - [ ] `go run ./cmd/kc9k-license keygen ~/kc9k-license.key` on your own
+    computer (keep the file secret and backed up); give the agent the
+    public key it prints (it goes in `internal/license/publickey.go`).
+  - [ ] `go run ./cmd/kc9k-license issue ~/kc9k-license.key --from 1
+    --count 50`: one line per tester; note who got which serial.
+  - [ ] Answer SPEC §7 "Paid extras" (which functions, price, payment).
+  To do, agent (after §7):
+  - [ ] Each paid extra refuses switching on without a key, never
+    switches off (tests per extra; the website's table).
 - **2.16 Dark pages turn on the browser's dark mode** (S; §4.10): Built
   (`notes/circadian.md`); `ci/dark_browser_test.py` passes in LibreWolf
   160 headless (cloud: own dark design shown, light page turned over,
@@ -790,6 +807,17 @@ needs it and the Linux tests prove nothing changed.
   secrets; the Azure way built but never run with an account), and the
   first tag (`v0.1.0`). Unchecked (win-vm): install and removal from
   Apps & features by a person.
+- [ ] `W61` **Windows beta before Christmas 2026** (M; SPEC §6
+  2026-12-11). One step per merge.
+  - [x] License keys (`2.18`, `notes/license.md`).
+  - [ ] `KillerChicken9000-Setup.exe` around the MSI (§4.11).
+  - [ ] Website for the owner's host (`2.14`).
+  To do, owner: signing certificate (W7); the license key pair and 50
+  keys (`2.18`); the Chrome Web Store listing (`2.17`: until then Chrome
+  and Edge get no extension on Windows); the host for the website; the
+  first tag (`v0.1.0-beta.1`).
+  Left unchecked for the beta (W2–W6, W60): real browsers, a real
+  keyboard, Safe Mode and reboots, the laptop.
 
 ### 4.1 Windows GUI: parity and release (W30–W49)
 

@@ -1,6 +1,8 @@
 // W30–W49 (ROADMAP §4.1): what the Windows GUI adds or fixes beyond the
 // GTK GUI's pages, against the fake kc9k.
 using System.Text.Json.Nodes;
+using FakeKc9k;
+using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using Xunit;
@@ -188,6 +190,31 @@ public class WindowsTests
         gui.WaitFor(() => gui.Find("AboutCli").Name == "Service and command line: kc9k fake (windows/amd64)", "kc9k's version");
         Assert.StartsWith("This window: ", gui.Find("AboutGui").Name);
         Assert.True(gui.Ran("version"));
+    }
+
+    // §4.17: the license in the CLI's words; a key typed in About goes to
+    // `kc9k license activate` on standard input, never as an argument
+    // (running programs' arguments can be read by others).
+    [Fact]
+    public void AboutEntersALicenseKey()
+    {
+        const string key = "KC9K-AFGAAA-AAAFIT-453RQ7";
+        using var gui = new GuiApp("license", prepare: dir =>
+        {
+            GuiApp.EditState(dir, s => { s["license"] = "No license key: the free core. A license key adds the paid extras."; s["license_keys"] = true; });
+            GuiApp.Respond(dir, (["license", "activate"], true, "License key entered. Lifetime license (key 1, issued 11 December 2026)."));
+        });
+        gui.Page("settings");
+        gui.WaitFor(() => gui.Find("License").Name.StartsWith("No license key: the free core."), "the license's words");
+        var box = gui.Show("LicenseKey").AsTextBox();
+        box.Text = key;
+        gui.Invoke("LicenseEnter");
+        gui.Invoke(gui.FindButton("OK"));
+        var run = FakeCli.ReadLog(gui.Log).Single(c => c.Args.Contains("license"));
+        Assert.Equal(["license", "activate"], run.Args.SkipWhile(a => a.StartsWith("--")).ToArray());
+        Assert.Equal(key + "\n", run.Stdin);
+        Assert.Equal("", gui.Find("LicenseKey").AsTextBox().Text);
+        gui.Shot("license");
     }
 
     // W36: the jump list's arguments open their page; a second start hands

@@ -176,6 +176,10 @@ public sealed class SettingsPage : IPage
 
     // W43: which versions are installed, so a person can tell (and say).
     TextBlock aboutCli = null!;
+    // §4.17: the license, in the CLI's words, and where a key is entered.
+    TextBlock licenseLabel = null!;
+    TextBox licenseKey = null!;
+    WrapPanel licenseRow = null!;
 
     StackPanel About()
     {
@@ -184,11 +188,25 @@ public sealed class SettingsPage : IPage
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "?";
         gui = gui.Split('+')[0];
         aboutCli = Ui.Dim("kc9k: …").Id("AboutCli");
+        licenseLabel = Ui.Dim("").Id("License");
+        licenseKey = new TextBox { PlaceholderText = "KC9K-…", MinWidth = 280, MaxWidth = 420 }.Named("License key", "LicenseKey");
+        licenseRow = Ui.Wrap(6, licenseKey, Ui.Button("Enter key", () => _ = EnterLicense(), "LicenseEnter"));
+        licenseRow.Visibility = Visibility.Collapsed;
         return Ui.Section("About",
             Ui.Strong("Killer Chicken 9000"),
             Ui.Dim("This window: " + gui).Id("AboutGui"),
             aboutCli,
-            Ui.Dim("Free forever: no accounts, no telemetry; everything stays on this computer.")).Id("About");
+            licenseLabel,
+            licenseRow,
+            Ui.Dim("The core is free. No telemetry; a license key is checked on this computer, and nothing is sent anywhere.")).Id("About");
+    }
+
+    // The key goes on standard input, so it doesn't show among running programs.
+    async Task EnterLicense()
+    {
+        var key = licenseKey.Text.Trim();
+        if (key.Length == 0) return;
+        await C.Run(["license", "activate"], key + "\n", then: async o => { licenseKey.Text = ""; await C.Dialogs.Message(o, "License key entered"); });
     }
 
     async Task ReadVersion()
@@ -334,6 +352,8 @@ public sealed class SettingsPage : IPage
     {
         levelsNow.Text = Words.ProtectionNow(s.Strict, s.NoEscape, s.ResetGuard, firmwareLocked);
         if (!firmwareRead) { _ = ReadFirmware(); _ = ReadVersion(); }
+        licenseLabel.Text = s.License;
+        licenseRow.Visibility = s.LicenseKeys ? Visibility.Visible : Visibility.Collapsed;
         filling = true;
         try
         {

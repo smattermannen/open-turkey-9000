@@ -453,6 +453,10 @@ type guiState struct {
 	// NepsisLadder: where its ladder stands (W60 (12)).
 	NepsisWords  string `json:"nepsis_words"`
 	NepsisLadder string `json:"nepsis_ladder,omitempty"`
+	// License: this computer's license in words; LicenseKeys: a key can be
+	// entered here (Windows, §4.17).
+	License     string `json:"license"`
+	LicenseKeys bool   `json:"license_keys"`
 }
 
 var guiStateCmd = &cobra.Command{
@@ -501,6 +505,8 @@ var guiStateCmd = &cobra.Command{
 		}
 		state.NoEscape = noEscape == "on"
 		state.EscapeHatch = escapeHatchBuilt
+		_, state.License = licenseState(database)
+		state.LicenseKeys = licenseApplies
 		state.ResetGuard = enforce.ResetGuardOn(database)
 		state.Stats = enforce.StatsOn(database)
 		if state.FreezeApps = enforce.FreezeApps(database); state.FreezeApps == nil {

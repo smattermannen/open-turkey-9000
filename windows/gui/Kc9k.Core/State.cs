@@ -56,6 +56,10 @@ public sealed class GuiState
     public string NepsisWords { get; set; } = "";
     /// <summary>Where the global ladder stands, or "" when it is off.</summary>
     public string NepsisLadder { get; set; } = "";
+    /// <summary>This computer's license in the CLI's words (§4.17).</summary>
+    public string License { get; set; } = "";
+    /// <summary>A license key can be entered here (Windows; Linux needs none).</summary>
+    public bool LicenseKeys { get; set; }
     public SettingLock StrictLock { get; set; } = new();
     public bool NoWeakening { get; set; }
     public bool PasswordForLocks { get; set; }

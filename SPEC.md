@@ -40,7 +40,7 @@ Navigation only, adds no rules. Headings `## N.`/`### 3.N`, functions
 | Settings, notifications, circadian rhythm, wallpapers | §4.10, R-MODE-5 |
 | Install, uninstall | §4.11, R-LOCK-9 |
 | Hotkeys | §4.13 |
-| Sync, accountability partner, website, one-click installer | §3.13, §4.11, §4.14–4.16 |
+| Sync, accountability partner, website, one-click installer, license | §3.13, §4.11, §4.14–4.17 |
 | GUI rules | R-GUI-1–3 |
 | Windows | §6 2026-11-21 onward |
 | Decisions, open decisions | §6, §7 |
@@ -67,7 +67,8 @@ scrolling, adult content); fight software built to exploit psychology.
 - **Circadian rhythm.** Dark mode, blue light filter, brightness,
   wallpapers by time of day.
 - **Shareable projects.** Export/import the whole setup.
-- **Free.** Young people can't pay for a blocker.
+- **A free core.** Young people can't pay for a blocker: the core stays
+  free; extras need a license key (§4.17) *(By claude; owner 2026-12-11)*.
 - **Every device, one setup.** Cross-device sync, one-click installer,
   Chrome, Edge, Firefox and Bing on every platform, accountability partner,
   a really neat website.
@@ -95,7 +96,8 @@ Order: Windows now (2026-11-21), then Android.
 4. The user is never trapped by a bug: recovery (`kc9k.nofreeze`, recovery
    mode) exists unless no-escape is on.
 5. A refused weakening is logged, never counted by bypass prevention.
-6. Free forever: no paid tiers or telemetry. Data stays local; outside
+6. Free core, paid extras (§4.17) *(By claude; owner 2026-12-11)*; no
+   telemetry. A license key is checked on the device. Data stays local; outside
    queries (DNS) stated plainly. Only exception: the **KC9K account**,
    needed only for cross-device sync and the accountability partner; what
    those send is kept in KC9K's cloud. No account: nothing leaves the
@@ -308,6 +310,7 @@ mode unless no-escape is on.
 | **Accountability partner** | A person the user shares their KC9K with (§4.15). |
 | **One-click installer** | One download installing everything KC9K needs on its platform with one click (§4.11). |
 | **Website** | KC9K's public website (§4.16). |
+| **License key** | Proof the user may use KC9K's paid extras, checked on the device without asking anyone (§4.17). *Lifetime*: never ends. |
 | **Setting** | Configured outside blocks: **browser setting** (lockable: `safesearch`, `force-search`, `web-only`, `block-devtools`, `no-private`), **tamper protection setting** (§4.10), **behaviour setting** (never locked, exempt from no-weakening: `polite-close`, `block-page-details`), **preference** (interface only). |
 | **Hotkey** | Desktop key running its hotkey actions (§3.9). |
 | **Project** | Whole setup in one file; presets (every type) only if the user chooses. *Backup*: everything, presets included. *Share*: without places and user names. Import previews, only adds, renames clashing blocks; a file whose custom actions open or run something asks first *(By Opus)*. |
@@ -339,6 +342,7 @@ mode unless no-escape is on.
 | cluster | list preset, phrase set preset |
 | template | block preset |
 | social preset, social feed preset | social media setting |
+| pro, premium, licence, serial, activation code | paid extras, license key |
 
 ## 4. Functions
 
@@ -557,7 +561,8 @@ GUI and CLI offer the same functions. Users work in the GUI.
 - **4.11 Install**: `.deb`. No automatic updates for now. Uninstall refused
   while anything is locked. Every platform (Linux, Windows, Android) gets a
   one-click installer: one download, one click, KC9K and its extension in
-  the supported browsers set up.
+  the supported browsers set up. Windows: `KillerChicken9000-Setup.exe`
+  (one Install button) around the MSI *(By claude; owner 2026-12-11)*.
 - **4.12 CLI**: every function has a command; commands ask for access
   passwords too. Cold Turkey equivalents:
 
@@ -603,9 +608,19 @@ Command/flag names follow the glossary; old names stay as aliases for a while.
   unlock requests. By email and on the partner's own KC9K. Several
   partners; removing one is weakening.
 - **4.16 Website**: public, like Cold Turkey's in kind (own design): what
-  KC9K does, one-click installer for Linux, Windows, Android, free forever,
-  FAQ, KC9K account sign-in. "No user-facing docs" (`CLAUDE.md`) doesn't
-  apply to it.
+  KC9K does, one-click installer for Linux, Windows, Android, what is free
+  and what a license key adds (§4.17), FAQ, KC9K account sign-in. "No
+  user-facing docs" (`CLAUDE.md`) doesn't apply to it. Static files on the
+  owner's own host, not GitHub *(By claude; owner 2026-12-11)*.
+- **4.17 License** *(By claude; owner 2026-12-11)*: a core free for
+  everyone; paid extras need a license key (which extras: §7). Windows
+  only for now; Linux needs none. A key is signed by the owner and checked
+  on the device, offline, with no account; nothing is sent anywhere.
+  *Lifetime* keys never end; the Windows beta's 50 testers get one each.
+  A missing or ended key only refuses switching an extra on; it never
+  switches off or weakens anything already on (principle 2, R-WEAK-1): it
+  is no way around a block. Entered in Settings or with `kc9k license
+  activate`; device-specific (never synced or in a project).
 
 ## 5. Rules
 
@@ -738,9 +753,14 @@ Windows mechanisms: `notes/windows.md`.
   - **Text lock challenge** on Windows: always in its window, also from a console.
   - **LibreWolf setting locks** (Linux and Windows): while they are on, the person's `librewolf.overrides.cfg` is not loaded (before: a cleaned copy was).
   - **Computer GUIs** (GTK, Windows): show the CLI's sentences and pass typed times, lengths and entries as typed; the CLI parses and words them (R-GUI-1), once for both.
+- 2026-12-11: Windows beta released before Christmas 2026. KC9K becomes paid: free core, paid extras, a license key (§4.17), Windows only for now; 50 lifetime keys for beta testers (principle 6 and §1 changed). Windows one-click installer = `KillerChicken9000-Setup.exe` around the MSI (§4.11). Website on the owner's own host (§4.16). Owner to get the signing certificate.
+- 2026-12-11 *(By claude)*: License keys are Ed25519-signed by a private key only the owner holds (`cmd/kc9k-license`); the public key is in the program; a leaked key's serial goes on a list in the program. No online activation for now (a shared key can't be told apart).
 
 ## 7. Open decisions
 
+- **Paid extras** (§4.17) *(By claude)*: which functions need a license
+  key; the price, how people pay and get their key; when Linux needs one.
+  Until decided nothing needs a key (the beta has every function).
 - **Android recovery** (principle 4, §8.7): the user's way out when a bug
   traps them on the phone; what becomes of the built "Lift everything".
 - **Factory reset protection with a trusted Google account** (§8.4):

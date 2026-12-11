@@ -760,7 +760,10 @@ Windows mechanisms: `notes/windows.md`.
 
 - **Paid extras** (§4.17) *(By claude)*: which functions need a license
   key; the price, how people pay and get their key; when Linux needs one.
-  Until decided nothing needs a key (the beta has every function).
+  Until decided nothing needs a key (the beta has every function). The
+  repository is public under the MIT License: anyone may build KC9K
+  without the key check and pass it on; whether paid versions keep that
+  licence is the owner's call.
 - **Android recovery** (principle 4, §8.7): the user's way out when a bug
   traps them on the phone; what becomes of the built "Lift everything".
 - **Factory reset protection with a trusted Google account** (§8.4):

@@ -436,3 +436,26 @@ func TestInputsKeptForTheSameBlocks(t *testing.T) {
 		t.Errorf("all blocks, then each alone, again: %s", took)
 	}
 }
+
+// R-LIST-1: exceptions a browser policy can't write (*claude*: Chromium drops
+// it, Firefox matches it only in the path) keep the block out of the layers,
+// or *.* would block the sites they spare once the browser restarts (owner
+// report 2026-12-14). The extension enforces the block and its exceptions.
+func TestInputsKeywordExceptionsLeaveLayers(t *testing.T) {
+	for _, e := range []string{"*claude*", "student.ladok.se*", "*https://mail.proton.me*"} {
+		active := []db.ActiveBlockDetail{{BlockName: "TENTAP", Lists: db.Lists{
+			blacklist("Blocked", db.Where{URL: true}, "*.*", "reddit.com"),
+			exceptionList("Exceptions", db.Where{URL: true}, "file://*", "mail.proton.me", e)}}}
+		hosts, _, bp := Inputs(active)
+		if len(hosts) != 0 || !bp.Empty() || len(bp.Exceptions) != 0 {
+			t.Errorf("%s: hosts %v, policy %+v; want neither", e, hosts, bp)
+		}
+	}
+	// Plain sites, *.site and path prefixes still go to the policy.
+	active := []db.ActiveBlockDetail{{BlockName: "b", Lists: db.Lists{
+		blacklist("Blocked", db.Where{URL: true}, "*.*"),
+		exceptionList("Exceptions", db.Where{URL: true}, "file://*", "claude.ai", "*.proton.me", "uu.se/student")}}}
+	if _, _, bp := Inputs(active); bp.Empty() || len(bp.Exceptions) != 3 {
+		t.Errorf("expressible exceptions: policy %+v; want *.* with them", bp)
+	}
+}

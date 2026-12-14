@@ -25,7 +25,9 @@
   matched as words (`kc9kUrlWords`); title/text get every entry.
 - Only blacklists with url and `block` feed addresses to
   hosts/firewall/policy (`enforce.Inputs`), and not for blocks with
-  title/text/url-term exceptions.
+  title/text/url-term exceptions or exceptions a policy can't write
+  (`*claude*`, `uu.se*`: `blocker.PolicyExpressible`); those blocks are
+  extension only.
 - To the extension as `lists` rules (`enforce.BuildRules`;
   `kc9kListActions`: plain words whole, `*` inside words; a list waits if
   its exceptions need unread page parts). Per action: threshold (distinct

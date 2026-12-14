@@ -204,8 +204,18 @@ func blockDomains(b db.ActiveBlockDetail) []string {
 	return policy.BlockDomains
 }
 
-// pageExceptions reports whether a block has exceptions by title or text.
+// pageExceptions reports whether a block has exceptions the layers can't
+// express: by title or text, url terms, or a pattern a browser policy can't
+// write exactly (*claude*, uu.se*: Chromium has no keyword filter, Firefox
+// only matches it in the path). Such a block is left to the extension, which
+// honours them: in the layers it would block what its exceptions spare
+// (R-LIST-1).
 func pageExceptions(lists db.Lists) bool {
+	for _, e := range lists.ExceptionAddresses() {
+		if !blocker.PolicyExpressible(e) {
+			return true
+		}
+	}
 	return len(lists.ExceptionTerms(db.PlaceURL))+len(lists.ExceptionTerms(db.PlaceTitle))+len(lists.ExceptionTerms(db.PlaceText)) > 0
 }
 

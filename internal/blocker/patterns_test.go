@@ -92,3 +92,15 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+func TestPolicyExpressible(t *testing.T) {
+	for e, want := range map[string]bool{
+		"claude.ai": true, "*.claude.ai": true, "uu.se/student": true, "https://mail.proton.me": true,
+		"file://*": true, "*claude*": false, "student.ladok.se*": false, "*https://mail.proton.me*": false,
+		"*.*": true,
+	} {
+		if got := PolicyExpressible(e); got != want {
+			t.Errorf("PolicyExpressible(%q) = %v; want %v", e, got, want)
+		}
+	}
+}

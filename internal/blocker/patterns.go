@@ -51,6 +51,22 @@ func TranslatePattern(p string) (firefox, chromium string) {
 	return firefox, chromium
 }
 
+// PolicyExpressible reports whether an exception can go in every browser
+// policy as it is meant: a site, a URL, *.site or a path prefix. Keyword
+// patterns (*claude*), hosts with a wildcard (uu.se*) and odd schemes
+// (*https://…) can't. Local file entries (file://) are handled apart and
+// count as expressible.
+func PolicyExpressible(e string) bool {
+	if strings.HasPrefix(strings.ToLower(e), "file://") {
+		return true
+	}
+	if !WebPattern(e) {
+		return false
+	}
+	_, chromium := TranslatePattern(e)
+	return chromium != ""
+}
+
 // WebPattern reports whether an entry is for web addresses: without a
 // scheme, or with http, https, ftp or *. Others (file://) are left to the
 // extension: written as a policy, "file://*" would lose its scheme and match

@@ -28,6 +28,12 @@
   title/text/url-term exceptions or exceptions a policy can't write
   (`*claude*`, `uu.se*`: `blocker.PolicyExpressible`); those blocks are
   extension only.
+- A policy has one exception list for all blocks, so exceptions are
+  settled against the other blocks (`enforce.policyExceptions`,
+  `blocker.ExceptionAgainst`, R-LIST-1): one another block blocks in full
+  is left out; one it blocks in part (path, subdomain, keyword) takes its
+  block out of the policy (extension only). The hosts file and firewall
+  are per block already.
 - To the extension as `lists` rules (`enforce.BuildRules`;
   `kc9kListActions`: plain words whole, `*` inside words; a list waits if
   its exceptions need unread page parts). Per action: threshold (distinct

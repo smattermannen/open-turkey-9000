@@ -41,9 +41,10 @@ import (
 //     address exceptions.
 //
 // Everything is unioned across active blocks. A block with exceptions by
-// title or text leaves its websites to the extension alone: only it can
-// read a page before deciding, so those layers would block pages the
-// exceptions spare. Greyscale and no-images only go to the extension (see
+// title or text, or ones a browser policy can't write, leaves its websites
+// to the extension alone: only it can read a page before deciding, so those
+// layers would block pages the exceptions spare. Exceptions never spare
+// another block's pages (policyExceptions). Greyscale and no-images only go to the extension (see
 // BuildRules). Apps are blocked whatever the lists do.
 //
 // Results are kept for the same blocks (inputsKey): the daemon asks every
@@ -101,6 +102,9 @@ func inputsKey(active []db.ActiveBlockDetail) uint64 {
 // inputs is Inputs, worked out.
 func inputs(active []db.ActiveBlockDetail) (hostsDomains, apps []string, bp blocker.BrowserPolicy) {
 	var blockDomains, hostDomains, patterns, exceptions, appList, files []string
+	// What each block would put in the browser policy, settled against the
+	// other blocks below (policyExceptions).
+	var inPolicy []policyPart
 
 	for _, b := range active {
 		if !forEveryone(b) {
@@ -115,6 +119,7 @@ func inputs(active []db.ActiveBlockDetail) (hostsDomains, apps []string, bp bloc
 		}
 		except := urlEntries(b.Lists.ExceptionAddresses())
 		used := false
+		var part policyPart
 		for _, l := range b.Lists.Blacklists() {
 			// Only a list's sites and URL entries feed the layers; its
 			// rendered terms (in the address, title or text) are the
@@ -144,8 +149,8 @@ func inputs(active []db.ActiveBlockDetail) (hostsDomains, apps []string, bp bloc
 				// protection) keep theirs.
 				pats = nil
 			}
-			blockDomains = append(blockDomains, domains...)
-			patterns = append(patterns, pats...)
+			part.domains = append(part.domains, domains...)
+			part.patterns = append(part.patterns, pats...)
 			for _, site := range domains {
 				if !blocker.HasExceptionUnder(site, except) {
 					hostDomains = append(hostDomains, site)
@@ -153,8 +158,17 @@ func inputs(active []db.ActiveBlockDetail) (hostsDomains, apps []string, bp bloc
 			}
 		}
 		if used {
-			exceptions = append(exceptions, except...)
+			part.except = except
+			inPolicy = append(inPolicy, part)
 		}
+	}
+	for i, part := range policyExceptions(inPolicy) {
+		if part.out {
+			continue
+		}
+		blockDomains = append(blockDomains, part.domains...)
+		patterns = append(patterns, part.patterns...)
+		exceptions = append(exceptions, inPolicy[i].kept...)
 	}
 
 	bp = blocker.BrowserPolicy{
@@ -164,6 +178,44 @@ func inputs(active []db.ActiveBlockDetail) (hostsDomains, apps []string, bp bloc
 		BlockFiles:    files,
 	}
 	return blocker.ValidDomains(hostDomains), dedup(appList), bp
+}
+
+// policyPart is one block's share of the browser policy.
+type policyPart struct {
+	domains, patterns, except []string
+	kept                      []string // except, minus what other blocks block in full
+	out                       bool     // left to the extension
+}
+
+// policyExceptions settles each block's exceptions against the other blocks
+// (R-LIST-1): a browser policy has one exception list for all blocks, so an
+// exception would spare pages another block blocks, and one block would
+// weaken another. An exception another block blocks in full is left out (its
+// own block loses nothing). One another block blocks only in part (a path, a
+// subdomain, a keyword) can't be written either way: its block leaves the
+// policy, to the extension, which judges each block with its own exceptions.
+// Taking a block out only removes entries, so other blocks' exceptions are
+// settled against every block's entries at once, never weaker.
+func policyExceptions(parts []policyPart) []policyPart {
+	for i := range parts {
+		for _, e := range parts[i].except {
+			drop := false
+			for j := range parts {
+				if j == i {
+					continue
+				}
+				covered, overlap := blocker.ExceptionAgainst(e, parts[j].domains, parts[j].patterns)
+				if overlap {
+					parts[i].out = true
+				}
+				drop = drop || covered
+			}
+			if !drop {
+				parts[i].kept = append(parts[i].kept, e)
+			}
+		}
+	}
+	return parts
 }
 
 // regularUsers lists the computer's people accounts; replaceable in tests.

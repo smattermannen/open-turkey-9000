@@ -375,8 +375,10 @@ Script-tested, never by a person. Script what can be into `ci/`.
 - [ ] `B62` *(By claude)* Owner report 2026-12-14: `*.*` with `*claude*`-style
   exceptions blocked every site after a browser restart (the policy
   dropped those exceptions). Fixed: such a block stays out of the layers,
-  extension only (`pageExceptions`, `blocker.PolicyExpressible`). Confirm
-  on the laptop in LibreWolf and Chrome after a restart.
+  extension only (`pageExceptions`, `blocker.PolicyExpressible`). Also:
+  one block's exceptions spared other blocks' pages in the policy
+  (`policyExceptions`). Confirm on the laptop in LibreWolf and Chrome
+  after a restart.
 - [ ] `B5` Rendered terms on real sites for days; hotkey on a real keyboard; hotkey under GNOME.
 - [ ] `B8` Use counting with a person: focused tab/app count, idle not;
   other browser closed during a website session. Idle comes from the X

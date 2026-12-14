@@ -104,3 +104,28 @@ func TestPolicyExpressible(t *testing.T) {
 		}
 	}
 }
+
+func TestExceptionAgainst(t *testing.T) {
+	cases := []struct {
+		e                 string
+		domains, patterns []string
+		covered, overlap  bool
+	}{
+		{"crunchyroll.com", []string{"crunchyroll.com"}, nil, true, false},
+		{"www.crunchyroll.com/videos", []string{"crunchyroll.com"}, nil, true, false},
+		{"beta.crunchyroll.com", nil, []string{"*.crunchyroll.com"}, true, false},
+		{"crunchyroll.com", nil, []string{"*.*"}, true, false},
+		{"crunchyroll.com", []string{"beta.crunchyroll.com"}, nil, false, true},
+		{"crunchyroll.com", nil, []string{"crunchyroll.com/videos"}, false, true},
+		{"crunchyroll.com", nil, []string{"https://crunchyroll.com"}, false, true},
+		{"crunchyroll.com", nil, []string{"*casino*"}, false, true},
+		{"crunchyroll.com", []string{"reddit.com", "roll.com"}, []string{"reddit.com/r/*"}, false, false},
+		{"file://*", []string{"crunchyroll.com"}, []string{"*.*"}, false, false},
+	}
+	for _, c := range cases {
+		covered, overlap := ExceptionAgainst(c.e, c.domains, c.patterns)
+		if covered != c.covered || overlap != c.overlap {
+			t.Errorf("ExceptionAgainst(%q, %v, %v) = %v, %v; want %v, %v", c.e, c.domains, c.patterns, covered, overlap, c.covered, c.overlap)
+		}
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -457,5 +458,67 @@ func TestInputsKeywordExceptionsLeaveLayers(t *testing.T) {
 		exceptionList("Exceptions", db.Where{URL: true}, "file://*", "claude.ai", "*.proton.me", "uu.se/student")}}}
 	if _, _, bp := Inputs(active); bp.Empty() || len(bp.Exceptions) != 3 {
 		t.Errorf("expressible exceptions: policy %+v; want *.* with them", bp)
+	}
+}
+
+// R-LIST-1: one block's exceptions never spare another block's pages in the
+// browser policy, which has one exception list for every block (owner
+// 2026-12-14: adding a block must never weaken another).
+func TestInputsExceptionsStayInTheirBlock(t *testing.T) {
+	url := db.Where{URL: true}
+	anime := db.ActiveBlockDetail{BlockName: "anime", Lists: db.Lists{
+		blacklist("Blocked", url, "*.*"),
+		exceptionList("Exceptions", url, "file://*", "crunchyroll.com", "claude.ai")}}
+	cases := []struct {
+		name       string
+		other      db.Lists
+		exceptions []string
+		out        bool // the anime block leaves the policy
+	}{
+		{"blocked in full: exception dropped", db.Lists{blacklist("Blocked", url, "crunchyroll.com")}, []string{"claude.ai"}, false},
+		{"parent site blocked", db.Lists{blacklist("Blocked", url, "*.claude.ai")}, []string{"crunchyroll.com"}, false},
+		{"everything blocked", db.Lists{blacklist("Blocked", url, "*.*")}, nil, false},
+		{"a path blocked", db.Lists{blacklist("Blocked", url, "crunchyroll.com/videos")}, nil, true},
+		{"a subdomain blocked", db.Lists{blacklist("Blocked", url, "beta.crunchyroll.com")}, nil, true},
+		{"a keyword blocked", db.Lists{blacklist("Blocked", url, "*casino*")}, nil, true},
+		{"unrelated", db.Lists{blacklist("Blocked", url, "reddit.com")}, []string{"claude.ai", "crunchyroll.com"}, false},
+	}
+	for _, c := range cases {
+		other := db.ActiveBlockDetail{BlockName: "other", Lists: c.other}
+		_, _, bp := Inputs([]db.ActiveBlockDetail{anime, other})
+		catchAll := slices.Contains(bp.BlockPatterns, "*.*")
+		if c.out {
+			if len(bp.Exceptions) != 0 || (catchAll && !slices.Contains(c.other[0].Entries, "*.*")) {
+				t.Errorf("%s: policy %+v; want the anime block left to the extension", c.name, bp)
+			}
+			continue
+		}
+		if !catchAll || !reflect.DeepEqual(dedup(bp.Exceptions), dedup(c.exceptions)) {
+			t.Errorf("%s: policy %+v; want *.* except %v", c.name, bp, c.exceptions)
+		}
+		for _, e := range c.other[0].Entries {
+			if !slices.Contains(bp.BlockDomains, e) && !slices.Contains(bp.BlockPatterns, e) {
+				t.Errorf("%s: the other block's %s left the policy: %+v", c.name, e, bp)
+			}
+		}
+	}
+	// The other block's sites stay in the hosts file whatever the anime block
+	// spares.
+	hosts, _, _ := Inputs([]db.ActiveBlockDetail{anime, {BlockName: "other", Lists: db.Lists{blacklist("Blocked", url, "crunchyroll.com")}}})
+	if !slices.Contains(hosts, "crunchyroll.com") {
+		t.Errorf("hosts = %v; want crunchyroll.com", hosts)
+	}
+}
+
+// Owner 2026-12-14: blocket.se blacklisted in one block and *blocket*
+// whitelisted in another keeps blocket.se blocked everywhere.
+func TestInputsKeywordExceptionInAnotherBlock(t *testing.T) {
+	url := db.Where{URL: true}
+	hosts, _, bp := Inputs([]db.ActiveBlockDetail{
+		{BlockName: "shopping", Lists: db.Lists{blacklist("Blocked", url, "blocket.se")}},
+		{BlockName: "all", Lists: db.Lists{blacklist("Blocked", url, "*.*"), exceptionList("Exceptions", url, "*blocket*")}},
+	})
+	if !slices.Contains(hosts, "blocket.se") || !slices.Contains(bp.BlockDomains, "blocket.se") || len(bp.Exceptions) != 0 {
+		t.Errorf("hosts %v, policy %+v; want blocket.se blocked with no exception", hosts, bp)
 	}
 }

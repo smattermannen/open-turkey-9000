@@ -67,6 +67,59 @@ func PolicyExpressible(e string) bool {
 	return chromium != ""
 }
 
+// ExceptionAgainst reports how another block's policy entries meet an
+// exception (R-LIST-1: an exception spares pages from its own block only,
+// but a browser policy has one exception list for every block). covered:
+// they block everything it would spare, so leaving it out of the policy
+// changes nothing for its own block. overlap: they block part of it (a path,
+// a subdomain, a keyword pattern that can match anywhere), so neither
+// keeping nor dropping it is exact.
+func ExceptionAgainst(e string, domains, patterns []string) (covered, overlap bool) {
+	if !WebPattern(e) {
+		return false, false
+	}
+	h := strings.ToLower(exceptionHost(e))
+	meet := func(host string, whole bool) {
+		host = strings.ToLower(host)
+		switch {
+		case h == host || strings.HasSuffix(h, "."+host):
+			if whole {
+				covered = true
+			} else {
+				overlap = true
+			}
+		case strings.HasSuffix(host, "."+h):
+			overlap = true
+		}
+	}
+	for _, d := range domains {
+		meet(stripWWWPrefix(NormalizeDomain(d)), true)
+	}
+	for _, p := range patterns {
+		if !WebPattern(p) {
+			continue
+		}
+		if p == "*" || p == "*.*" || p == "*://*/*" {
+			covered = true
+			continue
+		}
+		scheme, rest := "*", p
+		if i := strings.Index(p, "://"); i > 0 {
+			scheme, rest = p[:i], p[i+3:]
+		}
+		host, path := rest, ""
+		if i := strings.Index(rest, "/"); i >= 0 {
+			host, path = rest[:i], rest[i:]
+		}
+		if bare := strings.TrimPrefix(host, "*."); bare == "" || strings.Contains(bare, "*") {
+			overlap = true // a keyword can match any address
+			continue
+		}
+		meet(exceptionHost(p), scheme == "*" && (path == "" || path == "/" || path == "/*"))
+	}
+	return covered, overlap
+}
+
 // WebPattern reports whether an entry is for web addresses: without a
 // scheme, or with http, https, ftp or *. Others (file://) are left to the
 // extension: written as a policy, "file://*" would lose its scheme and match

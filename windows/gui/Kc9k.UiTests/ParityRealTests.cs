@@ -517,7 +517,7 @@ public class ParityRealTests
         Load(gui, renamed);
         Type(gui, 2, "divorce, scandal");
         SaveBlockEdits(gui);
-        gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", locked, "[celebrity, star, idol] [divorce, scandal]"), "the change in the draft");
+        gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", locked, "Pair: [Who: celebrity, star, idol] [divorce, scandal]"), "the change in the draft (names kept)");
         gui.FindName("Not done", 30);
         Assert.Contains("locked", gui.Find("MessageText").Name);
         gui.Invoke(gui.FindButton("OK"));

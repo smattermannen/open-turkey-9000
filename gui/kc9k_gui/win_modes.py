@@ -353,7 +353,7 @@ class _ModesAndBlockView:
         dialog.destroy()
         if reply == self.CREATE_NEW:
             name = answer[1] if answer is not None else self.ask_text(
-                f"New block in {mode}", "A short name, such as social-media. It gets the mode's automation.")
+                f"New block in {mode}")
             if name:
                 self.mode_blocks_shown = None
                 self.run(["block", "create", name, "--no-action"],
@@ -1095,8 +1095,7 @@ class _ModesAndBlockView:
     def create_phrase_set(self):
         dialog = Gtk.MessageDialog(
             transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.OK_CANCEL, text="New phrase set",
-            secondary_text="A name, and where its phrases are looked for.")
+            buttons=Gtk.ButtonsType.OK_CANCEL, text="New phrase set")
         entry = Gtk.Entry(activates_default=True)
         dialog.set_default_response(Gtk.ResponseType.OK)
         area = dialog.get_message_area()

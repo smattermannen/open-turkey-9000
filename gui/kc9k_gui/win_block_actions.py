@@ -26,7 +26,7 @@ class _BlockActions:
             dialog.destroy()
             if answer != Gtk.ResponseType.OK:
                 return
-        name = self.ask_text("New block", "A short name, such as social-media.")
+        name = self.ask_text("New block")
         if name:
             self.selected = name
             self.blocks_stack.set_visible_child_name("detail")

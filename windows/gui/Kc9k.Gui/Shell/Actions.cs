@@ -19,7 +19,7 @@ public static class Actions
             if (choice is null) return;
             template = choice.Length > 0 ? choice : null;
         }
-        var name = await c.Dialogs.AskText("New block", "A short name, such as Social media.",
+        var name = await c.Dialogs.AskText("New block", "",
             problem: t => t.Length == 0 ? "Type a name." : c.State?.FindBlock(t) is not null ? "A block has that name already." : null,
             ok: "Create");
         if (string.IsNullOrEmpty(name)) return;

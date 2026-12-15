@@ -206,7 +206,7 @@ public sealed class ModeView
         var answer = await C.Dialogs.Show(d);
         if (answer == ContentDialogResult.Secondary)
         {
-            var created = await C.Dialogs.AskText($"New block in {name}", "A short name, such as Social media. It gets the mode's automation.",
+            var created = await C.Dialogs.AskText($"New block in {name}", "",
                 problem: t => t.Length == 0 ? "Type a name." : s.FindBlock(t) is not null ? "A block has that name already." : null, ok: "Create");
             if (!string.IsNullOrEmpty(created) && await C.Run(CliArgs.WithFlag(CliArgs.Typed(["block", "create"], created), "--no-action"))) await C.Run(CliArgs.Typed(["mode", "add", name], created));
             return;

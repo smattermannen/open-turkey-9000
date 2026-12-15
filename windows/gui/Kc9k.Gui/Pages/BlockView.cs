@@ -909,7 +909,7 @@ public sealed class BlockView
     {
         var entry = new TextBox { PlaceholderText = "optional" }.Named("Phrase set name", "NewPhraseSetName");
         var checks = Tables.ListPlaces.ToDictionary(p => p.Key, p => new CheckBox { Content = p.Title, IsChecked = p.Key is "title" or "text", MinWidth = 0 }.Named(p.Title, "NewPhraseWhere_" + p.Key));
-        var body = Ui.Column(10, Ui.Text("A name, and where its phrases are looked for."), entry, Ui.Wrap(12, [.. checks.Values]));
+        var body = Ui.Column(10, entry, Ui.Wrap(12, [.. checks.Values]));
         if (!await C.Dialogs.Ask("New phrase set", body, "Create")) return;
         var name = entry.Text.Trim();
         if (name.Length == 0)

@@ -6,6 +6,28 @@ using Xunit;
 
 namespace Kc9k.Tests;
 
+public class PhraseTextTests
+{
+    // Owner 2026-12-15: phrases and term sets have names, written as
+    // db.Phrase.String writes them (defaults left out).
+    [Fact]
+    public void NamesWrittenLikeTheCli()
+    {
+        var p = new Phrase
+        {
+            Name = "Cars",
+            Sets = [new WordSet { Name = "Colour", Terms = ["red", "blue"], Necessary = true }, new WordSet { Name = "Term set 2", Terms = ["car", "bike"], Necessary = true }],
+        };
+        Assert.Equal("Cars: [Colour: red, blue] [car, bike]", PhraseText.Named(p));
+        Assert.Equal("[red, blue] [car, bike]", PhraseText.Of(p));
+        p.Name = "Phrase 3";
+        Assert.Equal("[Colour: red, blue] [car, bike]", PhraseText.Named(p));
+        Assert.Equal("Phrase 3", PhraseText.Shown(p));
+        Assert.Equal("Phrase 2", PhraseText.NextName([new Phrase { Name = "Phrase 1" }, new Phrase { Name = "Phrase 3" }]));
+        Assert.Equal("a b", PhraseText.CleanName(" a:[b] "));
+    }
+}
+
 [Collection("Clock")]
 public class WordsTests
 {

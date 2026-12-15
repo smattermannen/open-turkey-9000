@@ -257,9 +257,10 @@ LIST_PLACES = (
     ("text", "Text"),
 )
 # §3.9 ad trigger: blacklists and clusters can also look at the ad networks
-# a page loads (entries: ad network domains, or adult, crypto, dating,
-# gambling). Not phrase sets or exception lists.
+# a page loads (entries: ad network domains, or the ad groups below, chosen
+# with check boxes). Not phrase sets or exception lists.
 AD_PLACE = ("ads", "Ads")
+AD_GROUPS = (("general", "General ad networks"), ("gambling", "Gambling ads"), ("crypto", "Crypto ads"))
 
 
 # Helpers -----------------------------------------------------------------

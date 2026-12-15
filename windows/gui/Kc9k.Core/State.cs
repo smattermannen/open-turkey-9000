@@ -209,12 +209,14 @@ public sealed class WebList
 
 public sealed class WordSet
 {
+    public string Name { get; set; } = "";
     public List<string> Terms { get; set; } = [];
     public bool Necessary { get; set; }
 }
 
 public sealed class Phrase
 {
+    public string Name { get; set; } = "";
     public List<WordSet> Sets { get; set; } = [];
     public int Length { get; set; }
     public string Text { get; set; } = "";

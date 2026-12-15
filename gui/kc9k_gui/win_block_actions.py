@@ -31,7 +31,7 @@ class _BlockActions:
             self.selected = name
             self.blocks_stack.set_visible_child_name("detail")
             self.stack.set_visible_child_name("blocks")
-            self.run(["block", "create", name] + (["--preset", template] if template else []))
+            self.run(["block", "create", name] + (["--preset", template] if template else ["--no-action"]))
 
     def save_template(self, _button):
         if not self.selected:
@@ -776,25 +776,25 @@ class _BlockActions:
 
     def import_into_phrase_set(self, card):
         """§4.3, one Import for a phrase set (owner, 2026-11-16): KC9K reads
-        the file's layout. Phrases ([eat, nice] [hello, grandpa]) go into
-        the set; rendered terms, one per line, become one word set in the
+        the file's layout. Phrases ([red, blue] [car, bike]) go into
+        the set; rendered terms, one per line, become one term set in the
         phrase editor below ([term 1, term 2, …]); a list of sites can go
         to the block's Blocked list. From KC9K: other lists' and clusters'
-        entries as one word set."""
+        entries as one term set."""
         if not self.selected:
             return
         block, name = self.selected, card.data["name"]
         answer = self.ask_import_source(
             "Import into this phrase set",
-            "From a text file, one per line: phrases such as [eat, nice] [hello, grandpa] are added to "
-            "the set; rendered terms become one word set in the phrase editor. Or from lists and "
-            "list presets in Killer Chicken 9000: their entries become one word set.")
+            "From a text file, one per line: phrases such as [red, blue] [car, bike] are added to "
+            "the set; rendered terms become one term set in the phrase editor. Or from lists and "
+            "list presets in Killer Chicken 9000: their entries become one term set.")
         if answer == "kc9k":
             terms = self.pick_kc9k_terms()
             if terms:
                 card.editor.add_imported(terms)
-                self.message(f"{len(terms)} rendered terms are now a word set in the phrase editor of "
-                             f"'{name}'. Fill the other word set and click Add phrase.", Gtk.MessageType.INFO)
+                self.message(f"{len(terms)} rendered terms are now a term set in the phrase editor of "
+                             f"'{name}'. Fill the other term set and click Add phrase.", Gtk.MessageType.INFO)
             return
         if answer != "file":
             return
@@ -809,8 +809,8 @@ class _BlockActions:
         elif found["terms"]:
             card.editor.add_imported(word_set_terms(found["terms"]))
             note = f" ({len(found['sites'])} sites in the file were left out)" if found["sites"] else ""
-            self.message(f"{len(found['terms'])} rendered terms are now a word set in the phrase editor of "
-                         f"'{name}'{note}. Fill the other word set and click Add phrase.", Gtk.MessageType.INFO)
+            self.message(f"{len(found['terms'])} rendered terms are now a term set in the phrase editor of "
+                         f"'{name}'{note}. Fill the other term set and click Add phrase.", Gtk.MessageType.INFO)
         elif found["sites"]:
             if self.confirm("The file lists sites",
                             f"It lists {len(found['sites'])} sites, which belong in a list, not in a phrase "
@@ -821,7 +821,7 @@ class _BlockActions:
                          Gtk.MessageType.INFO)
 
     def pick_kc9k_terms(self):
-        """Entries of lists and clusters in KC9K, ticked, for one word set."""
+        """Entries of lists and clusters in KC9K, ticked, for one term set."""
         sources = []
         for other in (self.state or {}).get("blocks") or []:
             if other.get("hidden"):
@@ -835,7 +835,7 @@ class _BlockActions:
         if not sources:
             self.message("No lists or list presets to import from.", Gtk.MessageType.INFO)
             return []
-        dialog = Gtk.Dialog(title="Import a word set from Killer Chicken 9000", transient_for=self, modal=True)
+        dialog = Gtk.Dialog(title="Import a term set from Killer Chicken 9000", transient_for=self, modal=True)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
         dialog.add_button("Import", Gtk.ResponseType.OK)
         box = dialog.get_content_area()

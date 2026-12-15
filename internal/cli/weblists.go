@@ -113,7 +113,7 @@ func normalizeURLEntry(e string) string {
 	return e
 }
 
-var entryHelp = fmt.Sprintf("an entry is a site (example.com), a URL entry (example.com/x), a pattern with * (*.xxx, *casino*), or a rendered term: a word or words on one line of at most %d characters, not only *", maxPageKeyword)
+var entryHelp = fmt.Sprintf("an entry is a site (example.com), a URL entry (example.com/x), a pattern with * (*.bet, *casino*), or a rendered term: a word or words on one line of at most %d characters, not only *", maxPageKeyword)
 
 // settle re-applies the layers after an edit, and deactivates a block the
 // edit left with nothing to enforce.
@@ -629,12 +629,12 @@ text. Lists have no types: sites, URL entries and rendered terms share a
 list, and each entry is matched by the list's scope.
 
 Sites are domains (reddit.com), URL entries paths (reddit.com/r/funny) or
-patterns (*.xxx, *casino*, *.* for every site). With url ticked they match
+patterns (*.bet, *casino*, *.* for every site). With url ticked they match
 the whole address and also go to /etc/hosts, the firewall and the browser
-policy. Anything else is a rendered term (porn, long cat): with url it
+policy. Anything else is a rendered term (casino, long cat): with url it
 matches words in the address. With title or text every entry is a rendered
-term: a plain word counts only on its own ("porn" misses "pornhub"); a *
-matches inside words ("*porn*" hits "pornhub").
+term: a plain word counts only on its own ("car" misses "carpet"); a *
+matches inside words ("*car*" hits "carpet").
 
 Words that must occur together are phrases, kept in phrase sets
 ('kc9k phrase-set').
@@ -685,7 +685,8 @@ var listCreateCmd = &cobra.Command{
 	Long: `Adds an empty list that looks where --url, --title and --text say (any
 mix; --url alone if none). A list holds sites, URL entries and rendered
 terms together; see 'kc9k list --help'. A new blacklist blocks what it
-matches; choose other actions with 'kc9k list action'.
+matches (with --no-action, nothing until an action is ticked); choose
+other actions with 'kc9k list action'.
 
 --terms is an old alias kept for scripts: lists have no types any more, so
 it changes nothing.`,
@@ -707,8 +708,14 @@ it changes nothing.`,
 				return fmt.Errorf("exception lists don't look at ads: the ad trigger blocks pages, it never spares them")
 			}
 		}
-		if _, err := database.CreateList(args[0], kind, args[1], where); err != nil {
+		id, err := database.CreateList(args[0], kind, args[1], where)
+		if err != nil {
 			return err
+		}
+		if none, _ := cmd.Flags().GetBool("no-action"); none && kind == db.ListBlacklist {
+			if err := database.SetListAction(id, db.ActionBlock, false); err != nil {
+				return err
+			}
 		}
 		fmt.Printf("List '%s' added to block '%s' (%s; looks at: %s).\n", args[1], args[0], kind, where)
 		return nil
@@ -1006,6 +1013,7 @@ func init() {
 	listActionCmd.Flags().String("for", "", "For monk, mode, logout and shutdown: how long (e.g. 30m, 2h)")
 	addActionParamFlags(listActionCmd)
 	listCreateCmd.Flags().Bool("exceptions", false, "Make it an exception list")
+	listCreateCmd.Flags().Bool("no-action", false, "No action ticked: it does nothing until one is")
 	listCreateCmd.Flags().Bool("terms", false, "Old alias; changes nothing (lists have no types)")
 	listCreateCmd.Flags().Bool("url", false, "Look at the address (the default)")
 	listCreateCmd.Flags().Bool("title", false, "Look at the page title")

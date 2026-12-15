@@ -63,9 +63,16 @@
 `db.Phrase` JSON, typed `[a, b] [c]? :N` (`ParsePhrase`, `String`);
 `Check` refuses one-ended bridges (mirrored `kc9kPhraseCheck`). Rules with
 negative IDs (`phraseRules`), matched by `kc9kPhraseMatcher`. `HasPhrases`
-makes a block non-empty. Names unique case-insensitively; ≤ `db.MaxWordSets`
-(100) word sets. GUI: `PhraseSetCard` (`ListCard` keyed by −id) with
-in-card `PhraseEditor`. Files: `cli/phraseexport.go`. Phrase presets:
+makes a block non-empty. Names unique case-insensitively (unnamed:
+`nextPhraseSetName`, "Phrase set N"); ≤ `db.MaxWordSets` (100) term sets.
+Phrases and term sets have names (`Phrase.Name`, `WordSet.Name`; typed
+`Name: [Set: a, b] [c]`): `DefaultNames`/`namedPhrases` fill "Phrase N",
+"Term set i"; `String` leaves defaults out; `Key`/`Unnamed` ignore names
+(gui-state `text` is the key); `ReplacePhrase` keeps names not given;
+`phrase-set change` takes a rename alone (`renamesPhrase`, never
+weakening). GUI: `PhraseSetCard` (`ListCard` keyed by −id) lists phrases
+by name, in-card `PhraseEditor` with name fields (`stored_text`,
+`plain_key`; Windows `PhraseText.Named`/`Shown`/`NextName`). Files: `cli/phraseexport.go`. Phrase presets:
 `list-preset copy` → phrase set, `save` from one; no recording.
 
 ## Import (`cli/entryfile.go`, §4.3)

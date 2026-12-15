@@ -93,8 +93,9 @@ card.entries.entry.emit("activate")
 settle()
 check("youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf" in exceptions() and not block().get("social"),
       "a playlist's address typed into Exceptions is kept one way: %s" % exceptions())
-check(any("lets the playlist" in l.get_text() or "playlist's address" in l.get_text() for l in find(win, Gtk.Label)),
-      "the Websites tab says what a playlist's address does")
+# Owner 2026-12-15: no explaining texts in the app.
+check(not any("lets the playlist" in l.get_text() or "playlist's address" in l.get_text() for l in find(win, Gtk.Label)),
+      "the Websites tab has no text explaining a playlist's address")
 r = cli("block", "remove-exception", "yt", "youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf")
 check(r.returncode == 0 and not any("playlist" in e for e in exceptions()), "removed like any entry: %s" % r.stderr)
 

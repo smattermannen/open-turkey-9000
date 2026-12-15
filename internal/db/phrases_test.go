@@ -3,17 +3,17 @@ package db
 import "testing"
 
 func TestParsePhrase(t *testing.T) {
-	p, err := ParsePhrase("[Eat, nice] [hello,  grandpa] [today]? :3")
+	p, err := ParsePhrase("[Paint, bright] [wooden,  boat] [today]? :3")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Sets) != 3 || p.Sets[0].Terms[0] != "eat" || p.Sets[2].Necessary || p.Length != 3 {
+	if len(p.Sets) != 3 || p.Sets[0].Terms[0] != "paint" || p.Sets[2].Necessary || p.Length != 3 {
 		t.Fatalf("parsed = %+v", p)
 	}
-	if got := p.String(); got != "[eat, nice] [hello, grandpa] [today]? :3" {
+	if got := p.String(); got != "[paint, bright] [wooden, boat] [today]? :3" {
 		t.Errorf("String = %q", got)
 	}
-	for _, bad := range []string{"[a]", "eat grandpa", "[a] [b", "[-gorilla] [x]", "[-a-] [b]", "[a] [b] :5", "[a] [] "} {
+	for _, bad := range []string{"[a]", "paint boat", "[a] [b", "[-gorilla] [x]", "[-a-] [b]", "[a] [b] :5", "[a] [] "} {
 		if _, err := ParsePhrase(bad); err == nil {
 			t.Errorf("%q was accepted", bad)
 		}
@@ -28,11 +28,11 @@ func TestPhraseSets(t *testing.T) {
 	if err := d.CreateBlock("b"); err != nil {
 		t.Fatal(err)
 	}
-	id, err := d.CreatePhraseSet("b", "Grandpa", Where{Text: true})
+	id, err := d.CreatePhraseSet("b", "Boat", Where{Text: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := ParsePhrase("[eat] [grandpa]")
+	p, _ := ParsePhrase("[paint] [boat]")
 	if added, err := d.AddPhrase(id, p); err != nil || !added {
 		t.Fatalf("add: %v %v", added, err)
 	}
@@ -42,7 +42,7 @@ func TestPhraseSets(t *testing.T) {
 	if err := d.SetPhraseSetThreshold(id, ActionBlock, 2); err != nil {
 		t.Fatal(err)
 	}
-	s, err := d.FindPhraseSet("b", "grandpa")
+	s, err := d.FindPhraseSet("b", "boat")
 	if err != nil || len(s.Phrases) != 1 || len(s.Actions) != 1 || s.Actions[0].Distinct != 2 || !s.Where.Text {
 		t.Fatalf("set = %+v, %v", s, err)
 	}
@@ -71,8 +71,8 @@ func TestStoredPhrasesFoundByCanonicalForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, spec := range []string{
-		`{"sets":[{"terms":["eat"],"necessary":true},{"terms":["grandpa"],"necessary":true}],"length":2}`,
-		`{"sets":[{"terms":["eat"],"necessary":true},{"terms":["grandpa"],"necessary":true}]}`,
+		`{"sets":[{"terms":["paint"],"necessary":true},{"terms":["boat"],"necessary":true}],"length":2}`,
+		`{"sets":[{"terms":["paint"],"necessary":true},{"terms":["boat"],"necessary":true}]}`,
 		`{"sets":[{"terms":["-gorilla"],"necessary":true},{"terms":["x"],"necessary":true}]}`,
 	} {
 		if _, err := d.conn.Exec("INSERT INTO phrases (set_id, spec) VALUES (?, ?)", id, spec); err != nil {
@@ -80,15 +80,15 @@ func TestStoredPhrasesFoundByCanonicalForm(t *testing.T) {
 		}
 	}
 	s, _ := d.FindPhraseSet("b", "P")
-	if len(s.Phrases) != 2 || s.Phrases[0].String() != "[eat] [grandpa]" {
-		t.Fatalf("listed: %v; want the two forms of [eat] [grandpa] once, and the bridge", s.Phrases)
+	if len(s.Phrases) != 2 || s.Phrases[0].String() != "[paint] [boat]" {
+		t.Fatalf("listed: %v; want the two forms of [paint] [boat] once, and the bridge", s.Phrases)
 	}
-	p, _ := ParsePhrase("[Eat] [grandpa]")
+	p, _ := ParsePhrase("[Paint] [boat]")
 	if added, err := d.AddPhrase(id, p); err != nil || added {
 		t.Errorf("adding it again: added %v, %v", added, err)
 	}
 	if removed, err := d.RemovePhrase(id, p); err != nil || !removed {
-		t.Errorf("removing [eat] [grandpa]: %v, %v", removed, err)
+		t.Errorf("removing [paint] [boat]: %v, %v", removed, err)
 	}
 	broken, err := ParsePhraseLoose("[-gorilla] [x]")
 	if err != nil {

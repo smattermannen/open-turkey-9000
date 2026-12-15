@@ -98,7 +98,7 @@ class EntriesTest {
         assertEquals("reddit.com/r/funny", Entries.normalize("reddit.com/r/funny"))
         assertEquals("*casino*", Entries.normalize("*casino*"))
         assertEquals("*.*", Entries.normalize("*.*"))
-        assertEquals("*.xxx", Entries.normalize("*.xxx"))
+        assertEquals("*.zzz", Entries.normalize("*.zzz"))
         assertNull(Entries.normalize("*./"))
         assertNull(Entries.normalize("a b"))
         assertNull(Entries.normalize(""))

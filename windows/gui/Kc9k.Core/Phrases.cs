@@ -25,28 +25,61 @@ public sealed class ImportFound
 
 public static class PhraseText
 {
-    /// <summary>A phrase as it is typed: "[eat, nice] [hello, grandpa] [today]? :3"
-    /// (db.Phrase.String).</summary>
-    public static string Of(IEnumerable<(IReadOnlyList<string> Terms, bool Necessary)> sets, int length = 0)
+    /// <summary>A phrase as it is typed: "Cars: [Colour: red, blue] [car, bike]
+    /// [today]? :3" (db.Phrase.String): names that aren't the defaults (Phrase N,
+    /// Term set i at place i) are written.</summary>
+    public static string Of(IEnumerable<(IReadOnlyList<string> Terms, bool Necessary)> sets, int length = 0) =>
+        Of(sets.Select(s => (s.Terms, s.Necessary, "")), length, "");
+
+    public static string Of(IEnumerable<(IReadOnlyList<string> Terms, bool Necessary, string Name)> sets, int length, string name)
     {
         var parts = new List<string>();
         var necessary = 0;
-        foreach (var (terms, needed) in sets)
+        var i = 0;
+        foreach (var (terms, needed, setName) in sets)
         {
+            i++;
             if (needed) necessary++;
-            parts.Add("[" + string.Join(", ", terms) + "]" + (needed ? "" : "?"));
+            var clean = CleanName(setName);
+            var label = clean.Length > 0 && clean != $"Term set {i}" ? clean + ": " : "";
+            parts.Add("[" + label + string.Join(", ", terms) + "]" + (needed ? "" : "?"));
         }
         var text = string.Join(" ", parts);
-        return length != 0 && length != Math.Max(necessary, 2) ? $"{text} :{length}" : text;
+        if (length != 0 && length != Math.Max(necessary, 2)) text = $"{text} :{length}";
+        var phrase = CleanName(name);
+        return phrase.Length > 0 && !DefaultName.IsMatch(phrase) ? $"{phrase}: {text}" : text;
     }
 
+    /// <summary>The phrase without its names (what makes it the phrase it is).</summary>
     public static string Of(Phrase p) => Of(p.Sets.Select(s => ((IReadOnlyList<string>)s.Terms, s.Necessary)), p.Length);
+
+    /// <summary>The phrase with its names.</summary>
+    public static string Named(Phrase p) => Of(p.Sets.Select(s => ((IReadOnlyList<string>)s.Terms, s.Necessary, s.Name)), p.Length, p.Name);
+
+    static readonly System.Text.RegularExpressions.Regex DefaultName = new("^Phrase [0-9]+$");
+
+    /// <summary>A name as the command keeps it: [ ] : , become spaces (db cleanName).</summary>
+    public static string CleanName(string? name) =>
+        string.Join(" ", (name ?? "").Replace('[', ' ').Replace(']', ' ').Replace(':', ' ').Replace(',', ' ')
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>The first "Phrase N" no phrase has (db DefaultNames).</summary>
+    public static string NextName(IEnumerable<Phrase> phrases)
+    {
+        var names = phrases.Select(p => p.Name).ToHashSet();
+        var n = 1;
+        while (names.Contains($"Phrase {n}")) n++;
+        return $"Phrase {n}";
+    }
+
+    /// <summary>What the set's list shows for a phrase: its name.</summary>
+    public static string Shown(Phrase p) => p.Name.Length > 0 ? p.Name : p.Text;
 
     /// <summary>A phrase's text for comparing: letter case and spacing don't count.</summary>
     public static string Key(string? text) =>
         string.Join(" ", (text ?? "").ToLowerInvariant().Replace(",", ", ").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    /// <summary>Terms for one word set from lines (one term each): # comments,
+    /// <summary>Terms for one term set from lines (one term each): # comments,
     /// blanks and duplicates dropped; brackets and commas can't be in a term.</summary>
     public static List<string> WordSetTerms(IEnumerable<string> lines)
     {

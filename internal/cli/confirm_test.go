@@ -336,7 +336,7 @@ func TestRLOCK12_AutomaticMonkNeedsAcknowledgement(t *testing.T) {
 	notTerminal(t)
 	blockWithSite(t)
 	mustRun(t, "phrase-set", "create", "b", "Words")
-	mustRun(t, "phrase-set", "add", "b", "Words", "[eat, nice] [hello, grandpa]")
+	mustRun(t, "phrase-set", "add", "b", "Words", "[paint, bright] [wooden, boat]")
 	refused := func(args ...string) {
 		t.Helper()
 		err := runCLI(t, args...)

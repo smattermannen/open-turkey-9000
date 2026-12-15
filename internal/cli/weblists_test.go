@@ -76,8 +76,8 @@ func TestListEntries(t *testing.T) {
 	mustRun(t, "block", "create", "b")
 	// §3.2: lists have no types. Sites, URL entries, patterns and rendered
 	// terms share a list; domains are kept normalized.
-	mustRun(t, "list", "add", "b", "Blocked", "https://Reddit.com", "reddit.com/r/funny", "*casino*", "nsfw")
-	if got := list(t, d, "b", "Blocked").Entries; !reflect.DeepEqual(got, []string{"reddit.com", "reddit.com/r/funny", "*casino*", "nsfw"}) {
+	mustRun(t, "list", "add", "b", "Blocked", "https://Reddit.com", "reddit.com/r/funny", "*casino*", "spam")
+	if got := list(t, d, "b", "Blocked").Entries; !reflect.DeepEqual(got, []string{"reddit.com", "reddit.com/r/funny", "*casino*", "spam"}) {
 		t.Errorf("Blocked = %q", got)
 	}
 	mustRun(t, "list", "create", "b", "Both", "--url", "--text")
@@ -89,10 +89,10 @@ func TestListEntries(t *testing.T) {
 	if l := list(t, d, "b", "Blocked"); l.Where != (db.Where{URL: true, Title: true}) {
 		t.Errorf("Blocked = %+v; want url and title", l)
 	}
-	mustRun(t, "list", "remove", "b", "Blocked", "nsfw")
+	mustRun(t, "list", "remove", "b", "Blocked", "spam")
 	mustRun(t, "list", "scope", "b", "Blocked", "title", "off")
 	mustRun(t, "list", "create", "b", "Mixed", "--text")
-	mustRun(t, "list", "add", "b", "Mixed", "nsfw", "18+", "example.com")
+	mustRun(t, "list", "add", "b", "Mixed", "spam", "18+", "example.com")
 	if err := runCLI(t, "list", "add", "b", "Mixed", "***"); err == nil {
 		t.Error("an entry of only wildcards was accepted")
 	}
@@ -125,7 +125,7 @@ func TestListEntries(t *testing.T) {
 
 	// The old commands reach the default lists; add-term (old name add-keyword) makes Rendered terms on page.
 	mustRun(t, "block", "add-exception", "b", "reddit.com/r/golang")
-	mustRun(t, "block", "add-keyword", "b", "nsfw", "18+", "*porn*")
+	mustRun(t, "block", "add-keyword", "b", "spam", "18+", "*dice*")
 	if l := list(t, d, "b", db.DefaultWordsList); l.Where != (db.Where{Text: true}) || len(l.Entries) != 3 {
 		t.Errorf("Rendered terms on page = %+v", l)
 	}
@@ -139,7 +139,7 @@ func TestListEntries(t *testing.T) {
 func TestListGating(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
-	mustRun(t, "block", "add-term", "b", "nsfw", "18+")
+	mustRun(t, "block", "add-term", "b", "spam", "18+")
 	mustRun(t, "list", "add", "b", "Blocked", "reddit.com")
 	mustRun(t, "list", "threshold", "b", "Rendered terms on page", "block", "3")
 	mustRun(t, "list", "hits", "b", "Rendered terms on page", "block", "4")
@@ -151,12 +151,12 @@ func TestListGating(t *testing.T) {
 	}
 	refused := [][]string{
 		{"list", "threshold", "b", "Rendered terms on page", "block", "5"},
-		{"list", "remove", "b", "Rendered terms on page", "nsfw"},
+		{"list", "remove", "b", "Rendered terms on page", "spam"},
 		{"list", "remove", "b", "Blocked", "reddit.com"},
 		{"list", "add", "b", "Exceptions", "reddit.com/r/golang"},
 		{"list", "where", "b", "Exceptions", "text", "on"},
 		{"list", "delete", "b", "Rendered terms on page"},
-		{"block", "remove-keyword", "b", "nsfw"},
+		{"block", "remove-keyword", "b", "spam"},
 		{"block", "threshold", "b", "block", "9"},
 		{"list", "hits", "b", "Rendered terms on page", "block", "9"},
 	}
@@ -177,7 +177,7 @@ func TestBlockExportImport(t *testing.T) {
 	mustRun(t, "list", "create", "b", "Lectures", "--exceptions", "--title")
 	mustRun(t, "list", "add", "b", "Lectures", "lecture")
 	mustRun(t, "list", "create", "b", "Words", "--text")
-	mustRun(t, "list", "add", "b", "Words", "nsfw")
+	mustRun(t, "list", "add", "b", "Words", "spam")
 	mustRun(t, "list", "action", "b", "Words", "greyscale", "on")
 	mustRun(t, "list", "threshold", "b", "Words", "greyscale", "2")
 
@@ -202,7 +202,7 @@ func TestBlockExportImport(t *testing.T) {
 
 	// Exports from before lists still import.
 	legacy := `{"name": "old", "mode": "allowlist", "actions": ["block", "greyscale"],
-		"sites": ["work.com"], "apps": ["steam"], "patterns": ["*ads*"], "page_keywords": ["nsfw"],
+		"sites": ["work.com"], "apps": ["steam"], "patterns": ["*ads*"], "page_keywords": ["spam"],
 		"keyword_thresholds": {"block": 2, "greyscale": 1, "no-images": 1}}`
 	if err := os.WriteFile(file, []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
@@ -225,16 +225,16 @@ func TestListFiles(t *testing.T) {
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "list", "create", "b", "Words", "--text")
 	file := filepath.Join(t.TempDir(), "words.txt")
-	if err := os.WriteFile(file, []byte("# words\nnsfw\n\n18+\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("# words\nspam\n\n18+\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	mustRun(t, "list", "import", "b", "Words", file)
 	mustRun(t, "block", "import-list", "b", "apps", file)
-	if got := list(t, d, "b", "Words").Entries; !reflect.DeepEqual(got, []string{"nsfw", "18+"}) {
+	if got := list(t, d, "b", "Words").Entries; !reflect.DeepEqual(got, []string{"spam", "18+"}) {
 		t.Errorf("Words = %q", got)
 	}
 	out, err := captureStdout(func() error { return runCLI(t, "list", "export", "b", "Words") })
-	if err != nil || out != "nsfw\n18+\n" {
+	if err != nil || out != "spam\n18+\n" {
 		t.Errorf("export = %q, %v", out, err)
 	}
 }
@@ -297,7 +297,7 @@ func TestWordCombinations(t *testing.T) {
 	// phrases it would be.
 	testDB(t)
 	mustRun(t, "block", "create", "b")
-	err := runCLI(t, "block", "add-keyword", "b", "(car,lambo*)(big, small, nice):2", "nsfw")
+	err := runCLI(t, "block", "add-keyword", "b", "(car,lambo*)(big, small, nice):2", "spam")
 	if err == nil || !strings.Contains(err.Error(), `as "[car, lambo*] [big, small, nice]"`) {
 		t.Errorf("a typed combination: %v", err)
 	}
@@ -317,7 +317,7 @@ func TestImportSkipsDeclutter(t *testing.T) {
 	mustRun(t, "list", "add", "b", "Blocked", "reddit.com")
 	mustRun(t, "list", "action", "b", "Blocked", "greyscale", "on")
 	mustRun(t, "list", "create", "b", "Words", "--text")
-	mustRun(t, "list", "add", "b", "Words", "nsfw")
+	mustRun(t, "list", "add", "b", "Words", "spam")
 	mustRun(t, "list", "action", "b", "Words", "greyscale", "on")
 	mustRun(t, "list", "action", "b", "Words", "block", "off")
 	mustRun(t, "phrase-set", "create", "b", "P")

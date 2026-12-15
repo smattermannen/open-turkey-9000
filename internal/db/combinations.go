@@ -7,7 +7,7 @@
 // needs (":2"; 1 if left out), or one bare word: cars(red, big),
 // (car, lambo*) (big, small, nice):2.
 //
-// Each combination becomes one phrase: each box a word set. A box's ":N"
+// Each combination becomes one phrase: each box a term set. A box's ":N"
 // (how many of its words a match needed) is dropped, as the owner decided
 // (SPEC §6, 2026-11-14): a phrase set's threshold of different phrases
 // does that job now. The phrase matches wherever the combination did, and

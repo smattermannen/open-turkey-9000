@@ -356,7 +356,7 @@ class _ModesAndBlockView:
                 f"New block in {mode}", "A short name, such as social-media. It gets the mode's automation.")
             if name:
                 self.mode_blocks_shown = None
-                self.run(["block", "create", name],
+                self.run(["block", "create", name, "--no-action"],
                          then=lambda _o: self.run(["mode", "add", mode, name]))
         elif reply == Gtk.ResponseType.OK and chosen:
             self.mode_blocks_shown = None
@@ -775,6 +775,10 @@ class _ModesAndBlockView:
         name = name or self.selected
         if not name:
             return
+        if how == "save" and name not in self.get_application().prefs.get("no_action_ok", []):
+            idle = self.idle_lists(name)
+            if idle and not self.ask_no_action(name, idle):
+                return
         if how == "save" and self.form_edits(name):
             commands = []
             for _key, build in self.form_edits(name):
@@ -1084,8 +1088,8 @@ class _ModesAndBlockView:
         if not self.selected or not name or not places:
             return None
         args = ["list", "create", self.selected, name] + ["--" + place for place in places]
-        if kind == "exceptions":
-            args.append("--exceptions")
+        # Owner 2026-12-15: no action is ticked by default.
+        args.append("--exceptions" if kind == "exceptions" else "--no-action")
         return args
 
     def create_phrase_set(self):
@@ -1113,7 +1117,7 @@ class _ModesAndBlockView:
         if not name:
             # §4.3: an unnamed phrase set gets a name.
             name = self.free_phrase_set_name()
-        self.run(["phrase-set", "create", self.selected, name] + ["--" + p for p in places])
+        self.run(["phrase-set", "create", self.selected, name, "--no-action"] + ["--" + p for p in places])
 
     def free_phrase_set_name(self):
         """'Phrase set N', the first N no phrase set of the block has

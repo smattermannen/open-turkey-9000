@@ -214,7 +214,7 @@ type WebList struct {
 func (l WebList) Addresses() []string {
 	out := []string{}
 	if l.Where.URL {
-		for _, e := range l.Entries {
+		for _, e := range l.PageEntries() {
 			if blocker.IsAddressEntry(e) {
 				out = append(out, e)
 			}
@@ -228,7 +228,7 @@ func (l WebList) Addresses() []string {
 func (l WebList) URLTerms() []string {
 	out := []string{}
 	if l.Where.URL {
-		for _, e := range l.Entries {
+		for _, e := range l.PageEntries() {
 			if !blocker.IsAddressEntry(e) {
 				out = append(out, e)
 			}

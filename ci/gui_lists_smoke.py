@@ -79,11 +79,24 @@ for c in checks.values():
 check(not ok.get_sensitive() and win.list_create_args("blacklist", entry, checks) is None, "no box: OK off")
 checks["url"].set_active(True); checks["text"].set_active(True)
 args = win.list_create_args("blacklist", entry, checks)
-check(args == ["list", "create", "b", "Mixed", "--url", "--text"], "command: %s" % args)
+check(args == ["list", "create", "b", "Mixed", "--url", "--text", "--no-action"], "command: %s" % args)
 dialog.destroy()
 win.run(args); settle()
 l = lists().get("Mixed")
 check(l is not None and l["where"] == ["url", "text"] and "type" not in l, "list made: %s" % l)
+check(l is not None and not l["actions"], "owner 2026-12-15: a new list has no action ticked: %s" % (l or {}).get("actions"))
+r = cli("list", "add", "b", "Mixed", "example.net"); check(r.returncode == 0, "an entry: " + r.stderr)
+settle()
+asked_idle = []
+win.ask_no_action = lambda name, idle: asked_idle.append((name, idle)) or False
+win.finish_draft("save")
+check(asked_idle and asked_idle[-1][0] == "b" and "Mixed" in asked_idle[-1][1], "saving with no action asks: %s" % asked_idle)
+win.get_application().prefs["no_action_ok"] = ["b"]; asked_idle.clear()
+win.finish_draft("save"); settle()
+check(not asked_idle, "not asked again for b after Don't show again")
+win.get_application().prefs.pop("no_action_ok")
+del win.ask_no_action
+r = cli("list", "action", "b", "Mixed", "block", "on"); check(r.returncode == 0, "block ticked: " + r.stderr)
 # One list holds a site and words (§3.2).
 r = cli("list", "add", "b", "Mixed", "reddit.com", "*casino*", "long cat"); check(r.returncode == 0, "mixed entries: " + r.stderr)
 
@@ -105,6 +118,21 @@ for name in ("Blocked", "Exceptions", "Mixed", "Spared"):
 card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Blocked")
 card.place_checks["title"].set_active(True); settle()
 check(lists()["Blocked"]["where"] == ["url", "title"], "Blocked ticks title from its card")
+# §3.9: Ads shows the ad groups (none ticked at first); a ticked group is
+# an entry, kept out of the entries list.
+card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Blocked")
+check(not card.ad_row.get_visible(), "no ad groups without Ads")
+card.place_checks["ads"].set_active(True); settle()
+card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Blocked")
+check(card.ad_row.get_visible() and not any(c.get_active() for c in card.ad_checks.values()), "Ads shows the ad groups, none ticked")
+card.ad_checks["gambling"].set_active(True); settle()
+card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Blocked")
+check("gambling" in lists()["Blocked"]["entries"] and card.ad_checks["gambling"].get_active(), "an ad group ticked: %s" % lists()["Blocked"]["entries"])
+check("gambling" not in [r[0] for r in card.entries.store], "the group isn't listed as an entry")
+card.ad_checks["gambling"].set_active(False); settle()
+check("gambling" not in lists()["Blocked"]["entries"], "an ad group unticked")
+card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Blocked")
+card.place_checks["ads"].set_active(False); settle()
 # §3.9 rate from the card of a text list: saved through 'kc9k list rate'.
 card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Mixed")
 card.rates["block"].set_value(2.5); win.finish_draft("save"); settle()

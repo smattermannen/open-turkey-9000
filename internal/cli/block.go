@@ -140,7 +140,9 @@ var blockCreateCmd = &cobra.Command{
 ("Exceptions") that look at addresses. See 'kc9k list' for more lists.
 
   --allowlist         Block every website (*.* in Blocked) except what you add
-                      to Exceptions.`,
+                      to Exceptions.
+  --no-action         Its lists do nothing until an action is ticked (as the
+                      GUI makes them).`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
@@ -165,6 +167,11 @@ var blockCreateCmd = &cobra.Command{
 		if err := database.CreateBlock(name); err != nil {
 			return err
 		}
+		if none, _ := cmd.Flags().GetBool("no-action"); none {
+			if err := dropListActions(database, name); err != nil {
+				return err
+			}
+		}
 		if len(seeds) > 0 {
 			id, err := database.ListID(name, db.DefaultBlockedList)
 			if err != nil {
@@ -180,6 +187,23 @@ var blockCreateCmd = &cobra.Command{
 		}
 		return nil
 	},
+}
+
+// dropListActions unticks every action of a new block's blacklists (owner
+// 2026-12-15: in the GUI no action is ticked by default).
+func dropListActions(database *db.DB, block string) error {
+	detail, err := database.GetBlock(block)
+	if err != nil {
+		return err
+	}
+	for _, l := range detail.Lists.Blacklists() {
+		for _, a := range l.Actions {
+			if err := database.SetListAction(l.ID, a.Name, false); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // --------------------------------------------------------------------------
@@ -568,6 +592,7 @@ func init() {
 	// Flags for "block create".
 	blockCreateCmd.Flags().Bool("allowlist", false, "Block every website except what you add to its Exceptions list")
 	blockCreateCmd.Flags().String("preset", "", "Create it from a block preset (kc9k block-preset)")
+	blockCreateCmd.Flags().Bool("no-action", false, "Its lists do nothing until an action is ticked")
 	flagAliases(blockCreateCmd, map[string]string{"template": "preset"}) // §4.12
 
 	// Add every subcommand as a child of "block".

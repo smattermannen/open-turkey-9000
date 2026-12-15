@@ -10,7 +10,7 @@ import (
 // A domain that passes IsValidDomain can't break out of a hosts line, an
 // nft set or a JSON string: only lowercase letters, digits, dots, hyphens.
 func FuzzDomainValidation(f *testing.F) {
-	for _, seed := range []string{"reddit.com", "https://user@www.Example.com:443/path", "a\nb.com", "x.com ", "*.xxx",
+	for _, seed := range []string{"reddit.com", "https://user@www.Example.com:443/path", "a\nb.com", "x.com ", "*.zzz",
 		"[::1]", "a..com", "-a.com", "xn--bcher-kva.example"} {
 		f.Add(seed)
 	}

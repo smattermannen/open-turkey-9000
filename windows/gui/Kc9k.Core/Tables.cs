@@ -139,6 +139,10 @@ public static class Tables
     public static readonly (string Key, string Title)[] ListPlaces = [("url", "URL"), ("title", "Title"), ("text", "Text")];
     public static readonly (string Key, string Title) AdPlace = ("ads", "Ads");
 
+    /// <summary>§3.9: the ad groups a list that looks at ads can block (none preloaded).</summary>
+    public static readonly (string Key, string Title)[] AdGroups =
+        [("general", "General ad networks"), ("gambling", "Gambling ads"), ("crypto", "Crypto ads")];
+
     /// <summary>Notifications (§4.10).</summary>
     public static readonly (string Key, string Title)[] NoticeKinds =
     [

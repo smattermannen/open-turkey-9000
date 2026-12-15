@@ -6,7 +6,7 @@
 
 ## Matching (`match.js`)
 
-- Plain term = whole word (`porn` ∉ "pornhub"); `*` inside words; case
+- Plain term = whole word (`dice` ∉ "dicehub"); `*` inside words; case
   ignored. Address/title match fires every action; text needs threshold
   (distinct) and hits (total), default 1; once met the page stays acted on
   until left. Phrase `[a, b] [c]? :N` (`?` optional, `:N` length).
@@ -87,6 +87,7 @@ Empty page; top right corner only. Each match carries `found` ({kind:
 website|term|phrase|ad|file, items}): `kc9kListMatchesSteps` /
 `kc9kWholeMatch` / `kc9kAdMatches`, website entry via `kc9kIndexWhich`
 (index rules keep `.entry`), text terms via `kc9kTextHitsSteps(..., which)`.
+Phrases as "name: phrase" (`kc9kCompileLists` sets the phrase `name`).
 `kc9kOutcome` keeps it per list; the content script sends it in
 `page-hits`; the background keeps it (`cleanFound`: known kind, 20 short
 strings) in `lastHit`. `why` answers by `rules.page_shows[block]`

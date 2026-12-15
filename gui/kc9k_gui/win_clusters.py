@@ -289,7 +289,7 @@ class _ClustersPage:
             # A phrase cluster takes one phrase per line, as typed.
             phrases = bool(cluster and cluster.get("phrases"))
             self.cluster_entries.split = (lambda text: [text.strip()] if text.strip() else []) if phrases else split_entries
-            self.cluster_entries.entry.set_placeholder_text("[eat, nice] [hello, grandpa]" if phrases else "reddit.com  *casino*")
+            self.cluster_entries.entry.set_placeholder_text("[red, blue] [car, bike]" if phrases else "reddit.com  *casino*")
         finally:
             self.updating = was
 

@@ -774,6 +774,22 @@ public sealed class BlockView
     {
         if (block is null) return true;
         var name = block.Name;
+        if (how == "save" && !Prefs.Current.NoActionOk.Contains(name))
+        {
+            var shown = C.State?.FindBlock(name + " (draft)") ?? C.State?.FindBlock(name) ?? block;
+            List<string> idle = [.. shown.Lists.Where(l => !l.IsExceptions && l.Entries.Count > 0 && l.Actions.Count == 0).Select(l => l.Name),
+                .. shown.PhraseSets.Where(p => p.Phrases.Count > 0 && p.Actions.Count == 0).Select(p => p.Name)];
+            if (idle.Count > 0)
+            {
+                var (ok, never) = await C.Dialogs.AskNoAction(name, idle);
+                if (!ok) return false;
+                if (never)
+                {
+                    Prefs.Current.NoActionOk.Add(name);
+                    Prefs.Current.Save();
+                }
+            }
+        }
         if (how == "save")
         {
             foreach (var key in pending.ToList())
@@ -884,7 +900,8 @@ public sealed class BlockView
                 foreach (var c in checks.Values) c.Click += (_, _) => w();
             })) return;
         List<string> flags = [.. checks.Where(c => c.Value.IsChecked == true).Select(c => "--" + c.Key)];
-        if (kind == "exceptions") flags.Add("--exceptions");
+        // Owner 2026-12-15: no action is ticked by default.
+        flags.Add(kind == "exceptions" ? "--exceptions" : "--no-action");
         await C.Run(CliArgs.Typed(["list", "create", Name], [entry.Text.Trim()], flags));
     }
 
@@ -903,7 +920,7 @@ public sealed class BlockView
             while (taken.Contains($"phrase set {n}")) n++;
             name = $"Phrase set {n}";
         }
-        await C.Run(CliArgs.Typed(["phrase-set", "create", Name], [name], checks.Where(c => c.Value.IsChecked == true).Select(c => "--" + c.Key)));
+        await C.Run(CliArgs.Typed(["phrase-set", "create", Name], [name], [.. checks.Where(c => c.Value.IsChecked == true).Select(c => "--" + c.Key), "--no-action"]));
     }
 
     /// <summary>Saves a copy as a preset: lists (which, with actions or not), or automation.</summary>

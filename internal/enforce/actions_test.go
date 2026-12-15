@@ -47,13 +47,13 @@ func TestBuildRulesLists(t *testing.T) {
 	if err := d.CreateBlock("b"); err != nil {
 		t.Fatal(err)
 	}
-	mustAdd(t, d, "b", db.DefaultBlockedList, "facebook.com", "nsfw")
+	mustAdd(t, d, "b", db.DefaultBlockedList, "facebook.com", "spam")
 	mustAdd(t, d, "b", db.DefaultExceptionsList, "facebook.com/help")
 	id, err := d.CreateList("b", db.ListBlacklist, "Words", db.Where{Title: true, Text: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustAdd(t, d, "b", "Words", "nsfw", "18+")
+	mustAdd(t, d, "b", "Words", "spam", "18+")
 	if err := d.SetListAction(id, db.ActionGreyscale, true); err != nil {
 		t.Fatal(err)
 	}
@@ -76,9 +76,9 @@ func TestBuildRulesLists(t *testing.T) {
 	want := []ListRule{
 		// §3.2: a site and a rendered term share the url list; the term
 		// matches words in the address.
-		{ID: 1, Block: "b", Name: "Blocked", URL: []string{"facebook.com"}, Title: []string{}, Text: []string{}, URLTerms: []string{"nsfw"},
+		{ID: 1, Block: "b", Name: "Blocked", URL: []string{"facebook.com"}, Title: []string{}, Text: []string{}, URLTerms: []string{"spam"},
 			Actions: []RuleAction{{Name: "block", Distinct: 1, Hits: 1}}, Except: except},
-		{ID: id, Block: "b", Name: "Words", URL: []string{}, Title: []string{"nsfw", "18+"}, Text: []string{"nsfw", "18+"},
+		{ID: id, Block: "b", Name: "Words", URL: []string{}, Title: []string{"spam", "18+"}, Text: []string{"spam", "18+"},
 			Actions: []RuleAction{{Name: "block", Distinct: 2, Hits: 1}, {Name: "greyscale", Distinct: 1, Hits: 1}}, Except: except},
 	}
 	if !reflect.DeepEqual(rules.Lists, want) {
@@ -102,7 +102,7 @@ func TestBuildRulesLists(t *testing.T) {
 // title/text it looks at. A rendered term among a url exception list's
 // entries leaves its block to the extension, like a title or text exception.
 func TestInputsMixedList(t *testing.T) {
-	mixed := blacklist("Mixed", db.Where{URL: true, Text: true}, "reddit.com", "*casino*", "porn", "long cat")
+	mixed := blacklist("Mixed", db.Where{URL: true, Text: true}, "reddit.com", "*casino*", "dice", "long cat")
 	active := []db.ActiveBlockDetail{
 		{BlockName: "mixed", Lists: db.Lists{mixed}},
 		{BlockName: "wordy", Lists: db.Lists{blacklist("Blocked", db.Where{URL: true}, "x.com"),
@@ -118,7 +118,7 @@ func TestInputsMixedList(t *testing.T) {
 	}
 	rules := listRules(active[0])
 	if len(rules) != 1 || !reflect.DeepEqual(rules[0].URL, []string{"reddit.com", "*casino*"}) ||
-		!reflect.DeepEqual(rules[0].URLTerms, []string{"porn", "long cat"}) ||
+		!reflect.DeepEqual(rules[0].URLTerms, []string{"dice", "long cat"}) ||
 		!reflect.DeepEqual(rules[0].Text, mixed.Entries) || len(rules[0].Title) != 0 {
 		t.Errorf("rules = %+v", rules)
 	}

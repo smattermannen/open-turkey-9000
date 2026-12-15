@@ -477,10 +477,10 @@ func listRules(b db.ActiveBlockDetail) []ListRule {
 			rule.URLTerms = terms
 		}
 		if l.Where.Title {
-			rule.Title = append(rule.Title, l.Entries...)
+			rule.Title = append(rule.Title, l.PageEntries()...)
 		}
 		if l.Where.Text {
-			rule.Text = append(rule.Text, l.Entries...)
+			rule.Text = append(rule.Text, l.PageEntries()...)
 		}
 		rule.Ads = l.AdNetworks()
 		for _, a := range l.Actions {

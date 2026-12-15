@@ -1,7 +1,7 @@
 // phrases.go — phrase sets (§3.1, §3.2, R-PHRASE-1 to 10): named sets of
 // phrases inside a block, each with a scope (url, title, text), its own
 // actions with a threshold (how many different phrases must match), and
-// test mode, like a blacklist. A phrase is word sets, each a list of terms
+// test mode, like a blacklist. A phrase is term sets, each a list of terms
 // and necessary or optional, and a length; it is stored as JSON.
 package db
 
@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -40,16 +41,59 @@ CREATE TABLE IF NOT EXISTS phrases (
     FOREIGN KEY (set_id) REFERENCES phrase_sets(id) ON DELETE CASCADE
 );`
 
-// WordSet is one place of a phrase: the terms that may fill it.
+// WordSet is a term set (§3.1, owner 2026-12-15: "term set" renamed): one
+// place of a phrase, the terms that may fill it, and its name.
 type WordSet struct {
+	Name      string   `json:"name,omitempty"`
 	Terms     []string `json:"terms"`
 	Necessary bool     `json:"necessary"`
 }
 
-// Phrase is word sets and a length (0: the number of necessary sets).
+// Phrase is a name, term sets and a length (0: the number of necessary
+// sets). Its name and its term sets' names are labels: two phrases that
+// differ only in them are one phrase (Key).
 type Phrase struct {
+	Name   string    `json:"name,omitempty"`
 	Sets   []WordSet `json:"sets"`
 	Length int       `json:"length,omitempty"`
+}
+
+// cleanName trims a name and keeps out what its text form uses ([ ] : ,).
+func cleanName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if strings.ContainsRune("[]:,", r) {
+			return ' '
+		}
+		return r
+	}, name)
+	return strings.Join(strings.Fields(name), " ")
+}
+
+// Unnamed is the phrase without its names (what makes it the phrase it is).
+func (p Phrase) Unnamed() Phrase {
+	out := Phrase{Length: p.Length}
+	for _, s := range p.Sets {
+		out.Sets = append(out.Sets, WordSet{Terms: s.Terms, Necessary: s.Necessary})
+	}
+	return out
+}
+
+// DefaultNames names an unnamed phrase "Phrase N" (the first N no other
+// phrase of taken has) and its unnamed term sets "Term set i", by place.
+func (p Phrase) DefaultNames(taken []string) Phrase {
+	out := p
+	out.Sets = append([]WordSet{}, p.Sets...)
+	for n := 1; out.Name == ""; n++ {
+		if name := fmt.Sprintf("Phrase %d", n); !slices.Contains(taken, name) {
+			out.Name = name
+		}
+	}
+	for i := range out.Sets {
+		if out.Sets[i].Name == "" {
+			out.Sets[i].Name = fmt.Sprintf("Term set %d", i+1)
+		}
+	}
+	return out
 }
 
 // MaxWordSets is only a sanity bound: a phrase may have any number of word
@@ -59,9 +103,9 @@ const MaxWordSets = 100
 // Normalize trims
 // and lowercases the terms, and drops empty ones.
 func (p Phrase) Normalize() Phrase {
-	out := Phrase{Length: p.Length}
+	out := Phrase{Name: cleanName(p.Name), Length: p.Length}
 	for _, s := range p.Sets {
-		set := WordSet{Necessary: s.Necessary}
+		set := WordSet{Name: cleanName(s.Name), Necessary: s.Necessary}
 		for _, t := range s.Terms {
 			if t = strings.ToLower(strings.Join(strings.Fields(t), " ")); t != "" && strings.Trim(t, "*-") != "" {
 				set.Terms = append(set.Terms, t)
@@ -72,7 +116,7 @@ func (p Phrase) Normalize() Phrase {
 	return out
 }
 
-// Necessary counts the necessary word sets.
+// Necessary counts the necessary term sets.
 func (p Phrase) Necessary() int {
 	n := 0
 	for _, s := range p.Sets {
@@ -83,7 +127,7 @@ func (p Phrase) Necessary() int {
 	return n
 }
 
-// MinLength is the shortest phrase length allowed: the necessary word sets,
+// MinLength is the shortest phrase length allowed: the necessary term sets,
 // but at least two terms (R-PHRASE-1).
 func (p Phrase) MinLength() int {
 	return max(p.Necessary(), 2)
@@ -92,17 +136,17 @@ func (p Phrase) MinLength() int {
 // Check refuses a phrase that can't be used (R-PHRASE-1, R-PHRASE-8).
 func (p Phrase) Check() error {
 	if len(p.Sets) < 2 {
-		return fmt.Errorf("a phrase needs at least two word sets, such as [eat, nice] [hello, grandpa]")
+		return fmt.Errorf("a phrase needs at least two term sets, such as [red, blue] [car, bike]")
 	}
 	if len(p.Sets) > MaxWordSets {
-		return fmt.Errorf("a phrase has at most %d word sets", MaxWordSets)
+		return fmt.Errorf("a phrase has at most %d term sets", MaxWordSets)
 	}
-	// Which word sets hold a bridge's start (big-) and end (-gorilla); a
+	// Which term sets hold a bridge's start (big-) and end (-gorilla); a
 	// middle link (-strong-) is both.
 	outs, ins := make([]bool, len(p.Sets)), make([]bool, len(p.Sets))
 	for i, s := range p.Sets {
 		if len(s.Terms) == 0 {
-			return fmt.Errorf("a word set is empty")
+			return fmt.Errorf("a term set is empty")
 		}
 		for _, t := range s.Terms {
 			if len(t) > 100 {
@@ -113,7 +157,7 @@ func (p Phrase) Check() error {
 			outs[i] = outs[i] || out
 		}
 	}
-	// elsewhere reports whether a word set other than those skipped has it.
+	// elsewhere reports whether a term set other than those skipped has it.
 	elsewhere := func(has []bool, skip ...int) bool {
 		for i, h := range has {
 			if h && !slices.Contains(skip, i) {
@@ -127,7 +171,7 @@ func (p Phrase) Check() error {
 			switch in, out := BridgeEnds(t); {
 			case in && out:
 				if len(p.Sets) < 3 {
-					return fmt.Errorf("a middle link (%s) needs at least three word sets", t)
+					return fmt.Errorf("a middle link (%s) needs at least three term sets", t)
 				}
 				ok := false
 				for a := range p.Sets {
@@ -136,17 +180,17 @@ func (p Phrase) Check() error {
 					}
 				}
 				if !ok {
-					return fmt.Errorf("the middle link %s needs a term ending in - (big-) and one starting with - (-gorilla), each in another word set", t)
+					return fmt.Errorf("the middle link %s needs a term ending in - (big-) and one starting with - (-gorilla), each in another term set", t)
 				}
 			case in && !elsewhere(outs, i):
-				return fmt.Errorf("a bridge needs both ends: %s needs a term ending in - (big-) in another word set", t)
+				return fmt.Errorf("a bridge needs both ends: %s needs a term ending in - (big-) in another term set", t)
 			case out && !elsewhere(ins, i):
-				return fmt.Errorf("a bridge needs both ends: %s needs a term starting with - (-gorilla) in another word set", t)
+				return fmt.Errorf("a bridge needs both ends: %s needs a term starting with - (-gorilla) in another term set", t)
 			}
 		}
 	}
 	if p.Length != 0 && (p.Length < p.MinLength() || p.Length > len(p.Sets)) {
-		return fmt.Errorf("the phrase length is from %d (its necessary word sets, at least 2) to %d (all its word sets)", p.MinLength(), len(p.Sets))
+		return fmt.Errorf("the phrase length is from %d (its necessary term sets, at least 2) to %d (all its term sets)", p.MinLength(), len(p.Sets))
 	}
 	return nil
 }
@@ -158,11 +202,17 @@ func BridgeEnds(term string) (in, out bool) {
 }
 
 // String writes a phrase as it is typed: [a, b] [c] [d]? with :N for a
-// length other than the default.
+// length other than the default, and its names unless they are the
+// defaults ("Phrase 2", "Term set 1" for the first): "Cars: [Colour: red,
+// blue] [car]".
 func (p Phrase) String() string {
 	var parts []string
-	for _, s := range p.Sets {
-		part := "[" + strings.Join(s.Terms, ", ") + "]"
+	for i, s := range p.Sets {
+		name := ""
+		if s.Name != "" && s.Name != fmt.Sprintf("Term set %d", i+1) {
+			name = s.Name + ": "
+		}
+		part := "[" + name + strings.Join(s.Terms, ", ") + "]"
 		if !s.Necessary {
 			part += "?"
 		}
@@ -172,10 +222,16 @@ func (p Phrase) String() string {
 	if p.Length != 0 && p.Length != p.MinLength() {
 		out += fmt.Sprintf(" :%d", p.Length)
 	}
+	if p.Name != "" && !defaultPhraseName.MatchString(p.Name) {
+		out = p.Name + ": " + out
+	}
 	return out
 }
 
-// ParsePhrase reads "[eat, nice] [hello, grandpa] [today]? :3": word sets
+// defaultPhraseName is the form of the names phrases get by default.
+var defaultPhraseName = regexp.MustCompile(`^Phrase [0-9]+$`)
+
+// ParsePhrase reads "[red, blue] [car, bike] [today]? :3": term sets
 // in brackets, a ? after an optional one, and :N for
 // the phrase length; it refuses a phrase that can't be used (Check).
 func ParsePhrase(text string) (Phrase, error) {
@@ -192,6 +248,13 @@ func ParsePhrase(text string) (Phrase, error) {
 func ParsePhraseLoose(text string) (Phrase, error) {
 	var p Phrase
 	rest := strings.TrimSpace(text)
+	// A name before the first [: "Cars: [red] [car]".
+	if open := strings.Index(rest, "["); open > 0 {
+		if head := strings.TrimSpace(rest[:open]); strings.HasSuffix(head, ":") {
+			p.Name = strings.TrimSuffix(head, ":")
+			rest = rest[open:]
+		}
+	}
 	if i := strings.LastIndex(rest, ":"); i >= 0 && !strings.Contains(rest[i:], "]") {
 		var n int
 		if _, err := fmt.Sscanf(strings.TrimSpace(rest[i+1:]), "%d", &n); err != nil || n < 1 {
@@ -202,14 +265,19 @@ func ParsePhraseLoose(text string) (Phrase, error) {
 	}
 	for rest != "" {
 		if !strings.HasPrefix(rest, "[") {
-			return p, fmt.Errorf("write a phrase as word sets in brackets: [eat, nice] [hello, grandpa]")
+			return p, fmt.Errorf("write a phrase as term sets in brackets: [red, blue] [car, bike]")
 		}
 		end := strings.Index(rest, "]")
 		if end < 0 {
 			return p, fmt.Errorf("a [ has no ]")
 		}
 		set := WordSet{Necessary: true}
-		for _, t := range strings.Split(rest[1:end], ",") {
+		inside := rest[1:end]
+		// A term set's name before a colon: [Colour: red, blue].
+		if colon := strings.Index(inside, ":"); colon >= 0 && !strings.Contains(inside[:colon], ",") {
+			set.Name, inside = inside[:colon], inside[colon+1:]
+		}
+		for _, t := range strings.Split(inside, ",") {
 			if t = strings.TrimSpace(t); t != "" {
 				set.Terms = append(set.Terms, t)
 			}
@@ -334,7 +402,30 @@ func (d *DB) fillPhraseSet(s *PhraseSet) error {
 			s.Phrases = append(s.Phrases, p.Canonical())
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	s.Phrases = namedPhrases(s.Phrases)
+	return nil
+}
+
+// namedPhrases gives every phrase and term set a name (DefaultNames):
+// phrases stored before names, or added without one.
+func namedPhrases(phrases []Phrase) []Phrase {
+	var taken []string
+	for _, p := range phrases {
+		if p.Name != "" {
+			taken = append(taken, p.Name)
+		}
+	}
+	out := make([]Phrase, len(phrases))
+	for i, p := range phrases {
+		out[i] = p.DefaultNames(taken)
+		if p.Name == "" {
+			taken = append(taken, out[i].Name)
+		}
+	}
+	return out
 }
 
 // FindPhraseSet returns a block's phrase set by name.
@@ -465,6 +556,17 @@ func (d *DB) AddPhrase(id int, p Phrase) (bool, error) {
 	if err := p.Check(); err != nil {
 		return false, err
 	}
+	if p.Name == "" {
+		set, _, err := d.PhraseSetByID(id)
+		if err != nil {
+			return false, err
+		}
+		var taken []string
+		for _, q := range set.Phrases {
+			taken = append(taken, q.Name)
+		}
+		p = p.DefaultNames(taken)
+	}
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return false, err
@@ -481,7 +583,7 @@ func (d *DB) AddPhrase(id int, p Phrase) (bool, error) {
 // (migrated combinations, imports) may differ from their typed form only
 // in case, spacing or a spelled-out default length.
 func (p Phrase) Key() string {
-	p = p.Normalize()
+	p = p.Unnamed().Normalize()
 	if p.Length == p.MinLength() {
 		p.Length = 0
 	}
@@ -563,6 +665,22 @@ func (d *DB) ReplacePhrase(id int, old, p Phrase) (bool, error) {
 	if err != nil || len(olds) == 0 {
 		return false, err
 	}
+	// Names not given are kept: the phrase's, and each term set's by place.
+	var stored Phrase
+	var oldRaw string
+	if tx.QueryRow("SELECT spec FROM phrases WHERE id = ?", olds[0]).Scan(&oldRaw) == nil && json.Unmarshal([]byte(oldRaw), &stored) == nil {
+		if p.Name == "" {
+			p.Name = stored.Name
+		}
+		for i := range p.Sets {
+			if p.Sets[i].Name == "" && i < len(stored.Sets) {
+				p.Sets[i].Name = stored.Sets[i].Name
+			}
+		}
+		if raw, err = json.Marshal(p); err != nil {
+			return false, err
+		}
+	}
 	news, err := phraseRows(tx, id, p)
 	if err != nil {
 		return false, err
@@ -570,7 +688,7 @@ func (d *DB) ReplacePhrase(id int, old, p Phrase) (bool, error) {
 	// The first old row becomes the new phrase, unless the set has it
 	// already; other copies of the old one go.
 	drop := olds[1:]
-	if len(news) > 0 {
+	if len(news) > 0 && news[0] != olds[0] {
 		drop = olds
 	} else if _, err := tx.Exec("UPDATE phrases SET spec = ? WHERE id = ?", string(raw), olds[0]); err != nil {
 		return false, err

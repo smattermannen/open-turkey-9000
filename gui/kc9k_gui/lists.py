@@ -243,8 +243,8 @@ class EditableList(Gtk.Box):
     """A titled list with an entry for adding and a button for removing.
 
     search adds a box that filters the list. hidden covers the terms until
-    the cover is clicked, like sensitive content on Reddit: lists of words
-    for adult sites shouldn't greet whoever opens the window. The cover
+    the cover is clicked: private lists of words shouldn't greet whoever
+    opens the window. The cover
     comes back when the list is shown for something else (see set_items)."""
 
     def __init__(self, title, placeholder, on_add, on_remove,
@@ -460,7 +460,23 @@ class ListCard(Gtk.Frame):
                 check.set_tooltip_text(None)
             self.place_checks[name] = check
             places.pack_start(check, False, False, 0)
-        box.pack_start(places, False, False, 0)
+        # Owner 2026-12-15: where it looks and every action sit behind one
+        # Actions button (an exception list has no actions).
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        (box if self.is_exceptions else inner).pack_start(places, False, False, 0)
+        # §3.9: with Ads ticked, the ad groups it blocks (none preloaded).
+        self.ad_checks = {}
+        self.ad_row = Gtk.Box(spacing=12, no_show_all=True)
+        if not self.is_exceptions:
+            self.ad_row.pack_start(Gtk.Label(label="Ad networks:"), False, False, 0)
+            for name, title in AD_GROUPS:
+                check = Gtk.CheckButton(label=title)
+                check.connect("toggled", self.toggle_ad_group, name)
+                check.show()
+                self.ad_checks[name] = check
+                self.ad_row.pack_start(check, False, False, 0)
+            self.ad_row.get_children()[0].show()
+            inner.pack_start(self.ad_row, False, False, 0)
 
         self.action_checks, self.spins = {}, {}
         self.threshold_row = None
@@ -471,15 +487,8 @@ class ListCard(Gtk.Frame):
                 tooltip_text="For lists that read a page's title or text. Turning it on weakens the block.")
             self.test_check.connect("toggled", self.toggle_test)
             box.pack_start(self.test_check, False, False, 0)
-            # What it does in a line; every action behind Change actions…
-            # (R-GUI-3: the entries come first, details on demand).
-            does = Gtk.Box(spacing=8)
-            does.pack_start(Gtk.Label(label="Does:", valign=Gtk.Align.START), False, False, 0)
-            self.actions_summary = Gtk.Label(xalign=0, wrap=True, valign=Gtk.Align.START)
-            does.pack_start(self.actions_summary, True, True, 0)
-            self.actions_toggle = Gtk.ToggleButton(label="Change actions…", valign=Gtk.Align.START)
-            does.pack_start(self.actions_toggle, False, False, 0)
-            box.pack_start(does, False, False, 0)
+            self.actions_toggle = Gtk.ToggleButton(label="Actions", halign=Gtk.Align.START)
+            box.pack_start(self.actions_toggle, False, False, 0)
             actions = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5,
                                   column_spacing=12, row_spacing=2)
             for name, title in SITE_ACTIONS:
@@ -487,8 +496,9 @@ class ListCard(Gtk.Frame):
                 check.connect("toggled", self.toggle_action, name)
                 self.action_checks[name] = check
                 actions.add(check)
+            inner.pack_start(actions, False, False, 0)
             self.actions_revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
-            self.actions_revealer.add(actions)
+            self.actions_revealer.add(inner)
             self.actions_toggle.connect("toggled", lambda t: self.actions_revealer.set_reveal_child(t.get_active()))
             box.pack_start(self.actions_revealer, False, False, 0)
             # The settings of ticked actions that have some, each with Change….
@@ -532,7 +542,7 @@ class ListCard(Gtk.Frame):
             box.pack_start(self.threshold_row, False, False, 0)
 
         self.entries = EditableList(
-            "", "reddit.com  *casino*  nsfw", self.add_entries, self.remove_entry,
+            "", "reddit.com  *casino*  casino", self.add_entries, self.remove_entry,
             lambda: window.import_list(["list", "import", window.selected, self.data["name"]]),
             lambda: window.export_list(["list", "export", window.selected, self.data["name"]]),
             search=True, hidden=True, multi=True, size_key="website list")
@@ -549,13 +559,14 @@ class ListCard(Gtk.Frame):
                                   f"<small>{kind} · {count} {'entry' if count == 1 else 'entries'}</small>")
             for name, check in self.place_checks.items():
                 check.set_active(name in data["where"])
+            ads = "ads" in data["where"]
+            lowered = {e.lower() for e in data["entries"]}
+            for name, check in self.ad_checks.items():
+                check.set_active(name in lowered)
+            self.ad_row.set_visible(ads and bool(self.ad_checks))
             actions = {a["action"]: a for a in data["actions"]}
             for name, check in self.action_checks.items():
                 check.set_active(name in actions)
-            if getattr(self, "actions_summary", None) is not None:
-                titles = [title for name, title in SITE_ACTIONS if name in actions]
-                self.actions_summary.set_text(", ".join(titles) if titles else
-                                              "Nothing yet: it only finds (tick an action under Change actions…)")
             for name, (row, label) in getattr(self, "param_rows", {}).items():
                 row.set_no_show_all(name not in actions)
                 row.set_visible(name in actions)
@@ -577,15 +588,16 @@ class ListCard(Gtk.Frame):
             if self.threshold_row is not None:
                 self.threshold_row.set_no_show_all("text" not in data["where"])
                 self.threshold_row.set_visible("text" in data["where"])
-            self.entries.set_items(data["entries"])
+            groups = {name for name, _t in AD_GROUPS} if ads else set()
+            self.entries.set_items([e for e in data["entries"] if e.lower() not in groups])
             words = "title" in data["where"] or "text" in data["where"]
             if self.test_check is not None:
                 self.test_check.set_active(data.get("test", False))
                 self.test_check.set_no_show_all(not words)
                 self.test_check.set_visible(words)
             self.entries.entry.set_placeholder_text(
-                ("reddit.com  *.xxx  nsfw" if words else "reddit.com  *.xxx  *casino*")
-                if "url" in data["where"] else "nsfw  18+  *porn*")
+                ("reddit.com  *.bet  casino" if words else "reddit.com  *.bet  *casino*")
+                if "url" in data["where"] else "casino  poker  *bet*")
         finally:
             self.filling = False
 
@@ -608,6 +620,13 @@ class ListCard(Gtk.Frame):
         if self.filling or self.window.updating:
             return
         self.window.run(self.command("scope", name, "on" if check.get_active() else "off"),
+                        then=self.window.queued_note)
+
+    def toggle_ad_group(self, check, name):
+        if self.filling or self.window.updating:
+            return
+        stored = next((e for e in self.data["entries"] if e.lower() == name), name)
+        self.window.run(self.command("add" if check.get_active() else "remove", stored),
                         then=self.window.queued_note)
 
     def toggle_action(self, check, name):
@@ -722,19 +741,55 @@ class ListCard(Gtk.Frame):
             self.window.run(self.command("delete"), then=self.window.queued_note)
 
 
-# A sanity bound only: a phrase may have any number of word sets (§4.3).
+# A sanity bound only: a phrase may have any number of term sets (§4.3).
 MAX_WORD_SETS = 100
 
 
-def phrase_text(sets, length=0):
-    """Writes a phrase as it is typed: "[eat, nice] [hello, grandpa] [today]? :3"
-    (like db.Phrase.String). sets is [(terms, necessary)]."""
+DEFAULT_PHRASE_NAME = re.compile(r"^Phrase [0-9]+$")
+
+
+def clean_name(name):
+    """A name as the command keeps it: [ ] : , become spaces (db cleanName)."""
+    return " ".join(re.sub(r"[\[\]:,]", " ", name or "").split())
+
+
+def phrase_text(sets, length=0, name=""):
+    """Writes a phrase as it is typed: "Cars: [Colour: red, blue] [car, bike]
+    [today]? :3" (like db.Phrase.String): names that aren't the defaults
+    (Phrase N, Term set i at place i). sets is [(terms, necessary)] or
+    [(terms, necessary, name)]."""
     parts, necessary = [], 0
-    for terms, needed in sets:
+    for i, word_set in enumerate(sets):
+        terms, needed = word_set[0], word_set[1]
+        set_name = clean_name(word_set[2]) if len(word_set) > 2 else ""
+        label = f"{set_name}: " if set_name and set_name != f"Term set {i + 1}" else ""
         necessary += 1 if needed else 0
-        parts.append("[" + ", ".join(terms) + "]" + ("" if needed else "?"))
+        parts.append("[" + label + ", ".join(terms) + "]" + ("" if needed else "?"))
     text = " ".join(parts)
-    return f"{text} :{length}" if length and length != max(necessary, 2) else text
+    text = f"{text} :{length}" if length and length != max(necessary, 2) else text
+    name = clean_name(name)
+    return f"{name}: {text}" if name and not DEFAULT_PHRASE_NAME.match(name) else text
+
+
+def stored_text(phrase):
+    """A stored phrase (gui-state) written with its names."""
+    return phrase_text([(s.get("terms") or [], s.get("necessary", True), s.get("name", ""))
+                        for s in phrase.get("sets") or []], phrase.get("length") or 0, phrase.get("name", ""))
+
+
+def plain_key(phrase):
+    """A stored phrase's key without its names: what makes it the phrase it is."""
+    return phrase_key(phrase_text([(s.get("terms") or [], s.get("necessary", True))
+                                   for s in phrase.get("sets") or []], phrase.get("length") or 0))
+
+
+def next_phrase_name(phrases):
+    """The first "Phrase N" no phrase has (db DefaultNames)."""
+    names = {p.get("name") for p in phrases}
+    n = 1
+    while f"Phrase {n}" in names:
+        n += 1
+    return f"Phrase {n}"
 
 
 def phrase_key(text):
@@ -756,7 +811,7 @@ def describe_found(found):
 
 
 def word_set_terms(lines):
-    """Terms for one word set from lines (one term each): # comments,
+    """Terms for one term set from lines (one term each): # comments,
     blanks and duplicates dropped; brackets and commas can't be in a term."""
     out = []
     for line in lines:
@@ -769,19 +824,24 @@ def word_set_terms(lines):
 
 
 class PhraseEditor(Gtk.Box):
-    """Builds a phrase inside its set's card (§4.3, not a pop-up): its word
-    sets, each ticked necessary or optional, and the phrase length;
-    get_text() gives the typed form. on_change(text) follows every edit."""
+    """Builds a phrase inside its set's card (§4.3, not a pop-up): its name,
+    its term sets, each named and ticked necessary or optional, and the
+    phrase length; get_text() gives the typed form, get_plain() the phrase
+    without its names. on_change(text) follows every edit."""
 
     def __init__(self, initial=None, on_change=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.on_change = on_change
         self.loading = False
-        self.pack_start(gone(),
-            False, False, 0)
+        name_row = Gtk.Box(spacing=8)
+        name_row.pack_start(Gtk.Label(label="Name:"), False, False, 0)
+        self.name = Gtk.Entry(width_chars=24)
+        self.name.connect("changed", lambda _e: self.changed())
+        name_row.pack_start(self.name, False, False, 0)
+        self.pack_start(name_row, False, False, 0)
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.pack_start(self.rows, False, False, 0)
-        self.add_set = Gtk.Button(label="+ Add word set", halign=Gtk.Align.START)
+        self.add_set = Gtk.Button(label="+ Add term set", halign=Gtk.Align.START)
         self.add_set.connect("clicked", lambda _b: self.add_row())
         set_buttons = Gtk.Box(spacing=6)
         set_buttons.pack_start(self.add_set, False, False, 0)
@@ -797,40 +857,44 @@ class PhraseEditor(Gtk.Box):
         self.pack_start(self.preview, False, False, 0)
         self.load(initial)
 
-    def load(self, initial=None):
-        """Shows a phrase (a phrase set's {"sets", "length"}), or two empty
-        word sets."""
+    def load(self, initial=None, name=""):
+        """Shows a phrase (a phrase set's {"name", "sets", "length"}), or
+        two empty term sets under name."""
         for row in self.rows.get_children():
             self.rows.remove(row)
         sets = (initial or {}).get("sets") or [{"terms": []}, {"terms": []}]
         self.loading = True
+        self.name.set_text((initial or {}).get("name") or name)
         for word_set in sets:
-            self.add_row(word_set.get("terms", []), word_set.get("necessary", True))
+            self.add_row(word_set.get("terms", []), word_set.get("necessary", True), word_set.get("name", ""))
         self.loading = False
         self.last_necessary = self.necessary()
         self.length.set_range(2, max(len(sets), 2))
         self.length.set_value((initial or {}).get("length") or max(self.last_necessary, 2))
         self.changed()
 
-    def add_row(self, terms=(), necessary=True):
+    def add_row(self, terms=(), necessary=True, name=""):
         row = Gtk.Box(spacing=8)
-        entry = Gtk.Entry(hexpand=True, placeholder_text="eat, nice", text=", ".join(terms))
+        set_name = Gtk.Entry(width_chars=14, text=name or f"Term set {len(self.rows.get_children()) + 1}")
+        set_name.connect("changed", lambda _e: self.changed())
+        row.pack_start(set_name, False, False, 0)
+        entry = Gtk.Entry(hexpand=True, placeholder_text="red, blue", text=", ".join(terms))
         check = Gtk.CheckButton(label="Necessary", active=necessary)
         remove = Gtk.Button.new_from_icon_name("list-remove-symbolic", Gtk.IconSize.BUTTON)
-        remove.set_tooltip_text("Remove this word set")
+        remove.set_tooltip_text("Remove this term set")
         remove.connect("clicked", lambda _b: (self.rows.remove(row), self.changed()))
         entry.connect("changed", lambda _e: self.changed())
         check.connect("toggled", lambda _c: self.changed())
         row.pack_start(entry, True, True, 0)
         row.pack_start(check, False, False, 0)
         row.pack_start(remove, False, False, 0)
-        row.entry, row.check, row.remove = entry, check, remove
+        row.entry, row.check, row.remove, row.name = entry, check, remove, set_name
         self.rows.pack_start(row, False, False, 0)
         row.show_all()
         self.changed()
 
     def add_imported(self, terms):
-        """Fills the first empty word set with terms, or adds a new one."""
+        """Fills the first empty term set with terms, or adds a new one."""
         terms = [t for t in (terms or []) if t]
         if not terms:
             return
@@ -842,20 +906,28 @@ class PhraseEditor(Gtk.Box):
             self.add_row(terms)
 
     def word_sets(self):
+        """[(terms, necessary, name)] as typed."""
         out = []
         for i, row in enumerate(self.rows.get_children()):
             terms = [" ".join(t.split()) for t in row.entry.get_text().replace("[", " ").replace("]", " ").split(",")]
-            out.append(([t for t in terms if t.strip("*- ")], row.check.get_active()))
+            out.append(([t for t in terms if t.strip("*- ")], row.check.get_active(), row.name.get_text()))
         return out
 
     def necessary(self):
-        return sum(1 for _t, needed in self.word_sets() if needed)
+        return sum(1 for word_set in self.word_sets() if word_set[1])
 
     def get_text(self):
         sets = self.word_sets()
-        if len(sets) < 2 or any(not terms for terms, _n in sets):
+        if len(sets) < 2 or any(not word_set[0] for word_set in sets):
             return ""
-        return phrase_text(sets, self.length.get_value_as_int())
+        return phrase_text(sets, self.length.get_value_as_int(), self.name.get_text())
+
+    def get_plain(self):
+        """The phrase without its names: what makes it the phrase it is."""
+        sets = self.word_sets()
+        if len(sets) < 2 or any(not word_set[0] for word_set in sets):
+            return ""
+        return phrase_text([w[:2] for w in sets], self.length.get_value_as_int())
 
     def changed(self):
         if not hasattr(self, "length") or self.loading:
@@ -863,7 +935,7 @@ class PhraseEditor(Gtk.Box):
         rows = self.rows.get_children()
         for row in rows:
             show_if(row.remove, len(rows) > 2)
-        # The length follows the necessary word sets until it is set apart.
+        # The length follows the necessary term sets until it is set apart.
         low, high = max(self.necessary(), 2), max(len(rows), 2)
         follow = self.length.get_value_as_int() == max(getattr(self, "last_necessary", low), 2)
         self.last_necessary = low
@@ -873,9 +945,9 @@ class PhraseEditor(Gtk.Box):
         show_if(self.add_set, len(rows) < MAX_WORD_SETS)
         text = self.get_text()
         sets = self.word_sets()
-        self.preview.set_text(f"Phrase: {text}" if text else
-                              "A phrase needs at least two word sets." if len(sets) < 2 else
-                              "Every word set needs at least one term.")
+        self.preview.set_text(f"Phrase: {self.get_plain()}" if text else
+                              "A phrase needs at least two term sets." if len(sets) < 2 else
+                              "Every term set needs at least one term.")
         if self.on_change:
             self.on_change(text)
 
@@ -911,7 +983,6 @@ class PhraseSetCard(ListCard):
             check.connect("toggled", self.toggle_place, name)
             self.place_checks[name] = check
             places.pack_start(check, False, False, 0)
-        box.pack_start(places, False, False, 0)
 
         self.test_check = Gtk.CheckButton(
             label="Test mode: show what it finds in pages instead of acting",
@@ -919,15 +990,10 @@ class PhraseSetCard(ListCard):
         self.test_check.connect("toggled", self.toggle_test)
         box.pack_start(self.test_check, False, False, 0)
 
-        # What it does in a line; every action behind Change actions… (as
-        # a list's card).
-        does = Gtk.Box(spacing=8)
-        does.pack_start(Gtk.Label(label="Does:", valign=Gtk.Align.START), False, False, 0)
-        self.actions_summary = Gtk.Label(xalign=0, wrap=True, valign=Gtk.Align.START)
-        does.pack_start(self.actions_summary, True, True, 0)
-        self.actions_toggle = Gtk.ToggleButton(label="Change actions…", valign=Gtk.Align.START)
-        does.pack_start(self.actions_toggle, False, False, 0)
-        box.pack_start(does, False, False, 0)
+        # Where it looks and every action behind one Actions button (as a
+        # list's card).
+        self.actions_toggle = Gtk.ToggleButton(label="Actions", halign=Gtk.Align.START)
+        box.pack_start(self.actions_toggle, False, False, 0)
         actions = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5,
                               column_spacing=12, row_spacing=2)
         self.action_checks, self.spins = {}, {}
@@ -936,8 +1002,11 @@ class PhraseSetCard(ListCard):
             check.connect("toggled", self.toggle_action, name)
             self.action_checks[name] = check
             actions.add(check)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        inner.pack_start(places, False, False, 0)
+        inner.pack_start(actions, False, False, 0)
         self.actions_revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
-        self.actions_revealer.add(actions)
+        self.actions_revealer.add(inner)
         self.actions_toggle.connect("toggled", lambda t: self.actions_revealer.set_reveal_child(t.get_active()))
         box.pack_start(self.actions_revealer, False, False, 0)
         self.param_rows = {}
@@ -1010,10 +1079,6 @@ class PhraseSetCard(ListCard):
                 check.set_active(name in data["where"])
             self.test_check.set_active(data.get("test", False))
             actions = {a["action"]: a for a in data["actions"]}
-            if getattr(self, "actions_summary", None) is not None:
-                titles = [title for name, title in SITE_ACTIONS if name in actions]
-                self.actions_summary.set_text(", ".join(titles) if titles else
-                                              "Nothing yet: it only finds (tick an action under Change actions…)")
             for name, check in self.action_checks.items():
                 check.set_active(name in actions)
             for name, (row, label) in self.param_rows.items():
@@ -1028,7 +1093,8 @@ class PhraseSetCard(ListCard):
                 for widget in (label, distinct):
                     widget.set_no_show_all(name not in actions)
                     widget.set_visible(name in actions)
-            self.entries.set_items([p["text"] for p in data["phrases"]])
+            # Owner 2026-12-15: the set lists its phrases by name.
+            self.entries.set_items([p.get("name") or p["text"] for p in data["phrases"]])
             # A saved change replaced the phrase being edited: keep editing
             # the new one, never fall back to adding a copy. The editor's
             # work is never thrown away here: a phrase that is gone (deleted
@@ -1036,13 +1102,13 @@ class PhraseSetCard(ListCard):
             self.saving = False
             if getattr(self, "editing", None) is None and getattr(self, "saved_as", None):
                 # A new phrase was added: it is now the one being edited.
-                added = next((p for p in data["phrases"] if phrase_key(p["text"]) == self.saved_as), None)
+                added = next((p for p in data["phrases"] if plain_key(p) == self.saved_as), None)
                 if added is not None:
                     self.editing = added
                     self.show_mode()
             elif getattr(self, "editing", None) is not None:
-                texts = {phrase_key(p["text"]): p for p in data["phrases"]}
-                current = texts.get(getattr(self, "saved_as", None)) or texts.get(phrase_key(self.editing["text"]))
+                texts = {plain_key(p): p for p in data["phrases"]}
+                current = texts.get(getattr(self, "saved_as", None)) or texts.get(plain_key(self.editing))
                 if current is None:
                     self.editing, self.saved_as = None, None
                     self.show_mode()
@@ -1067,13 +1133,21 @@ class PhraseSetCard(ListCard):
         phrase, or a new one with any term typed."""
         if self.editing is not None:
             return False  # a change is kept until Save edits
-        return any(terms for terms, _n in self.editor.word_sets())
+        return any(word_set[0] for word_set in self.editor.word_sets())
+
+    def phrase_named(self, value):
+        """The phrase a row of the list stands for (its name, or its text)."""
+        return next((p for p in self.data["phrases"] if (p.get("name") or p["text"]) == value), None)
+
+    def remove_entry(self, value, _num):
+        phrase = self.phrase_named(value)
+        self.window.run(self.command("remove", phrase["text"] if phrase else value), then=self.window.queued_note)
 
     def edit_phrase(self, text, ask=True):
         """Loads a phrase (text) into the editor to change it, or empties the
         editor for a new one (None). Unsaved work is dropped only after
         asking."""
-        old = next((p for p in self.data["phrases"] if p["text"] == text), None) if text else None
+        old = (self.phrase_named(text) or next((p for p in self.data["phrases"] if p["text"] == text), None)) if text else None
         if text and old is None:
             return
         if ask and self.unsaved() and not self.window.confirm(
@@ -1083,7 +1157,7 @@ class PhraseSetCard(ListCard):
             return
         self.editing, self.saved_as = old, None
         self.show_mode()
-        self.editor.load(old)
+        self.editor.load(old, next_phrase_name(self.data["phrases"]))
 
     def show_mode(self):
         old = self.editing
@@ -1098,14 +1172,15 @@ class PhraseSetCard(ListCard):
         if not hasattr(self, "save_phrase"):
             return
         old = self.editing
-        known = old is None and phrase_key(text) in {phrase_key(p["text"]) for p in self.data["phrases"]}
+        plain = self.editor.get_plain()
+        known = old is None and phrase_key(plain) in {plain_key(p) for p in self.data["phrases"]}
         self.save_phrase.set_visible(old is None and bool(text) and not known and not self.saving)
         if old is None or self.filling:
             return
         key = ("phrase", self.data["name"], old["text"])
-        if text and phrase_key(text) != phrase_key(old["text"]):
-            def change(old_text=old["text"], new=text):
-                self.saved_as = phrase_key(new)
+        if text and phrase_key(text) != phrase_key(stored_text(old)):
+            def change(old_text=old["text"], new=text, new_plain=plain):
+                self.saved_as = phrase_key(new_plain)
                 return [self.command("change", old_text, new)]
             self.window.form_edit(key, change)
         else:
@@ -1122,7 +1197,7 @@ class PhraseSetCard(ListCard):
             return
         self.saving = True
         self.save_phrase.set_visible(False)
-        self.saved_as = phrase_key(new)
+        self.saved_as = phrase_key(self.editor.get_plain())
         self.add_entries([new])
 
     def remove_loaded(self):
@@ -1139,7 +1214,7 @@ class PhraseSetCard(ListCard):
             # A periodic refresh may have read the set without it first:
             # the editor then already holds it as a new phrase.
             if self.editing is old or (self.editing is None and
-                                       phrase_key(self.editor.get_text()) == phrase_key(old["text"])):
+                                       phrase_key(self.editor.get_plain()) == plain_key(old)):
                 self.edit_phrase(None, ask=False)
         self.window.run(self.command("remove", old["text"]), then=gone)
 

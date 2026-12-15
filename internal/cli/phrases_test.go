@@ -24,31 +24,31 @@ func phraseSet(t *testing.T, d *db.DB, block, name string) db.PhraseSet {
 func TestPhraseSetCommands(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
-	mustRun(t, "phrase-set", "create", "b", "Grandpa")
-	if err := runCLI(t, "phrase-set", "create", "b", "grandpa"); err == nil {
+	mustRun(t, "phrase-set", "create", "b", "Boat")
+	if err := runCLI(t, "phrase-set", "create", "b", "boat"); err == nil {
 		t.Error("two phrase sets got the same name")
 	}
-	s := phraseSet(t, d, "b", "Grandpa")
+	s := phraseSet(t, d, "b", "Boat")
 	if s.Where != (db.Where{Text: true}) || len(s.Actions) != 1 || s.Actions[0].Name != db.ActionBlock || s.Actions[0].Distinct != 1 {
 		t.Errorf("a new phrase set = %+v; want text, block at 1", s)
 	}
-	mustRun(t, "phrase-set", "add", "b", "Grandpa", "[Eat, nice] [hello, grandpa]", "[long cat, neko] [running, sitting] [fast]? :3")
+	mustRun(t, "phrase-set", "add", "b", "Boat", "[Paint, bright] [wooden, boat]", "[long cat, neko] [running, sitting] [fast]? :3")
 	// Adding the same phrase again changes nothing; a bad one adds nothing.
-	mustRun(t, "phrase-set", "add", "b", "Grandpa", "[eat, nice]  [hello, grandpa]")
-	if err := runCLI(t, "phrase-set", "add", "b", "Grandpa", "[red] [car]", "eat grandpa"); err == nil {
+	mustRun(t, "phrase-set", "add", "b", "Boat", "[paint, bright]  [wooden, boat]")
+	if err := runCLI(t, "phrase-set", "add", "b", "Boat", "[red] [car]", "paint boat"); err == nil {
 		t.Error("a phrase without brackets was accepted")
 	}
-	s = phraseSet(t, d, "b", "Grandpa")
+	s = phraseSet(t, d, "b", "Boat")
 	got := []string{}
 	for _, p := range s.Phrases {
 		got = append(got, p.String())
 	}
-	if strings.Join(got, " | ") != "[eat, nice] [hello, grandpa] | [long cat, neko] [running, sitting] [fast]? :3" {
+	if strings.Join(got, " | ") != "[paint, bright] [wooden, boat] | [long cat, neko] [running, sitting] [fast]? :3" {
 		t.Errorf("phrases = %q", got)
 	}
 
-	out, err := captureStdout(func() error { return runCLI(t, "phrase-set", "show", "b", "Grandpa") })
-	if err != nil || !strings.Contains(out, "  [eat, nice] [hello, grandpa]\n") || !strings.Contains(out, "block (1)") {
+	out, err := captureStdout(func() error { return runCLI(t, "phrase-set", "show", "b", "Boat") })
+	if err != nil || !strings.Contains(out, "  [paint, bright] [wooden, boat]\n") || !strings.Contains(out, "block (1)") {
 		t.Errorf("show = %q, %v", out, err)
 	}
 	if err := runCLI(t, "phrase-set", "show", "b", "nothere"); err == nil {
@@ -56,21 +56,21 @@ func TestPhraseSetCommands(t *testing.T) {
 	}
 
 	// Removing checks every phrase first: nothing goes if one is missing.
-	if err := runCLI(t, "phrase-set", "remove", "b", "Grandpa", "[eat, nice] [hello, grandpa]", "[x] [y]"); err == nil {
+	if err := runCLI(t, "phrase-set", "remove", "b", "Boat", "[paint, bright] [wooden, boat]", "[x] [y]"); err == nil {
 		t.Error("removing a missing phrase succeeded")
 	}
-	if n := len(phraseSet(t, d, "b", "Grandpa").Phrases); n != 2 {
+	if n := len(phraseSet(t, d, "b", "Boat").Phrases); n != 2 {
 		t.Errorf("a failed remove left %d phrases", n)
 	}
-	mustRun(t, "phrase-set", "remove", "b", "Grandpa", "[Eat, nice] [hello, grandpa]")
+	mustRun(t, "phrase-set", "remove", "b", "Boat", "[Paint, bright] [wooden, boat]")
 
-	mustRun(t, "phrase-set", "scope", "b", "Grandpa", "url", "on")
-	mustRun(t, "phrase-set", "scope", "b", "Grandpa", "text", "off")
-	if err := runCLI(t, "phrase-set", "scope", "b", "Grandpa", "url", "off"); err == nil {
+	mustRun(t, "phrase-set", "scope", "b", "Boat", "url", "on")
+	mustRun(t, "phrase-set", "scope", "b", "Boat", "text", "off")
+	if err := runCLI(t, "phrase-set", "scope", "b", "Boat", "url", "off"); err == nil {
 		t.Error("a phrase set was left looking nowhere")
 	}
-	mustRun(t, "phrase-set", "test", "b", "Grandpa", "on")
-	mustRun(t, "phrase-set", "rename", "b", "Grandpa", "Cats")
+	mustRun(t, "phrase-set", "test", "b", "Boat", "on")
+	mustRun(t, "phrase-set", "rename", "b", "Boat", "Cats")
 	if s := phraseSet(t, d, "b", "Cats"); s.Where != (db.Where{URL: true}) || !s.Test || len(s.Phrases) != 1 {
 		t.Errorf("after edits: %+v", s)
 	}
@@ -80,19 +80,19 @@ func TestPhraseSetCommands(t *testing.T) {
 	}
 }
 
-// R-PHRASE-1: a phrase has at least two word sets, each freely necessary or
+// R-PHRASE-1: a phrase has at least two term sets, each freely necessary or
 // optional (none necessary allowed); the length is at least 2.
 func TestRPhrase1(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "phrase-set", "create", "b", "P")
-	if err := runCLI(t, "phrase-set", "add", "b", "P", "[eat, nice]"); err == nil {
-		t.Error("a phrase of one word set was accepted")
+	if err := runCLI(t, "phrase-set", "add", "b", "P", "[paint, bright]"); err == nil {
+		t.Error("a phrase of one term set was accepted")
 	}
 	mustRun(t, "phrase-set", "add", "b", "P", "[a] [b]? [c]?")
 	p := phraseSet(t, d, "b", "P").Phrases[0]
 	if !p.Sets[0].Necessary || p.Sets[1].Necessary || p.Sets[2].Necessary {
-		t.Errorf("word sets = %+v; want only the first necessary", p.Sets)
+		t.Errorf("term sets = %+v; want only the first necessary", p.Sets)
 	}
 	mustRun(t, "phrase-set", "add", "b", "P", "[x]? [y]? [z]?")
 	if q := phraseSet(t, d, "b", "P").Phrases[1]; q.Necessary() != 0 || q.String() != "[x]? [y]? [z]?" {
@@ -103,14 +103,14 @@ func TestRPhrase1(t *testing.T) {
 	}
 	// R-PHRASE-2: the length is from the necessary sets to all of them.
 	if err := runCLI(t, "phrase-set", "add", "b", "P", "[a] [b] [c]? :4"); err == nil {
-		t.Error("a length beyond the word sets was accepted")
+		t.Error("a length beyond the term sets was accepted")
 	}
 	if err := runCLI(t, "phrase-set", "add", "b", "P", "[a] [b] [c] :2"); err == nil {
-		t.Error("a length below the necessary word sets was accepted")
+		t.Error("a length below the necessary term sets was accepted")
 	}
 }
 
-// R-PHRASE-8: a bridge needs both ends, each in another word set, and a
+// R-PHRASE-8: a bridge needs both ends, each in another term set, and a
 // phrase with a one-ended bridge is refused when entered.
 func TestRPhrase8(t *testing.T) {
 	d := testDB(t)
@@ -119,7 +119,7 @@ func TestRPhrase8(t *testing.T) {
 	refused := []string{
 		"[-gorilla, cat] [jumping, river]", // SPEC's example: no big-
 		"[big-, strong] [cat, river]",      // no -gorilla
-		"[big-, -gorilla] [cat]",           // both ends in one word set
+		"[big-, -gorilla] [cat]",           // both ends in one term set
 		"[-strong-] [big] [cat]",           // a middle link without ends
 		"[big-] [-strong-]",                // a middle link needs three sets
 		"[big-, -gorilla] [-strong-] [x]",  // the ends share a set
@@ -150,7 +150,7 @@ func TestRPhrase9(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "phrase-set", "create", "b", "P", "--title", "--text")
-	mustRun(t, "phrase-set", "add", "b", "P", "[eat] [grandpa]", "[long cat] [running]", "[red] [car]")
+	mustRun(t, "phrase-set", "add", "b", "P", "[paint] [boat]", "[long cat] [running]", "[red] [car]")
 	mustRun(t, "phrase-set", "action", "b", "P", "Greyscale", "on")
 	mustRun(t, "phrase-set", "threshold", "b", "P", "block", "3")
 	s := phraseSet(t, d, "b", "P")
@@ -219,7 +219,7 @@ func TestPhraseSetGating(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "phrase-set", "create", "b", "P")
-	mustRun(t, "phrase-set", "add", "b", "P", "[eat] [grandpa]")
+	mustRun(t, "phrase-set", "add", "b", "P", "[paint] [boat]")
 	mustRun(t, "phrase-set", "action", "b", "P", "greyscale", "on")
 	mustRun(t, "phrase-set", "threshold", "b", "P", "block", "3")
 	mustRun(t, "phrase-set", "test", "b", "P", "on")
@@ -241,7 +241,7 @@ func TestPhraseSetGating(t *testing.T) {
 		}
 	}
 	refused := [][]string{
-		{"phrase-set", "remove", "b", "P", "[eat] [grandpa]"},
+		{"phrase-set", "remove", "b", "P", "[paint] [boat]"},
 		{"phrase-set", "scope", "b", "P", "text", "off"},
 		{"phrase-set", "action", "b", "P", "greyscale", "off"},
 		{"phrase-set", "threshold", "b", "P", "block", "3"},
@@ -285,12 +285,12 @@ func TestPhraseSetSettle(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustRun(t, "phrase-set", "create", "b", "P")
-	mustRun(t, "phrase-set", "add", "b", "P", "[eat] [grandpa]")
+	mustRun(t, "phrase-set", "add", "b", "P", "[paint] [boat]")
 	mustRun(t, "start", "b")
 	if on, _ := d.IsBlockActive("b"); !on {
 		t.Fatal("a block with only a phrase set didn't start")
 	}
-	mustRun(t, "phrase-set", "remove", "b", "P", "[eat] [grandpa]")
+	mustRun(t, "phrase-set", "remove", "b", "P", "[paint] [boat]")
 	if on, _ := d.IsBlockActive("b"); on {
 		t.Error("a block with nothing left to enforce stayed on")
 	}
@@ -301,12 +301,12 @@ func TestPhraseSetSettle(t *testing.T) {
 func TestRPhrase10(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
-	mustRun(t, "phrase-set", "create", "b", "Grandpa", "--url", "--text")
-	mustRun(t, "phrase-set", "add", "b", "Grandpa", "[eat, nice] [hello, grandpa]", "[big-] [-gorilla] [x]? :3")
-	mustRun(t, "phrase-set", "action", "b", "Grandpa", "greyscale", "on")
-	mustRun(t, "phrase-set", "threshold", "b", "Grandpa", "block", "2")
-	mustRun(t, "phrase-set", "test", "b", "Grandpa", "on")
-	want := phraseSet(t, d, "b", "Grandpa")
+	mustRun(t, "phrase-set", "create", "b", "Boat", "--url", "--text")
+	mustRun(t, "phrase-set", "add", "b", "Boat", "[paint, bright] [wooden, boat]", "[big-] [-gorilla] [x]? :3")
+	mustRun(t, "phrase-set", "action", "b", "Boat", "greyscale", "on")
+	mustRun(t, "phrase-set", "threshold", "b", "Boat", "block", "2")
+	mustRun(t, "phrase-set", "test", "b", "Boat", "on")
+	want := phraseSet(t, d, "b", "Boat")
 	same := func(what string, got db.PhraseSet) {
 		t.Helper()
 		got.ID = want.ID
@@ -319,14 +319,14 @@ func TestRPhrase10(t *testing.T) {
 	// Block export and import.
 	file := filepath.Join(dir, "b.json")
 	out := strings.Replace(capture(t, "block", "export", "b"), `"name": "b"`, `"name": "copy"`, 1)
-	if !strings.Contains(out, `"[eat, nice] [hello, grandpa]"`) {
+	if !strings.Contains(out, `"[paint, bright] [wooden, boat]"`) {
 		t.Errorf("phrases aren't written as typed: %s", out)
 	}
 	if err := os.WriteFile(file, []byte(out), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	mustRun(t, "block", "import", file)
-	same("block import", phraseSet(t, d, "copy", "Grandpa"))
+	same("block import", phraseSet(t, d, "copy", "Boat"))
 	// A file with a one-ended bridge is refused before anything is written.
 	bad := strings.Replace(strings.Replace(out, `"name": "copy"`, `"name": "bad"`, 1), "[big-] [-gorilla]", "[big] [-gorilla]", 1)
 	if err := os.WriteFile(file, []byte(bad), 0o600); err != nil {
@@ -353,7 +353,7 @@ func TestRPhrase10(t *testing.T) {
 	}
 	defer fresh.Close()
 	capture(t, "project", "import", project)
-	same("project import", phraseSet(t, fresh, "b", "Grandpa"))
+	same("project import", phraseSet(t, fresh, "b", "Boat"))
 	if c, err := fresh.GetCluster("Cats"); err != nil || !c.Phrases || c.Where != (db.Where{Title: true}) ||
 		strings.Join(c.Entries, "|") != "[long cat, neko] [running, sitting]" {
 		t.Errorf("phrase set preset after project import: %+v, %v", c, err)
@@ -361,7 +361,7 @@ func TestRPhrase10(t *testing.T) {
 
 	// .txt: one phrase per line, read back into another set.
 	txt := filepath.Join(dir, "phrases.txt")
-	if err := os.WriteFile(txt, []byte(capture(t, "phrase-set", "export", "b", "Grandpa")), 0o600); err != nil {
+	if err := os.WriteFile(txt, []byte(capture(t, "phrase-set", "export", "b", "Boat")), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	mustRun(t, "phrase-set", "create", "b", "Again")
@@ -371,7 +371,7 @@ func TestRPhrase10(t *testing.T) {
 	}
 
 	// Clusters: save a phrase set, copy it as a new set or into one.
-	mustRun(t, "cluster", "save", "b", "Grandpa", "Saved")
+	mustRun(t, "cluster", "save", "b", "Boat", "Saved")
 	if c, _ := fresh.GetCluster("Saved"); !c.Phrases || c.Where != want.Where || len(c.Entries) != 2 {
 		t.Errorf("saved list preset: %+v", c)
 	}
@@ -407,7 +407,7 @@ func TestRPhrase10(t *testing.T) {
 		mustRun(t, "record", "stop", "--discard")
 		t.Error("recording into a phrase set preset started")
 	}
-	if err := runCLI(t, "record", "start", "b", "Grandpa"); err == nil {
+	if err := runCLI(t, "record", "start", "b", "Boat"); err == nil {
 		mustRun(t, "record", "stop", "--discard")
 		t.Error("recording into a phrase set started")
 	}
@@ -422,7 +422,7 @@ func TestRPhrase6(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "list", "create", "b", "Url words", "--url", "--terms")
-	mustRun(t, "list", "add", "b", "Url words", "porn", "long cat", "*casino*")
+	mustRun(t, "list", "add", "b", "Url words", "dice", "long cat", "*casino*")
 	if err := runCLI(t, "list", "add", "b", "Url words", "***"); err == nil {
 		t.Error("an entry of only wildcards was accepted")
 	}
@@ -445,7 +445,7 @@ func TestRPhrase6(t *testing.T) {
 			rule = &rules.Lists[i]
 		}
 	}
-	if rule == nil || strings.Join(rule.URL, "|") != "*casino*" || strings.Join(rule.URLTerms, "|") != "porn|long cat" ||
+	if rule == nil || strings.Join(rule.URL, "|") != "*casino*" || strings.Join(rule.URLTerms, "|") != "dice|long cat" ||
 		strings.Join(rule.Except.URLTerms, "|") != "lecture" || strings.Join(rule.Except.Title, "|") != "lecture" {
 		t.Errorf("rule = %+v", rule)
 	}
@@ -465,7 +465,7 @@ func TestRPhrase6(t *testing.T) {
 	active, _ = d.GetActiveBlocks()
 	hosts, _, policy = enforce.Inputs(active)
 	if strings.Join(hosts, "|") != "reddit.com" || strings.Join(policy.BlockPatterns, "|") != "*casino*" ||
-		strings.Contains(strings.Join(policy.BlockDomains, "|"), "porn") {
+		strings.Contains(strings.Join(policy.BlockDomains, "|"), "dice") {
 		t.Errorf("hosts %q, policy %+v; want reddit.com, and *casino* in the policy", hosts, policy)
 	}
 
@@ -509,7 +509,7 @@ func TestOldTypedFilesImport(t *testing.T) {
 	if err := os.WriteFile(block, []byte(`{"name": "old", "apps": [], "lists": [
 		{"name": "Blocked", "kind": "blacklist", "type": "address", "where": ["url"], "actions": [{"action": "block", "distinct": 1, "hits": 1}], "entries": ["reddit.com", "*casino*"]},
 		{"name": "Blocked terms", "kind": "blacklist", "type": "term", "where": ["title", "text"], "actions": [{"action": "block", "distinct": 1, "hits": 1}], "entries": ["reddit.com", "*casino*"]},
-		{"name": "Url words", "kind": "blacklist", "type": "term", "where": ["url"], "actions": [{"action": "block", "distinct": 1, "hits": 1}], "entries": ["porn"]},
+		{"name": "Url words", "kind": "blacklist", "type": "term", "where": ["url"], "actions": [{"action": "block", "distinct": 1, "hits": 1}], "entries": ["dice"]},
 		{"name": "Exceptions", "kind": "exceptions", "type": "address", "where": ["url"], "entries": ["file://*"]}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -531,7 +531,7 @@ func TestOldTypedFilesImport(t *testing.T) {
 		}
 	}
 	cluster := filepath.Join(dir, "words.txt")
-	if err := os.WriteFile(cluster, []byte("# kc9k rendered term list preset, looks at: url\nporn\nlong cat\n"), 0o600); err != nil {
+	if err := os.WriteFile(cluster, []byte("# kc9k rendered term list preset, looks at: url\ndice\nlong cat\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	mustRun(t, "cluster", "import", "words", cluster)
@@ -546,7 +546,7 @@ func TestPhraseChange(t *testing.T) {
 	d := testDB(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "phrase-set", "create", "b", "P", "--text")
-	mustRun(t, "phrase-set", "add", "b", "P", "[eat, nice] [hello, grandpa]")
+	mustRun(t, "phrase-set", "add", "b", "P", "[paint, bright] [wooden, boat]")
 	phrases := func() []string {
 		s, err := d.FindPhraseSet("b", "P")
 		if err != nil {
@@ -559,29 +559,29 @@ func TestPhraseChange(t *testing.T) {
 		return out
 	}
 	// Only letter case or spacing: unchanged, not removed.
-	mustRun(t, "phrase-set", "change", "b", "P", "[eat, nice] [hello, grandpa]", "[Eat,  nice] [hello, Grandpa]")
-	if got := phrases(); len(got) != 1 || got[0] != "[eat, nice] [hello, grandpa]" {
+	mustRun(t, "phrase-set", "change", "b", "P", "[paint, bright] [wooden, boat]", "[Paint,  bright] [wooden, Boat]")
+	if got := phrases(); len(got) != 1 || got[0] != "[paint, bright] [wooden, boat]" {
 		t.Fatalf("a case-only change: %v", got)
 	}
 	mustRun(t, "phrase-set", "add", "b", "P", "[second] [one]")
-	mustRun(t, "phrase-set", "change", "b", "P", "[eat, nice] [hello, grandpa]", "[eat] [grandpa] [now]?")
-	if got := phrases(); len(got) != 2 || got[0] != "[eat] [grandpa] [now]?" {
+	mustRun(t, "phrase-set", "change", "b", "P", "[paint, bright] [wooden, boat]", "[paint] [boat] [now]?")
+	if got := phrases(); len(got) != 2 || got[0] != "[paint] [boat] [now]?" {
 		t.Fatalf("after a change (in place, first): %v", got)
 	}
 	// Changed into one the set has: the old one just goes.
-	mustRun(t, "phrase-set", "change", "b", "P", "[second] [one]", "[eat] [grandpa] [now]?")
-	if got := phrases(); len(got) != 1 || got[0] != "[eat] [grandpa] [now]?" {
+	mustRun(t, "phrase-set", "change", "b", "P", "[second] [one]", "[paint] [boat] [now]?")
+	if got := phrases(); len(got) != 1 || got[0] != "[paint] [boat] [now]?" {
 		t.Fatalf("after a change into an existing phrase: %v", got)
 	}
 	// The old phrase written with its default length still matches.
-	mustRun(t, "phrase-set", "change", "b", "P", "[eat] [grandpa] [now]? :2", "[eat] [grandpa] [now]? :3")
-	if got := phrases(); len(got) != 1 || got[0] != "[eat] [grandpa] [now]? :3" {
+	mustRun(t, "phrase-set", "change", "b", "P", "[paint] [boat] [now]? :2", "[paint] [boat] [now]? :3")
+	if got := phrases(); len(got) != 1 || got[0] != "[paint] [boat] [now]? :3" {
 		t.Fatalf("after a length change: %v", got)
 	}
 	for _, bad := range [][]string{
 		{"[not] [there]", "[a] [b]"},                    // no such phrase
-		{"[eat] [grandpa] [now]? :3", "[-gorilla] [x]"}, // a one-ended bridge
-		{"[eat] [grandpa] [now]? :3", "eat grandpa"},    // not a phrase
+		{"[paint] [boat] [now]? :3", "[-gorilla] [x]"}, // a one-ended bridge
+		{"[paint] [boat] [now]? :3", "paint boat"},    // not a phrase
 	} {
 		if err := runCLI(t, "phrase-set", "change", "b", "P", bad[0], bad[1]); err == nil {
 			t.Errorf("change %q -> %q was accepted", bad[0], bad[1])
@@ -596,16 +596,21 @@ func TestPhraseChange(t *testing.T) {
 	if err := d.ActivateBlock("b", true, 0, 0, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := runCLI(t, "phrase-set", "change", "b", "P", "[eat] [grandpa] [now]? :3", "[eat] [grandma]"); err == nil {
+	if err := runCLI(t, "phrase-set", "change", "b", "P", "[paint] [boat] [now]? :3", "[paint] [canoe]"); err == nil {
 		t.Error("a weakening change on a locked block was taken")
 	}
-	if got := phrases(); len(got) != 1 || got[0] != "[eat] [grandpa] [now]? :3" {
+	if got := phrases(); len(got) != 1 || got[0] != "[paint] [boat] [now]? :3" {
 		t.Errorf("locked: the set changed: %v", got)
+	}
+	// Owner 2026-12-15: names are labels: a rename is taken, even locked.
+	mustRun(t, "phrase-set", "change", "b", "P", "[paint] [boat] [now]? :3", "Boats: [Colour: paint] [boat] [now]? :3")
+	if got := phrases(); len(got) != 1 || got[0] != "Boats: [Colour: paint] [boat] [now]? :3" {
+		t.Errorf("locked: a rename: %v", got)
 	}
 	if err := d.DeactivateBlock("b"); err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, "phrase-set", "remove", "b", "P", "[eat] [grandpa] [now]? :3")
+	mustRun(t, "phrase-set", "remove", "b", "P", "[paint] [boat] [now]? :3")
 	if got := phrases(); len(got) != 0 {
 		t.Errorf("after removing it: %v", got)
 	}
@@ -651,7 +656,7 @@ func TestPhraseSetChange(t *testing.T) {
 	mustRun(t, "phrase-set", "create", "b", "P")
 	seven := "[a, b] [c, d] [e] [f] [g]? [h] [i]"
 	mustRun(t, "phrase-set", "add", "b", "P", "[x] [y]", seven, "[z] [w]")
-	// Copy one word set's terms into another.
+	// Copy one term set's terms into another.
 	copied := "[a, b] [c, d, a, b] [e] [f] [g]? [h] [i]"
 	mustRun(t, "phrase-set", "change", "b", "P", seven, "[A, B] [c, d, a, b] [e] [f] [g]? [h] [i]")
 	texts := func() string {
@@ -722,5 +727,28 @@ func TestPhraseSetOldStoredForm(t *testing.T) {
 	}
 	if strings.Join(got, " | ") != "[a, b, c, d, e, f] [d, e, f]" {
 		t.Errorf("phrases = %q", got)
+	}
+}
+
+// Owner 2026-12-15: the GUI makes blocks, lists and phrase sets with no
+// action ticked (--no-action); the command line keeps blocking by default.
+func TestCreateWithNoAction(t *testing.T) {
+	d := testDB(t)
+	mustRun(t, "block", "create", "b", "--no-action")
+	mustRun(t, "list", "create", "b", "More", "--no-action")
+	mustRun(t, "list", "create", "b", "Plain")
+	mustRun(t, "phrase-set", "create", "b", "--no-action")
+	detail, err := d.GetBlock("b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range detail.Lists.Blacklists() {
+		if want := l.Name == "Plain"; (len(l.Actions) > 0) != want {
+			t.Errorf("%s: actions %v", l.Name, l.Actions)
+		}
+	}
+	sets, err := d.PhraseSets("b")
+	if err != nil || len(sets) != 1 || len(sets[0].Actions) != 0 || sets[0].Name != "Phrase set 1" {
+		t.Errorf("phrase set: %+v %v", sets, err)
 	}
 }

@@ -1,6 +1,6 @@
 // entryfile.go — reading files to import (§4.3): one entry per line, #
 // comments. KC9K tells the layouts apart itself (owner, 2026-11-16: one
-// Import button): phrases ("[eat, nice] [hello, grandpa]"), rendered terms,
+// Import button): phrases ("[red, blue] [car, bike]"), rendered terms,
 // and sites, also from the classic block-list layouts: hosts files
 // ("0.0.0.0 example.com") and adblock rules ("||example.com^").
 package cli

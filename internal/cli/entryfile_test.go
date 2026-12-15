@@ -14,8 +14,8 @@ func TestClassifyEntryLines(t *testing.T) {
 	f := classifyEntryLines(strings.Split(`# a mixed file
 [Adblock Plus 2.0]
 ! an adblock comment
-[eat, nice] [hello, grandpa]
-[eat, NICE]   [hello, grandpa]
+[paint, bright] [wooden, boat]
+[paint, BRIGHT]   [wooden, boat]
 [only one set]
 0.0.0.0 tracker.example.com other.example.net # two names
 127.0.0.1 localhost
@@ -32,7 +32,7 @@ naughty words
 naughty words
 `, "\n"))
 	want := entryFile{
-		Phrases: []string{"[eat, nice] [hello, grandpa]"},
+		Phrases: []string{"[paint, bright] [wooden, boat]"},
 		Entries: []string{"tracker.example.com", "other.example.net", "ads.example.org", "cdn.example.org/banners",
 			"https://example.edu/promo", "reddit.com", "https://www.youtube.com/shorts/", "*casino*", "naughty words"},
 		Sites: []string{"tracker.example.com", "other.example.net", "ads.example.org", "cdn.example.org/banners",
@@ -64,8 +64,8 @@ func TestImportLayouts(t *testing.T) {
 	}
 	mustRun(t, "block", "create", "b")
 	hosts := write("hosts", "0.0.0.0 a.example.com\n0.0.0.0 b.example.com\n")
-	mixed := write("mixed", "[eat, nice] [hello, grandpa]\nc.example.com\nplain term\n")
-	phrases := write("phrases", "[eat, nice] [hello, grandpa]\n[big-, strong] [-gorilla]\n")
+	mixed := write("mixed", "[paint, bright] [wooden, boat]\nc.example.com\nplain term\n")
+	phrases := write("phrases", "[paint, bright] [wooden, boat]\n[big-, strong] [-gorilla]\n")
 
 	mustRun(t, "list", "import", "b", "Blocked", hosts)
 	mustRun(t, "list", "import", "b", "Blocked", mixed)

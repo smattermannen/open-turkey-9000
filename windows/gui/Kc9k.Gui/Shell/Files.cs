@@ -249,7 +249,7 @@ public static class Files
         return typed.Length > 0 ? (typed, !names.Any(n => string.Equals(n, typed, StringComparison.OrdinalIgnoreCase))) : null;
     }
 
-    /// <summary>Entries of lists and list presets in KC9K, ticked, for one word set.</summary>
+    /// <summary>Entries of lists and list presets in KC9K, ticked, for one term set.</summary>
     public static async Task<List<string>> PickTerms(MainWindow window)
     {
         var state = window.Controller.State;
@@ -267,7 +267,7 @@ public static class Files
             await window.Controller.Dialogs.Message("No lists or list presets to import from.", "Nothing to import");
             return [];
         }
-        var chosen = await Tick(window, "Import a word set from Killer Chicken 9000", "", sources);
+        var chosen = await Tick(window, "Import a term set from Killer Chicken 9000", "", sources);
         return chosen is null ? [] : PhraseText.WordSetTerms(chosen.SelectMany(e => e));
     }
 }

@@ -28,6 +28,15 @@ func TestAdIndustries(t *testing.T) {
 	if len(got) != len(AdIndustries["crypto"])+1 {
 		t.Errorf("crypto plus one network = %v", got)
 	}
+	// An ad group's name is only an ad group, never a term or a URL word.
+	l.Where.Text, l.Where.URL = true, true
+	if got := l.PageEntries(); !slices.Equal(got, []string{"example-ads.com"}) || slices.Contains(l.URLTerms(), "Crypto") {
+		t.Errorf("page entries %v, URL terms %v", got, l.URLTerms())
+	}
+	l.Where.Ads = false
+	if got := l.PageEntries(); len(got) != 2 {
+		t.Errorf("without ads, every entry is matched in pages: %v", got)
+	}
 }
 
 // §3.9: the ad hosts real pages loaded (2026-11-21, Chrome, ROADMAP 2.2)
@@ -39,8 +48,12 @@ func TestAdIndustriesSeenLive(t *testing.T) {
 		"crypto": {"cdn.coinzilla.com", "coinzillatag.com", "request-global.czilladx.com"},
 	}
 	for industry, hosts := range seen {
+		networks := AdIndustries[industry]
+		if industry == "adult" {
+			networks = retiredAdGroups[industry] // written out into the lists that named it
+		}
 		for _, host := range hosts {
-			if !slices.ContainsFunc(AdIndustries[industry], func(d string) bool {
+			if !slices.ContainsFunc(networks, func(d string) bool {
 				return host == d || strings.HasSuffix(host, "."+d)
 			}) {
 				t.Errorf("%s: %s is no network of it", industry, host)
@@ -48,3 +61,43 @@ func TestAdIndustriesSeenLive(t *testing.T) {
 		}
 	}
 }
+
+// Owner 2026-12-15: retired industry names are written out as their
+// domains in lists and list presets that look at ads; the same word in a
+// list that doesn't look at ads stays.
+func TestMigrateRetiredAdGroups(t *testing.T) {
+	d, _ := openTest(t)
+	if err := d.CreateBlock("b"); err != nil {
+		t.Fatal(err)
+	}
+	ads, err := d.CreateList("b", ListBlacklist, "Ads", Where{Ads: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	words, err := d.CreateList("b", ListBlacklist, "Words", Where{Text: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{ads, words} {
+		if _, err := d.conn.Exec("INSERT INTO web_list_entries (list_id, entry) VALUES (?, 'adult'), (?, 'dating')", id, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrateRetiredAdGroups(d.conn); err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.GetList(ads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(got.Entries, "adult") || !slices.Contains(got.Entries, "exoclick.com") || !slices.Contains(got.Entries, "adultfriendfinder.com") {
+		t.Errorf("ads list after migration: %v", got.Entries)
+	}
+	if networks := got.AdNetworks(); !slices.Contains(networks, "trafficjunky.net") {
+		t.Errorf("networks after migration: %v", networks)
+	}
+	if got, _ = d.GetList(words); !slices.Contains(got.Entries, "adult") {
+		t.Errorf("a list not looking at ads changed: %v", got.Entries)
+	}
+}
+

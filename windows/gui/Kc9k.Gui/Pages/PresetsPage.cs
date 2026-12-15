@@ -203,7 +203,7 @@ public sealed class PresetsPage : IPage
         // A phrase preset takes one phrase per line, as typed.
         var phrases = cluster?.Phrases == true;
         entries.Splitter = phrases ? EditableList.Whole : EditableList.SplitEntries;
-        entries.Placeholder = phrases ? "[eat, nice] [hello, grandpa]" : "reddit.com  *casino*";
+        entries.Placeholder = phrases ? "[red, blue] [car, bike]" : "reddit.com  *casino*";
     }
 
     async Task NewCluster()

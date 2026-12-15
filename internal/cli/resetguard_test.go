@@ -61,7 +61,7 @@ func TestAdTrigger(t *testing.T) {
 	notTerminal(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "list", "create", "b", "Ads", "--ads")
-	mustRun(t, "list", "add", "b", "Ads", "adult", "myadnet.example")
+	mustRun(t, "list", "add", "b", "Ads", "gambling", "myadnet.example")
 	if err := runCLI(t, "list", "create", "b", "Spare", "--exceptions", "--ads"); err == nil {
 		t.Error("an exception list looking at ads")
 	}
@@ -79,7 +79,7 @@ func TestAdTrigger(t *testing.T) {
 			ads = l.Ads
 		}
 	}
-	if !slices.Contains(ads, "exoclick.com") || !slices.Contains(ads, "myadnet.example") || slices.Contains(rules.Block, "myadnet.example") {
+	if !slices.Contains(ads, "netrefer.com") || !slices.Contains(ads, "myadnet.example") || slices.Contains(rules.Block, "myadnet.example") {
 		t.Errorf("ads %v, block %v", ads, rules.Block)
 	}
 	if !strings.Contains(capture(t, "list", "show", "b"), "looks at: ads") {

@@ -459,7 +459,7 @@ class MainActivity : Activity() {
 
     private fun websitesTab(root: LinearLayout, b: Block) {
         root.addView(ui.help("Entries as on the computer: reddit.com (and its subdomains), reddit.com/r/funny, " +
-            "*.xxx, *casino*, *.* (everything). An exception spares the pages it matches, in this block only. " +
+            "*.bet, *casino*, *.* (everything). An exception spares the pages it matches, in this block only. " +
             "Enforced by the extension in IronFox."))
         entryList(root, "Blocked", b.sites, "Add to Blocked",
             { t -> run { c, m -> c.addSites(m, b.name, t) } }, { e -> run { c, m -> c.removeSite(m, b.name, e) } })
@@ -476,7 +476,7 @@ class MainActivity : Activity() {
     /** Phrase sets (SPEC §3.2): phrases matched in the address, title or text; the block's exceptions spare pages. */
     private fun phraseSets(root: LinearLayout, b: Block) {
         root.addView(ui.heading("Phrase sets (${b.phraseSets.size})"))
-        root.addView(ui.help("A phrase is word sets in brackets, one term from each: [online, live] [casino, poker] " +
+        root.addView(ui.help("A phrase is term sets in brackets, one term from each: [online, live] [casino, poker] " +
             "matches \"live poker\". [today]? is optional; :3 sets how many terms; big- … -jackpot bridges up to 20 words."))
         for (s in b.phraseSets) root.addView(ui.card().apply {
             val head = ui.row()
@@ -508,7 +508,7 @@ class MainActivity : Activity() {
                     ask("Change the phrase", "[a, b] [c]", p.toString()) { t -> run { c, m -> c.replacePhrase(m, b.name, s.name, p, t) } }
                 }
             })
-            val input = EditText(this@MainActivity).apply { hint = "One phrase per line: [eat, nice] [hello, grandpa]"; minLines = 2 }
+            val input = EditText(this@MainActivity).apply { hint = "One phrase per line: [red, blue] [car, bike]"; minLines = 2 }
             addView(input)
             addView(ui.button("Add phrases") { run { c, m -> c.addPhrases(m, b.name, s.name, input.text.toString()) } })
             val actions = ui.row()

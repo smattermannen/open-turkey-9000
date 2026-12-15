@@ -1,14 +1,14 @@
 // keywords.go — shortcuts to a block's "Rendered terms on page" list, a
 // blacklist that looks at page text (created when first needed).
 //
-//	kc9k block add-term <block> nsfw 18+ "*porn*"   (old name: add-keyword)
-//	kc9k block remove-term <block> nsfw
+//	kc9k block add-term <block> casino poker "*bet*"   (old name: add-keyword)
+//	kc9k block remove-term <block> casino
 //	kc9k block threshold <block> greyscale 1
 //	kc9k block threshold <block> block 3
 //
 // The extension reads each page's text. A plain rendered term counts only
-// as a whole word ("porn" misses "pornhub", "18+" misses "1118+"); a *
-// matches inside words ("*porn*" hits "pornhub"). Old files may still hold
+// as a whole word ("car" misses "carpet", "c++" misses "objc++"); a *
+// matches inside words ("*car*" hits "carpet"). Old files may still hold
 // word combinations such as cars(red, big); they become phrases
 // (db/combinations.go). When a page contains at least the threshold's
 // number of the list's different terms, that action applies.
@@ -73,7 +73,7 @@ func checkPageKeywords(keywords []string) error {
 		limit := maxPageKeyword
 		if strings.ContainsAny(k, "()") {
 			if _, ok := pageCombination(k); !ok {
-				return fmt.Errorf("invalid rendered term %q: brackets make a phrase, and phrases go in a phrase set ('kc9k phrase-set add', for example [eat, nice] [hello, grandpa])", k)
+				return fmt.Errorf("invalid rendered term %q: brackets make a phrase, and phrases go in a phrase set ('kc9k phrase-set add', for example [red, blue] [car, bike])", k)
 			}
 			limit = maxWordCombination
 		}

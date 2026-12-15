@@ -20,8 +20,10 @@ public abstract partial class ActionCard : UserControl
     protected readonly Dictionary<string, CheckBox> ActionChecks = [];
     protected readonly Dictionary<string, (Grid Row, TextBlock Label)> ParamRows = [];
     protected readonly CheckBox TestCheck;
-    protected readonly TextBlock ActionsSummary = Ui.Text("");
     protected readonly StackPanel Body = Ui.Column(10);
+    /// <summary>Owner 2026-12-15: behind one Actions button: where it looks
+    /// and every action.</summary>
+    protected readonly StackPanel ActionsPanel = Ui.Column(10);
     protected readonly string Id;
 
     protected abstract string ItemName { get; }
@@ -54,7 +56,19 @@ public abstract partial class ActionCard : UserControl
             PlaceChecks[key] = check;
             places.Children.Add(check);
         }
-        Body.Children.Add(places);
+        if (exceptions) Body.Children.Add(places);
+        else
+        {
+            ActionsPanel.Children.Add(places);
+            var expander = new Expander
+            {
+                Header = Ui.Text("Actions"),
+                Content = ActionsPanel,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            }.Named("Actions", id + "_Actions");
+            Body.Children.Add(expander);
+        }
 
         TestCheck = new CheckBox { Content = "Test mode: show what it finds in pages instead of acting" }.Named("Test mode", id + "_Test");
         TestCheck.Tip("Turning it on weakens the block.");
@@ -70,14 +84,7 @@ public abstract partial class ActionCard : UserControl
                 ActionChecks[a.Key] = check;
                 actions.Children.Add(check);
             }
-            var expander = new Expander
-            {
-                Header = Ui.Row(8, Ui.Text("Does:"), ActionsSummary),
-                Content = actions,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            }.Named("Change actions", id + "_Actions");
-            Body.Children.Add(expander);
+            ActionsPanel.Children.Add(actions);
             foreach (var name in Tables.ParamActions)
             {
                 var label = Ui.Text("", wrap: false);
@@ -100,8 +107,6 @@ public abstract partial class ActionCard : UserControl
         TestCheck.IsChecked = test;
         var actions = Actions.ToDictionary(a => a.Action);
         foreach (var (key, check) in ActionChecks) check.IsChecked = actions.ContainsKey(key);
-        var titles = Tables.SiteActions.Where(a => actions.ContainsKey(a.Key)).Select(a => a.Title).ToList();
-        ActionsSummary.Text = titles.Count > 0 ? string.Join(", ", titles) : "Nothing yet: it only finds (tick an action under Does)";
         foreach (var (name, (row, label)) in ParamRows)
         {
             row.Visibility = actions.ContainsKey(name) ? Visibility.Visible : Visibility.Collapsed;
@@ -233,6 +238,8 @@ public sealed partial class ListCard : ActionCard
     readonly StackPanel thresholds;
     readonly Grid numbers = new() { ColumnSpacing = 8, RowSpacing = 4 };
     readonly Dictionary<string, (NumberBox Distinct, NumberBox Hits, NumberBox Rate)> spins = [];
+    readonly Dictionary<string, CheckBox> adChecks = [];
+    readonly Panel adRow = Ui.Wrap(14, Ui.Text("Ad networks:"));
 
     protected override string ItemName => data.Name;
     protected override List<ListAction> Actions => data.Actions;
@@ -249,8 +256,25 @@ public sealed partial class ListCard : ActionCard
         numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         for (var i = 0; i < 3; i++) numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         thresholds.Children.Add(numbers);
-        if (!list.IsExceptions) Body.Children.Add(thresholds);
-        entries = new EditableList("", "reddit.com  *casino*  nsfw",
+        if (!list.IsExceptions)
+        {
+            // §3.9: with Ads ticked, the ad groups it blocks.
+            foreach (var (key, title) in Tables.AdGroups)
+            {
+                var check = new CheckBox { Content = title, MinWidth = 0 }.Named(title, $"{Id}_AdGroup_{key}");
+                check.Click += (_, _) =>
+                {
+                    if (Filling) return;
+                    var stored = data.Entries.FirstOrDefault(e => string.Equals(e, key, StringComparison.OrdinalIgnoreCase)) ?? key;
+                    _ = Window.Controller.Run(CliArgs.Typed(Command(check.IsChecked == true ? "add" : "remove"), stored));
+                };
+                adChecks[key] = check;
+                adRow.Children.Add(check);
+            }
+            ActionsPanel.Children.Insert(1, adRow);
+            Body.Children.Add(thresholds);
+        }
+        entries = new EditableList("", "reddit.com  *casino*  casino",
             values => Window.Controller.Run(CliArgs.Typed(Command("add"), values)),
             (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), value)),
             () => Files.ImportIntoList(Window, Block(), data.Name),
@@ -278,7 +302,11 @@ public sealed partial class ListCard : ActionCard
             TestCheck.Visibility = words ? Visibility.Visible : Visibility.Collapsed;
             thresholds.Visibility = data.Where.Contains("text") && !data.IsExceptions ? Visibility.Visible : Visibility.Collapsed;
             FillNumbers();
-            entries.SetItems(data.Entries, Block());
+            var ads = data.Where.Contains("ads");
+            adRow.Visibility = ads && adChecks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var (key, check) in adChecks)
+                check.IsChecked = data.Entries.Any(e => string.Equals(e, key, StringComparison.OrdinalIgnoreCase));
+            entries.SetItems(ads ? data.Entries.Where(e => !adChecks.ContainsKey(e.ToLowerInvariant())) : data.Entries, Block());
         }
         finally { Filling = false; }
     }
@@ -373,7 +401,7 @@ public sealed partial class PhraseSetCard : ActionCard
         numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         thresholds = Ui.Column(6, numbers);
         Body.Children.Add(thresholds);
-        entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), value)),
+        entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), Named(value)?.Text ?? value)),
             () => ImportInto(),
             () => Files.Export(Window, ["phrase-set", "export", Block(), data.Name], data.Name),
             searchBox: true, hidden: true, split: EditableList.Whole, entryBox: false, multi: true,
@@ -408,7 +436,8 @@ public sealed partial class PhraseSetCard : ActionCard
             TitleNote.Text = $"phrase set · {Words.Plural(data.Phrases.Count, "phrase")}";
             FillCommon(data.Where, data.Test);
             FillNumbers();
-            entries.SetItems(data.Phrases.Select(p => p.Text), Block());
+            // Owner 2026-12-15: the set lists its phrases by name.
+            entries.SetItems(data.Phrases.Select(PhraseText.Shown), Block());
             // A saved change replaced the phrase being edited: keep editing
             // the new one, never fall back to adding a copy.
             saving = false;
@@ -478,11 +507,14 @@ public sealed partial class PhraseSetCard : ActionCard
     /// <summary>Whether the editor holds work that isn't saved.</summary>
     bool Unsaved() => editing is null && editor.WordSets().Any(s => s.Terms.Count > 0);
 
+    /// <summary>The phrase a row of the list stands for (its name, or its text).</summary>
+    Phrase? Named(string? value) => data.Phrases.FirstOrDefault(p => PhraseText.Shown(p) == value);
+
     /// <summary>Loads a phrase into the editor to change it, or empties it for
     /// a new one (null). Unsaved work is dropped only after asking.</summary>
     async Task EditPhrase(string? text, bool ask = true)
     {
-        var old = text is null ? null : data.Phrases.FirstOrDefault(p => p.Text == text);
+        var old = text is null ? null : Named(text) ?? data.Phrases.FirstOrDefault(p => p.Text == text);
         if (text is not null && old is null) return;
         if (ask && Unsaved() && !await Window.Controller.Dialogs.Confirm("Drop the unsaved phrase?",
                 "The phrase in the editor has changes that aren't saved. They will be lost.", "Drop changes", destructive: true))
@@ -490,7 +522,7 @@ public sealed partial class PhraseSetCard : ActionCard
         editing = old;
         savedAs = null;
         ShowMode();
-        editor.Load(old);
+        editor.Load(old, PhraseText.NextName(data.Phrases));
     }
 
     void ShowMode()
@@ -501,8 +533,9 @@ public sealed partial class PhraseSetCard : ActionCard
 
     void EditorChanged(string text)
     {
-        var same = editing is not null && PhraseText.Key(text) == PhraseText.Key(editing.Text);
-        var known = editing is null && data.Phrases.Any(p => PhraseText.Key(p.Text) == PhraseText.Key(text));
+        var plain = editor.Plain;
+        var same = editing is not null && PhraseText.Key(text) == PhraseText.Key(PhraseText.Named(editing));
+        var known = editing is null && data.Phrases.Any(p => PhraseText.Key(p.Text) == PhraseText.Key(plain));
         // Owner 2026-12-15: a new phrase is added with Add phrase; a change
         // to a loaded one waits for the block's Save edits.
         save.Visibility = editing is null && text.Length > 0 && !known && !saving ? Visibility.Visible : Visibility.Collapsed;
@@ -512,7 +545,7 @@ public sealed partial class PhraseSetCard : ActionCard
         if (same || text.Length == 0) Edits.FormEdit(key, null);
         else
         {
-            savedAs = PhraseText.Key(text);
+            savedAs = PhraseText.Key(plain);
             Edits.FormEdit(key, () => Task.FromResult<List<List<string>>?>([CliArgs.Typed(Command("change"), old, text)]));
         }
     }
@@ -526,7 +559,7 @@ public sealed partial class PhraseSetCard : ActionCard
         if (text.Length == 0 || saving || old is not null) return;
         saving = true;
         save.Visibility = Visibility.Collapsed;
-        savedAs = PhraseText.Key(text);
+        savedAs = PhraseText.Key(editor.Plain);
         var ok = await Window.Controller.Run(CliArgs.Typed(Command("add"), text));
         // The command and its state read are done: Save works again even if
         // the state showed nothing new (savedAs still follows the phrase).
@@ -538,28 +571,28 @@ public sealed partial class PhraseSetCard : ActionCard
     async Task RemoveLoaded()
     {
         var old = editing;
-        if (old is null || !await Window.Controller.Dialogs.Confirm("Delete this phrase?", old.Text + "\n\nDeleting a phrase weakens the block.", "Delete", destructive: true))
+        if (old is null || !await Window.Controller.Dialogs.Confirm("Delete this phrase?", PhraseText.Named(old), "Delete", destructive: true))
             return;
         if (await Window.Controller.Run(CliArgs.Typed(Command("remove"), old.Text)))
-            if (editing == old || (editing is null && PhraseText.Key(editor.Text) == PhraseText.Key(old.Text)))
+            if (editing == old || (editing is null && PhraseText.Key(editor.Plain) == PhraseText.Key(old.Text)))
                 await EditPhrase(null, ask: false);
     }
 
     /// <summary>§4.3: one Import for a phrase set: KC9K reads the file's layout.
-    /// Phrases go into the set; rendered terms become one word set in the
+    /// Phrases go into the set; rendered terms become one term set in the
     /// editor; a list of sites can go to the block's Blocked list.</summary>
     async Task ImportInto()
     {
         var c = Window.Controller;
         var block = Block();
         var answer = await Files.AskSource(Window, "Import into this phrase set",
-            "From a text file, one per line: phrases such as [eat, nice] [hello, grandpa] are added to the set; rendered terms become one word set in the phrase editor. Or from lists and list presets in Killer Chicken 9000: their entries become one word set.", more: false);
+            "From a text file, one per line: phrases such as [red, blue] [car, bike] are added to the set; rendered terms become one term set in the phrase editor. Or from lists and list presets in Killer Chicken 9000: their entries become one term set.", more: false);
         if (answer == "kc9k")
         {
             var terms = await Files.PickTerms(Window);
             if (terms.Count == 0) return;
             editor.AddImported(terms);
-            await c.Dialogs.Message($"{terms.Count} rendered terms are now a word set in the phrase editor of '{data.Name}'. Fill the other word set and click Add phrase.", "Imported");
+            await c.Dialogs.Message($"{terms.Count} rendered terms are now a term set in the phrase editor of '{data.Name}'. Fill the other term set and click Add phrase.", "Imported");
             return;
         }
         if (answer != "file") return;
@@ -572,7 +605,7 @@ public sealed partial class PhraseSetCard : ActionCard
         {
             editor.AddImported(PhraseText.WordSetTerms(found.Terms));
             var note = found.Sites.Count > 0 ? $" ({found.Sites.Count} sites in the file were left out)" : "";
-            await c.Dialogs.Message($"{found.Terms.Count} rendered terms are now a word set in the phrase editor of '{data.Name}'{note}. Fill the other word set and click Add phrase.", "Imported");
+            await c.Dialogs.Message($"{found.Terms.Count} rendered terms are now a term set in the phrase editor of '{data.Name}'{note}. Fill the other term set and click Add phrase.", "Imported");
         }
         else if (found.Sites.Count > 0)
         {
@@ -584,13 +617,14 @@ public sealed partial class PhraseSetCard : ActionCard
 }
 
 /// <summary>Builds a phrase (§4.3, inside its set's card, not a pop-up): its
-/// word sets, each necessary or optional, and the phrase length.</summary>
+/// term sets, each necessary or optional, and the phrase length.</summary>
 public sealed partial class PhraseEditor : StackPanel
 {
     public const int MaxWordSets = 100;
     readonly StackPanel rows = Ui.Column(6);
     readonly Button addSet;
     readonly NumberBox length;
+    readonly TextBox name;
     readonly TextBlock preview = Ui.Dim("");
     readonly string id;
     bool loading;
@@ -602,9 +636,11 @@ public sealed partial class PhraseEditor : StackPanel
     {
         this.id = id;
         Spacing = 8;
-        Children.Add(Ui.Gone());
+        name = new TextBox { Width = 240 }.Named("Phrase name", id + "_PhraseName");
+        name.TextChanged += (_, _) => Change();
+        Children.Add(Ui.Row(8, Ui.Text("Name:"), name));
         Children.Add(rows);
-        addSet = Ui.Button("Add word set", () => AddRow([], true), id + "_AddSet", glyph: Glyphs.Add);
+        addSet = Ui.Button("Add term set", () => AddRow([], true), id + "_AddSet", glyph: Glyphs.Add);
         Children.Add(addSet);
         length = new NumberBox { Minimum = 2, Maximum = MaxWordSets, Value = 2, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Width = 130 };
         length.Named("Phrase length (terms a match needs)", id + "_Length");
@@ -614,12 +650,13 @@ public sealed partial class PhraseEditor : StackPanel
         Children.Add(preview);
     }
 
-    public void Load(Phrase? phrase)
+    public void Load(Phrase? phrase, string newName = "")
     {
         rows.Children.Clear();
         var sets = phrase?.Sets is { Count: > 0 } s ? s : [new WordSet { Necessary = true }, new WordSet { Necessary = true }];
         loading = true;
-        foreach (var ws in sets) AddRow(ws.Terms, ws.Necessary);
+        name.Text = phrase?.Name is { Length: > 0 } n ? n : newName;
+        foreach (var ws in sets) AddRow(ws.Terms, ws.Necessary, ws.Name);
         loading = false;
         lastNecessary = Math.Max(Necessary(), 2);
         length.Maximum = Math.Max(sets.Count, 2);
@@ -627,29 +664,34 @@ public sealed partial class PhraseEditor : StackPanel
         Change();
     }
 
-    void AddRow(IEnumerable<string> terms, bool necessary)
+    void AddRow(IEnumerable<string> terms, bool necessary, string setName = "")
     {
         var n = rows.Children.Count + 1;
-        var entry = new TextBox { PlaceholderText = "eat, nice", Text = string.Join(", ", terms) }.Named($"Word set {n}", $"{id}_Set{n}");
-        var check = new CheckBox { Content = "Necessary", IsChecked = necessary, MinWidth = 0 }.Named($"Word set {n} is necessary", $"{id}_Necessary{n}");
+        var label = new TextBox { Text = setName.Length > 0 ? setName : $"Term set {n}", Width = 140 }.Named($"Term set {n} name", $"{id}_SetName{n}");
+        var entry = new TextBox { PlaceholderText = "red, blue", Text = string.Join(", ", terms) }.Named($"Term set {n}", $"{id}_Set{n}");
+        var check = new CheckBox { Content = "Necessary", IsChecked = necessary, MinWidth = 0 }.Named($"Term set {n} is necessary", $"{id}_Necessary{n}");
         var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(label);
+        Grid.SetColumn(entry, 1);
         row.Children.Add(entry);
-        Grid.SetColumn(check, 1);
+        Grid.SetColumn(check, 2);
         row.Children.Add(check);
-        var remove = Ui.IconButton(Glyphs.Delete, $"Remove word set {n}", () => { rows.Children.Remove(row); Change(); }, $"{id}_RemoveSet{n}");
-        Grid.SetColumn(remove, 2);
+        var remove = Ui.IconButton(Glyphs.Delete, $"Remove term set {n}", () => { rows.Children.Remove(row); Change(); }, $"{id}_RemoveSet{n}");
+        Grid.SetColumn(remove, 3);
         row.Children.Add(remove);
         row.Tag = (entry, check, remove);
+        label.TextChanged += (_, _) => Change();
         entry.TextChanged += (_, _) => Change();
         check.Click += (_, _) => Change();
         rows.Children.Add(row);
         Change();
     }
 
-    /// <summary>Fills the first empty word set with terms, or adds a new one.</summary>
+    /// <summary>Fills the first empty term set with terms, or adds a new one.</summary>
     public void AddImported(IReadOnlyList<string> terms)
     {
         if (terms.Count == 0) return;
@@ -676,6 +718,9 @@ public sealed partial class PhraseEditor : StackPanel
         return output;
     }
 
+    List<string> SetNames() =>
+        [.. rows.Children.OfType<Grid>().Where(g => g.Tag is (TextBox, CheckBox, Button)).Select(g => g.Children.OfType<TextBox>().First().Text)];
+
     int Necessary() => WordSets().Count(s => s.Necessary);
 
     public string Text
@@ -684,9 +729,23 @@ public sealed partial class PhraseEditor : StackPanel
         {
             var sets = WordSets();
             if (sets.Count < 2 || sets.Any(s => s.Terms.Count == 0)) return "";
-            return PhraseText.Of(sets.Select(s => ((IReadOnlyList<string>)s.Terms, s.Necessary)), double.IsNaN(length.Value) ? 0 : (int)length.Value);
+            var names = SetNames();
+            return PhraseText.Of(sets.Select((s, i) => ((IReadOnlyList<string>)s.Terms, s.Necessary, names[i])), Length, name.Text);
         }
     }
+
+    /// <summary>The phrase without its names: what makes it the phrase it is.</summary>
+    public string Plain
+    {
+        get
+        {
+            var sets = WordSets();
+            if (sets.Count < 2 || sets.Any(s => s.Terms.Count == 0)) return "";
+            return PhraseText.Of(sets.Select(s => ((IReadOnlyList<string>)s.Terms, s.Necessary)), Length);
+        }
+    }
+
+    int Length => double.IsNaN(length.Value) ? 0 : (int)length.Value;
 
     void Change()
     {
@@ -694,7 +753,7 @@ public sealed partial class PhraseEditor : StackPanel
         var count = rows.Children.Count;
         foreach (var r in rows.Children)
             if (r is Grid { Tag: (TextBox, CheckBox, Button remove) }) remove.Visibility = Ui.Shown(count > 2);
-        // The length follows the necessary word sets until it is set apart.
+        // The length follows the necessary term sets until it is set apart.
         int low = Math.Max(Necessary(), 2), high = Math.Max(count, 2);
         var follow = double.IsNaN(length.Value) || (int)length.Value == lastNecessary;
         lastNecessary = low;
@@ -704,7 +763,7 @@ public sealed partial class PhraseEditor : StackPanel
         if (length.Value > high) length.Value = high;
         addSet.Visibility = Ui.Shown(count < MaxWordSets);
         var text = Text;
-        preview.Text = text.Length > 0 ? $"Phrase: {text}" : WordSets().Count < 2 ? "A phrase needs at least two word sets." : "Every word set needs at least one term.";
+        preview.Text = text.Length > 0 ? $"Phrase: {Plain}" : WordSets().Count < 2 ? "A phrase needs at least two term sets." : "Every term set needs at least one term.";
         Changed?.Invoke(text);
     }
 }

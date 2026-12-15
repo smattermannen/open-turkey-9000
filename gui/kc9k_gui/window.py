@@ -208,6 +208,33 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         dialog.destroy()
         return answer == Gtk.ResponseType.OK
 
+    def idle_lists(self, name):
+        """The blacklists and phrase sets of a block (its draft while it has
+        one) that hold something but have no action ticked."""
+        data = self.blocks.get(draft_of_name(name)) or self.blocks.get(name) or {}
+        idle = [l["name"] for l in data.get("lists") or []
+                if l.get("kind") != "exceptions" and l.get("entries") and not l.get("actions")]
+        return idle + [s["name"] for s in data.get("phrase_sets") or [] if s.get("phrases") and not s.get("actions")]
+
+    def ask_no_action(self, name, idle):
+        """Owner 2026-12-15: saving a block whose lists do nothing asks
+        first. True saves; "Don't show again" is kept per block."""
+        dialog = Gtk.MessageDialog(
+            transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
+            text="No action ticked", secondary_text=", ".join(idle))
+        dialog.add_button("Go back", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Save anyway", Gtk.ResponseType.OK)
+        tick = Gtk.CheckButton(label=f"Don't show again for {name}")
+        dialog.get_message_area().pack_start(tick, False, False, 0)
+        dialog.show_all()
+        answer = dialog.run()
+        if answer == Gtk.ResponseType.OK and tick.get_active():
+            app = self.get_application()
+            app.prefs["no_action_ok"] = sorted(set(app.prefs.get("no_action_ok", [])) | {name})
+            save_prefs(app.prefs)
+        dialog.destroy()
+        return answer == Gtk.ResponseType.OK
+
     def confirm_lock(self, locks, option=None):
         """R-LOCK-12: the one confirmation for every lock. locks are lines
         "what is locked: kind, how long", as the CLI shows them. Returns True

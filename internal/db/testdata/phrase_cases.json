@@ -1,8 +1,8 @@
 {
   "_": "Phrase grammar cases shared by Go (db.ParsePhrase, TestSharedPhraseCases) and the Android app (Phrases.parse, PhrasesTest) (R-ANDROID-3). key: Phrase.Key; widens: [old, new, whether new widens old].",
   "parse": [
-    {"text": "[eat, nice] [hello, grandpa]", "key": "[eat, nice] [hello, grandpa]"},
-    {"text": "  [Eat ,  NICE] [hello   grandpa]  ", "key": "[eat, nice] [hello grandpa]"},
+    {"text": "[paint, bright] [wooden, boat]", "key": "[paint, bright] [wooden, boat]"},
+    {"text": "  [Paint ,  BRIGHT] [wooden   boat]  ", "key": "[paint, bright] [wooden boat]"},
     {"text": "[a] [b]? [c]? :3", "key": "[a] [b]? [c]? :3"},
     {"text": "[a] [b]? [c]? :2", "key": "[a] [b]? [c]?"},
     {"text": "[a] [b] :2", "key": "[a] [b]"},
@@ -13,7 +13,7 @@
     {"text": "[a, -] [c]", "key": "[a] [c]"},
     {"text": "[only]", "error": true},
     {"text": "", "error": true},
-    {"text": "eat nice", "error": true},
+    {"text": "paint bright", "error": true},
     {"text": "[a] [b", "error": true},
     {"text": "[a] [b] :x", "error": true},
     {"text": "[a] [b] :0", "error": true},

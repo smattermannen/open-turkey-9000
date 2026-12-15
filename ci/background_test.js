@@ -72,7 +72,7 @@ const list = (id, extra) => Object.assign({
   // listed ad network matches that list once per page; what isn't an ad
   // request of a web page is left alone.
   apply({ lists: [
-    list(10, { text: [], ads: ["exoclick.com"] }),
+    list(10, { text: [], ads: ["criteo.com"] }),
     list(11, { text: [], ads: ["trafficjunky.net"], except: { url: [], title: [], text: ["homework"] } }),
   ] });
   const hits = [];
@@ -80,14 +80,14 @@ const list = (id, extra) => Object.assign({
   const settle = () => new Promise((done) => setTimeout(done, 10));
   const ad = async (details) => {
     hits.length = 0;
-    noteAdRequest(Object.assign({ tabId: 5, type: "script", url: "https://syndication.exoclick.com/ad.js",
+    noteAdRequest(Object.assign({ tabId: 5, type: "script", url: "https://syndication.criteo.com/ad.js",
       documentUrl: "https://tube.example/v/1" }, details));
     await settle();
     return hits.map((h) => h.ids.join(","));
   };
   tabUrls[5] = "https://tube.example/v/1";
   check("an ad network's script matches", await ad({}), ["10"]);
-  check("once per page", await ad({ url: "https://cdn.exoclick.com/x.js" }), []);
+  check("once per page", await ad({ url: "https://cdn.criteo.com/x.js" }), []);
   tabUrls[5] = "https://tube.example/v/2";
   check("again on another page", await ad({ documentUrl: "https://tube.example/v/2" }), ["10"]);
   check("Chrome's initiator stands for the page", await ad({ documentUrl: undefined, initiator: "https://other.example" }), ["10"]);
@@ -96,8 +96,8 @@ const list = (id, extra) => Object.assign({
   check("a page load itself isn't an ad", await ad({ tabId: 7, type: "main_frame", documentUrl: "https://y.example/" }), []);
   check("first-party: the site's own subdomain", await ad({ tabId: 8, url: "https://ads.tube.example/a.js",
     documentUrl: "https://tube.example/" }), []);
-  check("the site itself", await ad({ tabId: 8, url: "https://syndication.exoclick.com/a.js",
-    documentUrl: "https://exoclick.com/" }), []);
+  check("the site itself", await ad({ tabId: 8, url: "https://syndication.criteo.com/a.js",
+    documentUrl: "https://criteo.com/" }), []);
   check("only web pages", await ad({ tabId: 9, documentUrl: "moz-extension://id/blocked.html" }), []);
   check("a malformed address", await ad({ tabId: 9, url: "not a url" }), []);
   check("a list whose block has text exceptions is left to the page", await ad({ tabId: 12,

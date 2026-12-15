@@ -212,7 +212,8 @@
     "windows": [
      "Mon, Tue, Wed, Thu, Fri 18:00\u201323:00"
     ]
-   }
+   },
+   "see_why": true
   },
   {
    "triggers": {
@@ -339,7 +340,8 @@
     "windows": [
      "Mon, Tue, Wed, Thu, Fri 09:00\u201317:00"
     ]
-   }
+   },
+   "see_why": true
   },
   {
    "triggers": {
@@ -450,7 +452,8 @@
     "summary": "Inactive",
     "nepsis": "Off.",
     "windows": []
-   }
+   },
+   "see_why": true
   },
   {
    "triggers": {
@@ -587,7 +590,8 @@
     "windows": [
      "Sat, Sun 10:00\u201312:00"
     ]
-   }
+   },
+   "see_why": true
   },
   {
    "triggers": {
@@ -703,8 +707,10 @@
      "test": false,
      "phrases": [
       {
+       "name": "Phrase 1",
        "sets": [
         {
+         "name": "Term set 1",
          "terms": [
           "celebrity",
           "star"
@@ -712,6 +718,7 @@
          "necessary": true
         },
         {
+         "name": "Term set 2",
          "terms": [
           "divorce",
           "scandal"
@@ -802,7 +809,8 @@
     "windows": [
      "Mon, Tue, Wed, Thu, Fri 09:00\u201317:00"
     ]
-   }
+   },
+   "see_why": true
   }
  ],
  "hotkeys": [
@@ -937,7 +945,6 @@
  ],
  "monk_seconds": 0,
  "options": {
-  "block-page-details": true,
   "polite-close": true
  },
  "clusters": [],

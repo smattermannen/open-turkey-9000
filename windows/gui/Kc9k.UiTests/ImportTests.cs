@@ -1,6 +1,6 @@
 // gui_import (§4.3; owner 2026-11-16: one Import button, KC9K reads the
 // file's layout), through Windows' own open dialog (W4: file dialogs): a
-// phrase set's Import takes phrases, makes rendered terms one word set in
+// phrase set's Import takes phrases, makes rendered terms one term set in
 // its editor and offers a list of sites to Blocked; a list's Import reads
 // hosts files and adblock rules as sites and sends phrases to a phrase set
 // (or leaves them out); From KC9K, Whole internet, All searches containing.
@@ -17,8 +17,8 @@ public class ImportTests
 {
     static readonly (string Name, string Text, string Read)[] Files =
     [
-        ("phrases.txt", "[eat, nice] [hello, grandpa]\n[big-, strong] [-gorilla, cat]\n",
-            """{"phrases":["[eat, nice] [hello, grandpa]","[big-, strong] [-gorilla, cat]"],"entries":[],"sites":[],"terms":[],"skipped":[]}"""),
+        ("phrases.txt", "[paint, bright] [wooden, boat]\n[big-, strong] [-gorilla, cat]\n",
+            """{"phrases":["[paint, bright] [wooden, boat]","[big-, strong] [-gorilla, cat]"],"entries":[],"sites":[],"terms":[],"skipped":[]}"""),
         ("terms.txt", "casino\npoker\nslot machine\n",
             """{"phrases":[],"entries":["casino","poker","slot machine"],"sites":[],"terms":["casino","poker","slot machine"],"skipped":[]}"""),
         ("hosts.txt", "0.0.0.0 ads.example.net\n0.0.0.0 tracker.example.com\n",
@@ -70,7 +70,7 @@ public class ImportTests
         Import(gui, "Phrases_Gossip_Phrases_Files", "file", "phrases.txt");
         gui.WaitFor(() => gui.Ran("phrase-set", "import", "Work (draft)", "Gossip", PathOf(gui, "phrases.txt")), "kc9k phrase-set import … phrases.txt");
         Close(gui, "Done");
-        // Rendered terms become one word set in the editor; nothing is added to the set.
+        // Rendered terms become one term set in the editor; nothing is added to the set.
         var before = gui.Commands().Count;
         Import(gui, "Phrases_Gossip_Phrases_Files", "file", "terms.txt");
         Close(gui, "Imported");
@@ -101,7 +101,7 @@ public class ImportTests
         Assert.DoesNotContain(gui.Commands().Skip(before), c => c.Contains("phrase-set"));
         Close(gui, "Done");
 
-        // From KC9K: another list's entries become a word set.
+        // From KC9K: another list's entries become a term set.
         Import(gui, "Phrases_Gossip_Phrases_Files", "kc9k", null);
         var other = real ? "Other: Rendered terms on page" : "Work: Blocked";
         gui.Invoke(gui.FindName(other, 20));
@@ -127,7 +127,7 @@ public class ImportTests
             gui.Invoke(gui.Find("SaveEdits", 30));
             gui.WaitFor(() => gui.Ran("block", "draft", "Work", "save"), "saved");
             var phrases = Phrases(gui);
-            Assert.Contains("[eat, nice] [hello, grandpa]", phrases);
+            Assert.Contains("[paint, bright] [wooden, boat]", phrases);
             Assert.Contains("[sunny, warm] [beach]", phrases);
             Assert.Equal(4, phrases.Count);
             var blocked = Entries(gui, "Blocked");

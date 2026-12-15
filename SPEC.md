@@ -49,7 +49,7 @@ Navigation only, adds no rules. Headings `## N.`/`### 3.N`, functions
 ## 1. Vision
 
 Control over one's digital life; break harmful habits (gaming, doom
-scrolling, adult content); fight software built to exploit psychology.
+scrolling); fight software built to exploit psychology.
 
 - **Very hard to get around.** Strictest setup: only a factory reset gets
   out, made deliberate by options the user chooses.
@@ -125,17 +125,17 @@ Order: Windows now (2026-11-21), then Android.
 | Term | Meaning | Not |
 |---|---|---|
 | **Target** | Anything a block acts on: site, URL entry, app, folder, window title entry, rendered term, phrase. | |
-| **Site** | Domain with subdomains (`reddit.com`, no `www.`), or wildcard domain (`*.xxx`). | URL entry |
+| **Site** | Domain with subdomains (`reddit.com`, no `www.`), or wildcard domain (`*.bet`). | URL entry |
 | **URL entry** | Domain plus path or query (`reddit.com/r/funny`). | Site |
-| **Wildcard** | Sites/URLs: `*` is any text. Terms/phrases: plain word = whole word; `*` matches inside a word (`porn*`). | Bridge |
+| **Wildcard** | Sites/URLs: `*` is any text. Terms/phrases: plain word = whole word; `*` matches inside a word (`car*`). | Bridge |
 | **Whole internet** | `*.*`. `file://`, localhost and LAN stay reachable. | |
 | **App** | Program matched by name, path, script, fingerprint (`sha256:…`), Flatpak ID or desktop unit. Its descendants close with it. | Window |
 | **Folder entry** | Directory: programs run from it are blocked apps; windows showing it close. | |
 | **Window title entry** | Words matched against app window titles. Never browsers (tabs are judged by lists). | Rendered term |
 | **Rendered term** | One **term** matched alone in title or text, or as words in the address. | Phrase |
-| **Phrase** | Terms from two or more **word sets** occurring together (formerly *word combination*). `[eat, nice] [hello, grandpa]` matches "Let's eat grandpa", not "Let's eat, grandpa!". | Rendered term |
+| **Phrase** | Terms from two or more **term sets** occurring together (formerly *word combination*). `[red, blue] [car, bike]` matches "a red car", not "red, car". A phrase and each term set have a name (default *Phrase N*, *Term set N*); a phrase set lists its phrases by name; names are labels (renaming never weakens). *(By claude, owner 2026-12-15)* | Rendered term |
 | **Term** | A word or several words (`long cat`). | |
-| **Word set** | Terms that may fill one place in a phrase; *necessary* or *optional*. | |
+| **Term set** | Terms that may fill one place in a phrase; *necessary* or *optional* (formerly *term set*). | |
 | **Phrase length** | Terms a match needs: from the number of necessary sets, but at least 2 (default), up to all sets. | |
 | **Bridge** | `big-` … `-gorilla`: up to 20 words of one sentence may be skipped between them. `-strong-` is a middle link. | Wildcard |
 
@@ -262,7 +262,7 @@ required, tamper protection settings can't be turned off.
 | **Threshold** | Per action. List: different rendered terms in page text. Phrase set: different phrases (default 1). |
 | **Hit count** | Per action, lists only (text): total matches incl. repeats. |
 | **Rate** | Per action, lists only (text): matches ÷ words, %; pages of ≥ 200 words. |
-| **Ad trigger** | Planned fourth scope: ad networks a page loads, by industry. |
+| **Ad trigger** | Fourth scope: ad networks a page loads, by group (general, gambling, crypto; check boxes, none preloaded) or by domain. *(By claude, owner 2026-12-15)* |
 
 ### 3.10 Bypass prevention
 
@@ -333,6 +333,7 @@ mode unless no-escape is on.
 | rule (for block/list) | block, list, entry ("rule" only for rule IDs, place rules, the `rules` feed) |
 | blocklist | blacklist |
 | word combination, page word, keyword | phrase, rendered term |
+| word set | term set |
 | whitelist | exception list |
 | profile | block, block preset |
 | unblock | switch off, unlock, pause, weaken |
@@ -398,15 +399,19 @@ GUI and CLI offer the same functions. Users work in the GUI.
     containing…*. Export list/phrase set to `.txt`.
   - Import is one button; KC9K reads the layout: phrases (`[a, b] [c]`, one
     per line) go into a phrase set; rendered terms (one per line, or a KC9K
-    list) become **one** word set `[term 1, term 2, …]`; sites, also from
+    list) become **one** term set `[term 1, term 2, …]`; sites, also from
     hosts files (`0.0.0.0 example.com`) and adblock rules
     (`||example.com^`), go into a list. Phrase sets export in phrase
     format, one per line.
   - Lists: create (kind; scope boxes), rename, delete, scope, actions,
     threshold, hit count, rate, test mode. Block password.
-  - Phrase sets: create (unnamed gets a name), rename, delete, scope,
+  - A card's *Looks at* and every action sit behind one *Actions* button;
+    a list or phrase set made in the GUI has no action ticked; saving a
+    block whose lists do nothing asks (*Go back* / *Save anyway*, *Don't
+    show again for* the block). *(By claude, owner 2026-12-15)*
+  - Phrase sets: create (unnamed: *Phrase set N*), rename, delete, scope,
     actions, threshold, test mode. Phrase editor inside the set's card (not
-    a pop-up): any number of word sets, each necessary/optional, phrase
+    a pop-up): any number of term sets, each necessary/optional, phrase
     length; double-click a phrase to load it; a new phrase is added with
     *Add phrase*; a changed loaded phrase is saved with *Save edits* and
     changes it (never adds a copy). *(By claude, owner 2026-12-15)*
@@ -689,14 +694,14 @@ Command/flag names follow the glossary; old names stay as aliases for a while.
 - **R-LIST-4** Text = rendered visible text; hidden/collapsed text doesn't count, text further down does. Each frame is judged on its own text.
 - **R-LIST-5** Case and accents ignored (é = e); look-alike letters from other alphabets count as Latin. Languages without word spaces are out of scope.
 - **R-LIST-6** Every count set on an action (threshold, hit count, rate) must be met.
-- **R-PHRASE-1** A phrase has ≥ 2 word sets; each freely necessary or optional (none necessary allowed). Phrase length ≥ 2 and ≥ the number of necessary sets.
+- **R-PHRASE-1** A phrase has ≥ 2 term sets; each freely necessary or optional (none necessary allowed). Phrase length ≥ 2 and ≥ the number of necessary sets.
 - **R-PHRASE-2** A match takes one term from each necessary set, plus optional ones up to the phrase length.
-- **R-PHRASE-3** One word set gives at most one term: `[long cat, neko] [running, sitting]` matches "long cat running", not "long cat neko".
+- **R-PHRASE-3** One term set gives at most one term: `[long cat, neko] [running, sitting]` matches "long cat running", not "long cat neko".
 - **R-PHRASE-4** Terms in any order, directly adjacent, separated only by blank space. Punctuation breaks the match. An in-word apostrophe is part of the word ("let's"); a hyphen between letters is blank space (`long cat` matches "long-cat").
 - **R-PHRASE-5** A break between page parts (heading, paragraph, list item, button) ends a sentence; phrases and bridges don't cross it.
 - **R-PHRASE-6** URL: decoded first (`%20` = space); separators `-` `_` `/` `.` `?` `=` `&` `+` `#` `:` `,` are blank space. (So no search lists: URL scope catches queries, text scope results.)
 - **R-PHRASE-7** A bridge skips 0–20 words between terms of different sets: `[big-, strong] [-gorilla, cat]` matches "big and long gorilla" and "big gorilla". Commas allowed, no `.` `!` `?`; order fixed (`big-` before `-gorilla`).
-- **R-PHRASE-8** A bridge needs both ends: `-gorilla` only after a `term-` of another set; `[-gorilla, cat] [jumping, river]` doesn't match "jumping gigantic gorilla". One-ended bridges are refused on entry. A middle link needs ≥ 3 word sets.
+- **R-PHRASE-8** A bridge needs both ends: `-gorilla` only after a `term-` of another set; `[-gorilla, cat] [jumping, river]` doesn't match "jumping gigantic gorilla". One-ended bridges are refused on entry. A middle link needs ≥ 3 term sets.
 - **R-PHRASE-9** Each phrase set action has a threshold of different phrases (default 1). No hit count or rate.
 - **R-PHRASE-10** Phrase sets can be exported, imported and kept as phrase set presets; no recording into them.
 - **R-TITLE-1** Window title entries never apply to browsers.
@@ -750,6 +755,7 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-18: Clock check may ask internet time (§4.10). SafeSearch lockable per engine (§4.10). When Linux is finished, the owner's brothers test it.
 - 2026-11-20: Lock stacking, no exceptions; re-lock optional, restores the whole configuration (§3.4, §4.6). Project presets optional, backup always (§3.13).
 - 2026-12-15 (recorded By claude): Allowance lifts locked blocks by itself (§3.6); hidden, not greyed, buttons and no explaining texts (R-GUI-3); one *Save edits* (§4.3); Breaks & allowance and Bypass prevention beside Automation (§4.3); Supported browsers without install, one SafeSearch (§4.10); FL Studio clip (§4.10); every lock shown at once in the lock dialog, no *More locks* (§4.6).
+- 2026-12-15 (recorded By claude), part 2: block page empty with *Blocked* / *see why* (§4.10); phrases and term sets named, "word set" → "term set" (§3); actions behind one button, none ticked in the GUI, a warning when saving without (§4.3); ad groups, none preloaded (§3); no porn or similar in examples.
 - 2026-11-20 (By Opus): Text lock challenge read by the command itself (§4.6).
 - 2026-11-21 (By Opus): Draft tabs (§4.3); `file://` blocking (§4.10); firmware lock (§4.10); tamper protection defaults (§4.10); setting locks stack (§4.6); freeze extension (§4.8); guided setup (§4.10); SafeSearch on other engines (§4.10).
 - 2026-11-21: Android app planned (§8); the built Nokia mode becomes an ordinary block (All apps; phone and SMS apps as app exceptions) automated by a Home place, monk mode for the network.

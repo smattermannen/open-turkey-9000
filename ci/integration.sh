@@ -185,15 +185,15 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
 done
 
 ot block create lists
-ot block add lists reddit.com 'reddit.com/r/funny' '*.xxx' example.info
+ot block add lists reddit.com 'reddit.com/r/funny' '*.zzz' example.info
 ot block add-exception lists reddit.com/r/programming
 ot start lists
 CR=/etc/opt/chrome/policies/managed/kc9k.json
 check "exception reaches Chromium" sudo grep -q 'reddit.com/r/programming' "$CR"
-check "wildcard reaches Chromium" sudo grep -q '"xxx"' "$CR"
+check "wildcard reaches Chromium" sudo grep -q '"zzz"' "$CR"
 check "excepted domain leaves hosts" fails grep -q ' reddit.com' /etc/hosts
 check "other domain stays in hosts" grep -q 'example.info' /etc/hosts
-check "blocked export" bash -c 'kc9k block export-list lists blocked | grep -qx "\*.xxx"'
+check "blocked export" bash -c 'kc9k block export-list lists blocked | grep -qx "\*.zzz"'
 check "exceptions export" bash -c 'kc9k block export-list lists exceptions | grep -qx reddit.com/r/programming'
 printf 'a.example.com\n# comment\nb.example.com/path\n' > /tmp/blocked.txt
 printf 'c.example.com\n' > /tmp/exceptions.txt

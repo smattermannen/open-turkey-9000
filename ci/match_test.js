@@ -42,11 +42,11 @@ const failed0 = [];
 // The index (kc9kIndex) answers exactly as testing every entry's regular
 // expression would, and costs about the same with 100,000 entries.
 {
-  const entries = ["reddit.com", "*.xxx", "*.example.org", "news.ycombinator.com", "youtube.com/shorts",
+  const entries = ["reddit.com", "*.zzz", "*.example.org", "news.ycombinator.com", "youtube.com/shorts",
     "*.tumblr.com/tagged", "*casino*", "google.com/*q=*unicorn*", "a.b.c.d", "file://*", "https://imgur.com",
     "*.*", "x.com/home", "co.uk"];
   const urls = ["https://www.reddit.com/r/x", "https://old.reddit.com", "https://reddit.com.evil.net/",
-    "https://notreddit.com/", "https://site.xxx/", "https://xxx/", "https://example.org/", "https://a.example.org/z",
+    "https://notreddit.com/", "https://site.zzz/", "https://zzz/", "https://example.org/", "https://a.example.org/z",
     "https://news.ycombinator.com/item", "https://youtube.com/shorts/abc", "https://m.youtube.com/shorts/x",
     "https://youtube.com/watch", "https://staff.tumblr.com/tagged/art", "https://tumblr.com/tagged",
     "https://bigcasino.net", "https://google.com/search?q=pink+unicorn", "https://e.a.b.c.d/", "https://imgur.com/a",
@@ -86,9 +86,9 @@ const failed0 = [];
 // The word index (kc9kWordIndex) counts exactly as each term's regular
 // expression does, and reads a long page with 1,000 terms quickly.
 {
-  const vocab = ["porn", "pornstar", "xporn", "casino", "Casinos", "bet", "betting", "abet", "Ångström", "naïve",
-    "18", "x18x", "cat", "long", "abcab", "ab", "b", "pornporn"];
-  const terms = ["porn", "porn*", "*porn", "*porn*", "casino*", "bet", "*bet", "b*t", "a*c*b", "ab*b", "ångström",
+  const vocab = ["dice", "dicestar", "xdice", "casino", "Casinos", "bet", "betting", "abet", "Ångström", "naïve",
+    "18", "x18x", "cat", "long", "abcab", "ab", "b", "dicedice"];
+  const terms = ["dice", "dice*", "*dice", "*dice*", "casino*", "bet", "*bet", "b*t", "a*c*b", "ab*b", "ångström",
     "NAÏVE", "18", "18+", "long cat", "*", "c*", "(long, big) cat"];
   let seed = 7;
   const rand = (n) => {
@@ -280,8 +280,8 @@ const failed0 = [];
 // characters inside a word.
 {
   const folds = {
-    "ΗΟΤ": "hot", "ΝΕΤFLΙΧ": "netflix", "ᴘᴏʀɴ": "porn", "ｐｏｒｎ": "porn", "𝐩𝐨𝐫𝐧": "porn",
-    "𝔭𝔬𝔯𝔫": "porn", "ⓟⓞⓡⓝ": "porn", "p\u200Bo\u00ADr\u2060n": "porn", "ﬁnance": "finance",
+    "ΗΟΤ": "hot", "ΝΕΤFLΙΧ": "netflix", "ᴅɪᴄᴇ": "dice", "ｄｉｃｅ": "dice", "𝐝𝐢𝐜𝐞": "dice",
+    "𝔡𝔦𝔠𝔢": "dice", "ⓓⓘⓒⓔ": "dice", "d\u200Bi\u00ADc\u2060e": "dice", "ﬁnance": "finance",
     "İstanbul": "istanbul", "һօս": "hou", "саsіnо": "casino", "СОКЕ": "coke",
   };
   for (const [input, want] of Object.entries(folds)) {
@@ -290,13 +290,13 @@ const failed0 = [];
     }
   }
   const list = kc9kCompileLists([{
-    id: 10, block: "b", name: "Words", url_terms: ["casino"], title: ["porn"], text: ["poker"],
+    id: 10, block: "b", name: "Words", url_terms: ["casino"], title: ["dice"], text: ["poker"],
     actions: [{ action: "block", distinct: 1, hits: 1 }], except: { url: [], title: [], text: [] },
   }]);
   const hit = (url, title, text) => kc9kListMatches(list, { url, title, text }).length > 0;
-  if (!hit("https://example.com/", "free ᴘᴏʀɴ here", "") || !hit("https://example.com/", "", "Ｐｏｋｅｒ night") ||
+  if (!hit("https://example.com/", "free ᴅɪᴄᴇ here", "") || !hit("https://example.com/", "", "Ｐｏｋｅｒ night") ||
     !hit("https://example.com/", "", "online p\u200Boker") || !hit("https://example.com/?q=%D1%81asino", "", "") ||
-    hit("https://example.com/", "pornhub", "") || hit("https://example.com/", "", "poke\u200Br\u200Bs") ||
+    hit("https://example.com/", "dicehub", "") || hit("https://example.com/", "", "poke\u200Br\u200Bs") ||
     hit("https://example.com/", "a normal page", "nothing to see")) {
     failed0.push("R-LIST-5 look-alikes in a list");
   }
@@ -314,8 +314,8 @@ const failed0 = [];
 {
   const P = (sets, length) => ({ sets: sets.map((terms) => Array.isArray(terms) ? { terms, necessary: true } : terms), length });
   const phraseCases = [
-    [P([["eat", "nice"], ["hello", "grandpa"]]), "Let's eat grandpa", true],
-    [P([["eat", "nice"], ["hello", "grandpa"]]), "Let's eat, grandpa!", false],
+    [P([["paint", "bright"], ["wooden", "boat"]]), "Let's paint boat", true],
+    [P([["paint", "bright"], ["wooden", "boat"]]), "Let's paint, boat!", false],
     [P([["long cat", "neko"], ["running", "sitting"]]), "long cat running", true],
     [P([["long cat", "neko"], ["running", "sitting"]]), "long cat neko", false],
     [P([["long cat", "neko"], ["running", "sitting"]]), "a long-cat sitting here", true],
@@ -331,8 +331,8 @@ const failed0 = [];
     [P([["red"], ["car"], { terms: ["big"], necessary: false }], 3), "red car", false],
     [P([["red"], ["car"], { terms: ["big"], necessary: false }], 3), "big red car", true],
     [P([["red"], ["car"], { terms: ["big"], necessary: false }]), "car red", true],
-    [P([["porn*"], ["video*"]]), "pornstar videos", true],
-    [P([["porn*"], ["video*"]]), "pornstar\nvideos", false],
+    [P([["dice*"], ["video*"]]), "dicestar videos", true],
+    [P([["dice*"], ["video*"]]), "dicestar\nvideos", false],
     [P([["let's"], ["go"]]), "Let's go", true],
   ];
   for (const [phrase, text, want] of phraseCases) {
@@ -340,14 +340,14 @@ const failed0 = [];
       failed0.push("phrase " + JSON.stringify(phrase.sets) + " on " + JSON.stringify(text) + ": want " + want);
     }
   }
-  // §4.3: any number of word sets (the old bit mask stopped at 31).
+  // §4.3: any number of term sets (the old bit mask stopped at 31).
   const manySets = [];
   for (let i = 0; i < 40; i++) {
     manySets.push(["w" + i]);
   }
   const manyWords = manySets.map((t) => t[0]).join(" ");
   if (!kc9kPhraseMatcher(P(manySets)).test(manyWords) || kc9kPhraseMatcher(P(manySets)).test(manyWords.replace(" w35 ", " x "))) {
-    failed0.push("a phrase of 40 word sets");
+    failed0.push("a phrase of 40 term sets");
   }
   const inUrl = kc9kPhraseMatcher(P([["long cat"], ["video"]]), "url");
   if (!inUrl.test("https://example.com/long-cat_video?x=1") || !inUrl.test("https://example.com/long%20cat/video")) {
@@ -365,15 +365,15 @@ const failed0 = [];
 // the block's exceptions spare the page (R-LIST-1, R-PHRASE-9).
 {
   const rule = (distinct, except) => kc9kCompileLists([{
-    id: -1, block: "b", name: "Grandpa", url: [], title: [], text: [],
+    id: -1, block: "b", name: "Boat", url: [], title: [], text: [],
     phrases: [
-      { sets: [{ terms: ["eat"], necessary: true }, { terms: ["grandpa"], necessary: true }] },
+      { sets: [{ terms: ["paint"], necessary: true }, { terms: ["boat"], necessary: true }] },
       { sets: [{ terms: ["big-"], necessary: true }, { terms: ["-gorilla"], necessary: true }] },
     ],
     phrase_scope: ["text"], actions: [{ action: "block", distinct, hits: 1 }],
     except: except || { url: [], title: [], text: [] },
   }]);
-  const page = { url: "https://example.com/", title: "", text: "Let's eat grandpa. A big grey gorilla." };
+  const page = { url: "https://example.com/", title: "", text: "Let's paint boat. A big grey gorilla." };
   if (kc9kListMatches(rule(1), page).length !== 1 || kc9kListMatches(rule(2), page).length !== 1 ||
     kc9kListMatches(rule(3), page).length !== 0) {
     failed0.push("a phrase set's threshold counts different phrases");
@@ -390,8 +390,8 @@ const failed0 = [];
   // §3.2 test mode for a phrase set: it never acts, and the report names
   // the phrases found and whether each action would apply.
   const testing = kc9kCompileLists([{
-    id: -2, block: "b", name: "Grandpa", test: true, url: [], title: [], text: [],
-    phrases: [{ sets: [{ terms: ["eat"], necessary: true }, { terms: ["grandpa"], necessary: true }] },
+    id: -2, block: "b", name: "Boat", test: true, url: [], title: [], text: [],
+    phrases: [{ sets: [{ terms: ["paint"], necessary: true }, { terms: ["boat"], necessary: true }] },
       { sets: [{ terms: ["big-"], necessary: true }, { terms: ["-gorilla"], necessary: true }] }],
     phrase_scope: ["text"], actions: [{ action: "block", distinct: 2, hits: 1 }, { action: "greyscale", distinct: 3, hits: 1 }],
     except: { url: [], title: [], text: [] },
@@ -419,15 +419,15 @@ const keywordCases = [
   ["18+", "This site is 18+ only", true],
   ["18+", "Item 1118+ in stock", false],
   ["18+", "page 18+3", true],
-  ["porn", "free porn here", true],
-  ["porn", "Pornhub", false],
-  ["porn", "PORN.", true],
-  ["*porn*", "visit pornhub today", true],
-  ["porn*", "a pornstar", true],
-  ["porn*", "xporn", false],
-  ["*porn", "xporn", true],
-  ["nsfw", "NSFW content", true],
-  ["nsfw", "nsfwish", false],
+  ["dice", "free dice here", true],
+  ["dice", "Dicehub", false],
+  ["dice", "DICE.", true],
+  ["*dice*", "visit dicehub today", true],
+  ["dice*", "a dicestar", true],
+  ["dice*", "xdice", false],
+  ["*dice", "xdice", true],
+  ["spam", "SPAM content", true],
+  ["spam", "spamish", false],
   ["free money", "get free   money now", true],
   ["free money", "freemoney", false],
   ["hentai", "ヘンタイ hentai!", true],
@@ -457,14 +457,14 @@ const keywordCases = [
   ["car (very cheap)", "a very cheap car", true],
   ["car (very cheap)", "a cheap car", false],
   // Several boxes, each needing a number of different words of it.
-  ["(car, lambo*, sheep)(big, small, nice):2(sport, hello, *niece*)", "a big nice sport car", true],
-  ["(car, lambo*, sheep)(big, small, nice):2(sport, hello, *niece*)", "small sheep nice nieces", true],
-  ["(car, lambo*, sheep)(big, small, nice):2(sport, hello, *niece*)", "a big sport car", false],
-  ["(car, lambo*, sheep)(big, small, nice):2(sport, hello, *niece*)", "a big big sport car", false],
-  ["(car, lambo*, sheep)(big, small, nice):2(sport, hello, *niece*)", "big nice car, sport", false],
-  ["(car, lambo*, sheep)(big, small, nice):2(sport, hello, *niece*)", "big nice car and sport", false],
-  ["(car, lambo*, sheep)(big, small, nice):2(sport, hello, *niece*)", "big nice car", false],
-  ["(car, lambo*) (big, small, nice):2 (sport, hello)", "Hello, a nice big Lamborghini sport", true],
+  ["(car, lambo*, sheep)(big, small, bright):2(sport, wooden, *niece*)", "a big bright sport car", true],
+  ["(car, lambo*, sheep)(big, small, bright):2(sport, wooden, *niece*)", "small sheep bright nieces", true],
+  ["(car, lambo*, sheep)(big, small, bright):2(sport, wooden, *niece*)", "a big sport car", false],
+  ["(car, lambo*, sheep)(big, small, bright):2(sport, wooden, *niece*)", "a big big sport car", false],
+  ["(car, lambo*, sheep)(big, small, bright):2(sport, wooden, *niece*)", "big bright car, sport", false],
+  ["(car, lambo*, sheep)(big, small, bright):2(sport, wooden, *niece*)", "big bright car and sport", false],
+  ["(car, lambo*, sheep)(big, small, bright):2(sport, wooden, *niece*)", "big bright car", false],
+  ["(car, lambo*) (big, small, bright):2 (sport, wooden)", "Wooden, a bright big Lamborghini sport", true],
   ["(a, b, c):2", "c a", true],
   ["(a, b, c):2", "a a", false],
   ["(a, b, c):3", "b c a b", true],
@@ -485,7 +485,7 @@ for (const [keyword, text, want] of keywordCases) {
 
 // Lists: distinct keywords count once each, and thresholds apply per action.
 let checks = 0;
-const text = "nsfw nsfw nsfw nsfw 18+";
+const text = "spam spam spam spam 18+";
 const check = (name, got, want) => {
   checks++;
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -494,34 +494,34 @@ const check = (name, got, want) => {
   }
 };
 const none = { url: [], title: [], text: [] };
-check("repeats count once", kc9kCountKeywords(text, ["nsfw", "18+", "porn"]), 2);
+check("repeats count once", kc9kCountKeywords(text, ["spam", "18+", "dice"]), 2);
 const words = kc9kCompileLists([{
-  url: [], title: [], text: ["nsfw", "18+", "porn"],
+  url: [], title: [], text: ["spam", "18+", "dice"],
   actions: [{ action: "block", distinct: 3 }, { action: "greyscale", distinct: 1 }, { action: "no-images", distinct: 2 }],
   except: { url: ["wikipedia.org"], title: [], text: [] },
 }]);
 const at = (url, extra) => Object.assign({ url, title: "" }, extra);
 check("thresholds", kc9kListActions(words, at("https://example.com/", { text })), { greyscale: true, "no-images": true });
-check("three different block", kc9kListActions(words, at("https://example.com/", { text: text + " porn" })).block, true);
-check("excepted site", kc9kListActions(words, at("https://en.wikipedia.org/wiki/X", { text: text + " porn" })), {});
+check("three different block", kc9kListActions(words, at("https://example.com/", { text: text + " dice" })).block, true);
+check("excepted site", kc9kListActions(words, at("https://en.wikipedia.org/wiki/X", { text: text + " dice" })), {});
 check("text unknown yet", kc9kListActions(words, { url: "https://example.com/" }), {});
 check("not a web page", kc9kListActions(words, at("about:blank", { text })), {});
 
 // Hits count repeats: block at 1 different word but 5 times in all.
 const often = kc9kCompileLists([{
-  url: [], title: [], text: ["nsfw", "18+"], except: none,
+  url: [], title: [], text: ["spam", "18+"], except: none,
   actions: [{ action: "block", distinct: 1, hits: 5 }, { action: "greyscale", distinct: 2, hits: 3 }],
 }]);
-check("too few hits", kc9kListActions(often, at("https://a.com/", { text: "nsfw nsfw nsfw nsfw" })), {});
-check("enough hits", kc9kListActions(often, at("https://a.com/", { text: "nsfw nsfw nsfw nsfw NSFW" })), { block: true });
-check("hits and different words", kc9kListActions(often, at("https://a.com/", { text: "nsfw 18+ nsfw" })), { greyscale: true });
+check("too few hits", kc9kListActions(often, at("https://a.com/", { text: "spam spam spam spam" })), {});
+check("enough hits", kc9kListActions(often, at("https://a.com/", { text: "spam spam spam spam SPAM" })), { block: true });
+check("hits and different words", kc9kListActions(often, at("https://a.com/", { text: "spam 18+ spam" })), { greyscale: true });
 check("a run counts once", kc9kTextHits(kc9kKeywordMatchers(["(car)(red, big, blue):2"]), "red big blue car. big car, red. blue red car big"), { distinct: 1, total: 2 });
 check("a combination counts once per pair", kc9kTextHits(kc9kKeywordMatchers(["car(red, big)"]), "red car, big car, big red car, car"), { distinct: 1, total: 3 });
 check("not a combination", ["cars", "cars(red, )", "a, b(c)", "(a)", "(a, b):0", "(a)(b", "a(b)c:2", "(a):x", ")(a)(b)", "(a))(b)"].map(kc9kCombination), [null, null, null, null, null, null, null, null, null, null]);
 check("combination boxes", kc9kCombination(" (car, lambo*) ( red ,big beautiful):2 (x) cars"), [
   { terms: ["car", "lambo*"], min: 1 }, { terms: ["red", "big beautiful"], min: 2 }, { terms: ["x"], min: 1 }, { terms: ["cars"], min: 1 }]);
 check("one box needing two", kc9kCombination("(a, b):2"), [{ terms: ["a", "b"], min: 2 }]);
-check("hits are whole words",kc9kTextHits(kc9kKeywordMatchers(["porn", "*porn*"]), "porn pornhub PORN"), { distinct: 2, total: 5 });
+check("hits are whole words",kc9kTextHits(kc9kKeywordMatchers(["dice", "*dice*"]), "dice dicehub DICE"), { distinct: 2, total: 5 });
 
 // An address list takes every action at once, whatever the thresholds.
 const sites = kc9kCompileLists([{
@@ -537,14 +537,14 @@ check("other site", kc9kListActions(sites, { url: "https://example.com/", title:
 // R-PHRASE-6: a term list that looks at the url reads the decoded address
 // as words, its separators as blank space; whole words still.
 const urlTerms = kc9kCompileLists([{
-  url: [], url_terms: ["long cat", "porn"], title: [], text: [],
+  url: [], url_terms: ["long cat", "dice"], title: [], text: [],
   actions: [{ action: "block", distinct: 5 }], except: { url: [], title: [], text: [], url_terms: ["lecture"] },
 }]);
 check("R-PHRASE-6 term in the address", kc9kListActions(urlTerms, { url: "https://example.com/videos/long-cat_2?q=x" }).block, true);
 check("R-PHRASE-6 decoded first", kc9kListActions(urlTerms, { url: "https://example.com/search?q=long%20cat" }).block, true);
 check("R-PHRASE-6 plus is a space", kc9kListActions(urlTerms, { url: "https://example.com/search?q=long+cat" }).block, true);
-check("R-PHRASE-6 whole words", kc9kListActions(urlTerms, { url: "https://pornhub.example/" }), {});
-check("R-PHRASE-6 domain words", kc9kListActions(urlTerms, { url: "https://www.porn.example/" }).block, true);
+check("R-PHRASE-6 whole words", kc9kListActions(urlTerms, { url: "https://dicehub.example/" }), {});
+check("R-PHRASE-6 domain words", kc9kListActions(urlTerms, { url: "https://www.dice.example/" }).block, true);
 check("R-PHRASE-6 url term exception", kc9kListActions(urlTerms, { url: "https://example.com/lecture/long-cat" }), {});
 check("R-PHRASE-6 needs no page text", kc9kReadsPage(urlTerms), false);
 
@@ -584,6 +584,10 @@ check("block alone", outcome("https://a.com/"), { device: false, page: "block", 
     { url: "https://e.com/", title: "Daily news" }), [{ kind: "term", items: ["news"] }]);
   check("found: a term in the address", found([{ id: 1, url_terms: ["shop"], actions: act }],
     { url: "https://e.com/shop/1" }), [{ kind: "term", items: ["shop"] }]);
+  // Owner 2026-12-15: a phrase is shown by its name, with its text.
+  check("found: a named phrase", found([{ id: -1, phrase_scope: ["text"], actions: act,
+    phrases: [{ name: "Paint", sets: [{ terms: ["red"], necessary: true }, { terms: ["car"], necessary: true }] }] }],
+    { url: "https://e.com/", title: "", text: "a red car" }), [{ kind: "phrase", items: ["Paint: [red] [car]"] }]);
 }
 check("redirect beats block", [outcome("https://a.com/x").page, outcome("https://a.com/x").param], ["redirect", "https://calm.example/"]);
 check("image and a device action", [outcome("https://a.com/x/y").page, outcome("https://a.com/x/y").device, outcome("https://a.com/x/y").lists.length], ["image", true, 3]);
@@ -784,18 +788,18 @@ if (typeof kc9kSocialRedirect === "function") {
 // action; subdomains count; address exceptions spare the page.
 {
   const compiled = kc9kCompileLists([
-    { id: 7, block: "b", name: "Adult ads", url: [], title: [], text: [], ads: ["exoclick.com"],
+    { id: 7, block: "b", name: "Ad networks", url: [], title: [], text: [], ads: ["criteo.com"],
       actions: [{ action: "block", distinct: 1, hits: 1 }], except: { url: ["safe.example"] } },
     { id: 8, block: "b", name: "Other", url: ["x.example"], title: [], text: [],
       actions: [{ action: "block" }], except: {} },
   ]);
-  const hit = kc9kAdMatches(compiled, "syndication.exoclick.com", "https://tube.example/v/1");
+  const hit = kc9kAdMatches(compiled, "syndication.criteo.com", "https://tube.example/v/1");
   if (hit.length !== 1 || hit[0].list.id !== 7 || hit[0].actions[0].action !== "block") {
     console.error("FAIL ad trigger match", JSON.stringify(hit.map((m) => m.list.id)));
     process.exitCode = 1;
   }
-  if (kc9kAdMatches(compiled, "notexoclick.com", "https://tube.example/").length !== 0 ||
-    kc9kAdMatches(compiled, "ads.exoclick.com", "https://safe.example/page").length !== 0) {
+  if (kc9kAdMatches(compiled, "notcriteo.com", "https://tube.example/").length !== 0 ||
+    kc9kAdMatches(compiled, "ads.criteo.com", "https://safe.example/page").length !== 0) {
     console.error("FAIL ad trigger: lookalike host or excepted page matched");
     process.exitCode = 1;
   }
@@ -849,26 +853,26 @@ if (typeof kc9kSocialRedirect === "function") {
 // judges (kc9kAdsByPage, page.adHosts).
 {
   const make = (extra, except) => kc9kCompileLists([Object.assign({
-    id: 30, block: "b", name: "Ads", url: [], title: [], text: [], ads: ["ExoClick.com"],
+    id: 30, block: "b", name: "Ads", url: [], title: [], text: [], ads: ["Criteo.com"],
     actions: [{ action: "block", distinct: 1, hits: 1 }],
     except: Object.assign({ url: [], title: [], text: [] }, except || {}),
   }, extra || {})]);
   const ads = make();
   const n = (compiled, host, page) => kc9kAdMatches(compiled, host, page).length;
   const cases = [
-    [n(ads, "ADS.EXOCLICK.COM.", "https://tube.example/"), 1, "capitals and a final dot"],
-    [n(ads, "exoclick.com", "https://tube.example/"), 1, "the network itself"],
+    [n(ads, "ADS.CRITEO.COM.", "https://tube.example/"), 1, "capitals and a final dot"],
+    [n(ads, "criteo.com", "https://tube.example/"), 1, "the network itself"],
     [n(ads, "", "https://tube.example/"), 0, "no host"],
-    [n(ads, "exoclick.com.evil.example", "https://tube.example/"), 0, "the name inside another domain"],
-    [n(ads, "exoclick.com", ""), 1, "no page address: no exception to check"],
-    [n(make({ test: true }), "exoclick.com", "https://tube.example/"), 0, "test mode doesn't run"],
-    [n(make({ actions: [] }), "exoclick.com", "https://tube.example/"), 0, "a list without actions"],
-    [n(make({}, { url_terms: ["school"] }), "exoclick.com", "https://news.example/school-trip"), 0, "a URL-term exception spares the page"],
-    [n(make({}, { url_terms: ["school"] }), "exoclick.com", "https://news.example/sports"), 1, "and only its pages"],
-    [n(make({}, { text: ["homework"] }), "exoclick.com", "https://news.example/"), 0, "a text exception: left to the page"],
-    [n(make({}, { title: ["Homework"] }), "exoclick.com", "https://news.example/"), 0, "a title exception: left to the page"],
+    [n(ads, "criteo.com.evil.example", "https://tube.example/"), 0, "the name inside another domain"],
+    [n(ads, "criteo.com", ""), 1, "no page address: no exception to check"],
+    [n(make({ test: true }), "criteo.com", "https://tube.example/"), 0, "test mode doesn't run"],
+    [n(make({ actions: [] }), "criteo.com", "https://tube.example/"), 0, "a list without actions"],
+    [n(make({}, { url_terms: ["school"] }), "criteo.com", "https://news.example/school-trip"), 0, "a URL-term exception spares the page"],
+    [n(make({}, { url_terms: ["school"] }), "criteo.com", "https://news.example/sports"), 1, "and only its pages"],
+    [n(make({}, { text: ["homework"] }), "criteo.com", "https://news.example/"), 0, "a text exception: left to the page"],
+    [n(make({}, { title: ["Homework"] }), "criteo.com", "https://news.example/"), 0, "a title exception: left to the page"],
     [n(kc9kCompileLists([{ id: 31, block: "b", name: "None", url: ["x.example"], title: [], text: [],
-      actions: [{ action: "block" }], except: {} }]), "exoclick.com", "https://tube.example/"), 0, "a list without ads"],
+      actions: [{ action: "block" }], except: {} }]), "criteo.com", "https://tube.example/"), 0, "a list without ads"],
   ];
   for (const [got, want, what] of cases) {
     if (got !== want) {
@@ -881,9 +885,9 @@ if (typeof kc9kSocialRedirect === "function") {
   // (the background has them).
   const byPage = make({}, { text: ["homework"] });
   const page = (text, adHosts) => kc9kListMatches(byPage, { url: "https://news.example/", title: "", text, adHosts }).length;
-  if (page("today's news", ["cdn.exoclick.com"]) !== 1 || page("homework help", ["cdn.exoclick.com"]) !== 0 ||
+  if (page("today's news", ["cdn.criteo.com"]) !== 1 || page("homework help", ["cdn.criteo.com"]) !== 0 ||
     page("today's news", ["cdn.other.example"]) !== 0 || page("today's news", undefined) !== 0 ||
-    kc9kListMatches(ads, { url: "https://news.example/", title: "", text: "x", adHosts: ["exoclick.com"] }).length !== 0) {
+    kc9kListMatches(ads, { url: "https://news.example/", title: "", text: "x", adHosts: ["criteo.com"] }).length !== 0) {
     console.error("FAIL ad trigger judged with the page");
     process.exitCode = 1;
   }

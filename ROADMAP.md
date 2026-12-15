@@ -38,7 +38,7 @@ its bypass prevention).
 | B12 | Chrome: a person opens the popup and tries to remove the extension | §3.13 | browsers | owner |
 | D3 | Instagram "Following only": logged in, no suggested posts | §3.2 | extension | owner |
 | 2.1 | Circadian on a laptop backlight, ddcutil, several screens, GNOME/MATE | §4.10 | circadian | owner, vm |
-| 2.2 | Ad trigger: gambling and dating domains seen live; by-page browser test | §3.9 | actions | agent, box |
+| 2.2 | Ad trigger: gambling domains seen live; by-page browser test | §3.9 | actions | agent, box |
 | 2.4 | SafeSearch per engine in LibreWolf | §4.10 | browsers | box |
 | 2.6 | PAM root guard (`ci/strict_pam_vm_test.sh`, never run); firmware lock on real firmware | §4.10 | device | vm, owner |
 | 2.7 | Text lock's challenge window on a real desktop | R-LOCK-5, §4.6 | locks | box |
@@ -129,12 +129,24 @@ items §3.1.
     for the new layout, never run), the Android build, the owner's look. M
   - [ ] `A20` Part 2. Built: the blocked page (§4.10 Blocked page: empty,
     corner "Blocked", *see why*, what was found; `notifications page`,
-    `available`; `block why B`; Linux and Windows GUIs; `ci/match_test.js`,
-    `ci/background_test.js`, `TestBlockedPageSettings`, `TestRulesAvailable`;
-    `ci/extras_test.py` changed, not run). Not built: named phrase sets,
-    phrases and term sets ("word sets" renamed), *Add phrase* only;
-    actions as a button, none chosen by default, a warning when saving
-    without; no explicit examples; ads usable without preloaded networks. L
+    `available`; `block why B`; `ci/match_test.js`, `ci/background_test.js`,
+    `TestBlockedPageSettings`, `TestRulesAvailable`; `ci/extras_test.py`
+    changed, not run). Phrases and term sets named (default *Phrase N*,
+    *Term set N*, `Name: [Set: a] [b]`; a rename never weakens,
+    `renamesPhrase`; phrase sets *Phrase set N*); the set lists names; the
+    block page shows "name: phrase"; "word set" → "term set" everywhere.
+    Actions behind one *Actions* button with *Looks at*; GUI-made blocks,
+    lists, phrase sets get no action (`--no-action`; the command line keeps
+    *block* by default: 94 tests and scripts rely on it); saving a block
+    whose lists do nothing asks (Go back / Save anyway / Don't show again,
+    per block, a GUI preference). Ads: groups general, gambling, crypto as
+    check boxes when Ads is ticked, none preloaded; a group name is never a
+    term (`PageEntries`); adult and dating groups retired
+    (`migrateRetiredAdGroups` writes out their domains). Examples without
+    porn and the old phrase example, tests included. Linux and Windows
+    GUIs; GTK smokes, `windows/gui/check.sh` and Go tests pass. Left: the
+    Windows UI tests in CI (changed, `SavingWithNoActionAsks` new); Android
+    phrase names (its parser reads no names yet). M
 
 - [ ] **Owner report 2026-11-20** (D3 left).
   - **D3** Instagram `instagram:following-only`: `/` → `/?variant=following`
@@ -474,7 +486,7 @@ Only rows not fully built.
 - **2.2 Ad trigger** (M): built (scope `ads`, `db.AdIndustries`), checked
   against EasyList and other lists and a crawl of 60 real pages
   (`TestAdIndustriesSeenLive`); `ci/extras_test.py` passes in LibreWolf.
-  Left: gambling and dating domains seen live (only list-named ones kept;
+  Left: gambling domains seen live (only list-named ones kept;
   their sites' ads come through general exchanges no industry can name);
   the by-page judging of extension 1.30.0 (`kc9kAdsByPage`) not run in a
   browser test.

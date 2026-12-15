@@ -2,7 +2,7 @@
 // remove with the button or Delete/Backspace (the selection moves to the
 // next); Ctrl/Shift-click and Ctrl+A select several; double-click moves an
 // entry into the box to edit it (removed, then added again: R-WEAK-5);
-// Ctrl+F finds. Lists of words for adult sites can be covered until clicked.
+// Ctrl+F finds. Private lists of words can be covered until clicked.
 // A grip under the list makes it taller; the height is kept per kind of list.
 using Kc9k.Core;
 using Microsoft.UI.Input;

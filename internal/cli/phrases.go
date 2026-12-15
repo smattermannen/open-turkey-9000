@@ -1,8 +1,8 @@
 // phrases.go — kc9k phrase-set: phrase sets (§3.1, §3.2, R-PHRASE-1 to 10).
 //
 //	kc9k phrase-set show <block> [<set>]
-//	kc9k phrase-set create <block> <set> [--url --title --text]
-//	kc9k phrase-set add <block> <set> "[eat, nice] [hello, grandpa]" ...
+//	kc9k phrase-set create <block> [<set>] [--url --title --text]
+//	kc9k phrase-set add <block> <set> "Cars: [Colour: red, blue] [car, bike]" ...
 //	kc9k phrase-set remove <block> <set> "<phrase>"
 //	kc9k phrase-set change <block> <set> "<old phrase>" "<new phrase>"
 //	kc9k phrase-set scope <block> <set> url|title|text on|off
@@ -31,20 +31,22 @@ import (
 
 var phraseSetCmd = &cobra.Command{
 	Use:   "phrase-set",
-	Short: "Phrase sets: words that count only together, such as [eat, nice] [hello, grandpa]",
+	Short: "Phrase sets: terms that count only together, such as [red, blue] [car, bike]",
 	Long: `A phrase set is a named set of phrases in a block, with a scope (where it
 looks: url, title, text) and its own actions, like a blacklist. A phrase is
-two or more word sets in brackets; a match takes one term from each, directly
+two or more term sets in brackets; a match takes one term from each, directly
 after each other in any order, in one sentence:
 
-  [eat, nice] [hello, grandpa]       matches "Let's eat grandpa", not "Let's eat, grandpa!"
+  [red, blue] [car, bike]             matches "a red car", not "it was red, car keys"
   [long cat, neko] [running, sitting] matches "long cat running" and "long-cat sitting"
-  [big-, strong] [-gorilla, cat]     a bridge: up to 20 words between big and gorilla
-  [red] [car] [big]?                 a ? makes a word set (third or later) optional
-  [red] [car] [big, small]? :3       :N is the phrase length: how many terms a match needs
+  [big-, strong] [-gorilla, cat]      a bridge: up to 20 words between big and gorilla
+  [red] [car] [big]?                  a ? makes a term set (third or later) optional
+  [red] [car] [big, small]? :3        :N is the phrase length: how many terms a match needs
+  Cars: [Colour: red, blue] [car]     a phrase's name before it, a term set's in its brackets
 
-In a term, * matches inside a word (porn*). Each action has a threshold: how
-many different phrases of the set must match (default 1). The block's
+Phrases and term sets without a name are called Phrase 1, Term set 1 and so
+on. In a term, * matches inside a word (car*). Each action has a threshold:
+how many different phrases of the set must match (default 1). The block's
 exceptions spare pages from its phrase sets too.`,
 }
 
@@ -101,10 +103,17 @@ var phraseSetShowCmd = &cobra.Command{
 }
 
 var phraseSetCreateCmd = &cobra.Command{
-	Use:   "create <block> <set> [--url --title --text]",
-	Short: "Make a phrase set (it blocks what it matches; looks at the text unless told otherwise)",
-	Args:  cobra.ExactArgs(2),
+	Use:   "create <block> [<set>] [--url --title --text]",
+	Short: "Make a phrase set (looks at the text unless told otherwise; named \"Phrase set N\" when no name is given)",
+	Args:  cobra.RangeArgs(1, 2),
 	RunE: withDB(func(cmd *cobra.Command, database *db.DB, args []string) error {
+		if len(args) == 1 {
+			sets, err := database.PhraseSets(args[0])
+			if err != nil {
+				return err
+			}
+			args = append(args, nextPhraseSetName(sets))
+		}
 		var where db.Where
 		for _, place := range []string{db.PlaceURL, db.PlaceTitle, db.PlaceText} {
 			if on, _ := cmd.Flags().GetBool(place); on {
@@ -117,12 +126,28 @@ var phraseSetCreateCmd = &cobra.Command{
 		if err := ensureEditable(database, args[0], true); err != nil {
 			return err
 		}
-		if _, err := database.CreatePhraseSet(args[0], args[1], where); err != nil {
+		id, err := database.CreatePhraseSet(args[0], args[1], where)
+		if err != nil {
 			return err
+		}
+		if none, _ := cmd.Flags().GetBool("no-action"); none {
+			if err := database.SetPhraseSetAction(id, db.ActionBlock, false, "", 0); err != nil {
+				return err
+			}
 		}
 		fmt.Printf("Phrase set '%s' added to block '%s' (looks at: %s).\n", args[1], args[0], where)
 		return nil
 	}),
+}
+
+// nextPhraseSetName is the first "Phrase set N" a block's sets don't have.
+func nextPhraseSetName(sets []db.PhraseSet) string {
+	for n := 1; ; n++ {
+		name := fmt.Sprintf("Phrase set %d", n)
+		if !slices.ContainsFunc(sets, func(s db.PhraseSet) bool { return strings.EqualFold(s.Name, name) }) {
+			return name
+		}
+	}
 }
 
 var phraseSetAddCmd = &cobra.Command{
@@ -192,10 +217,10 @@ var phraseSetExportCmd = &cobra.Command{
 var phraseSetImportCmd = &cobra.Command{
 	Use:   "import <block> <set> <file>",
 	Short: "Add phrases from a text file with one phrase per line",
-	Long: `Adds a file's phrases ("[eat, nice] [hello, grandpa]", one per line, #
+	Long: `Adds a file's phrases ("[red, blue] [car, bike]", one per line, #
 comments) to a phrase set. Lines that are entries (sites, rendered terms)
 are left out and named: they go in a list. In the interface, Import… on a
-phrase set takes a file of rendered terms too: they become one word set.`,
+phrase set takes a file of rendered terms too: they become one term set.`,
 	Args: cobra.ExactArgs(3),
 	RunE: withDB(func(cmd *cobra.Command, database *db.DB, args []string) error {
 		f, err := readEntries(args[2])
@@ -260,6 +285,20 @@ func storedPhrase(s db.PhraseSet, p db.Phrase) (db.Phrase, bool) {
 	return s.Phrases[i], true
 }
 
+// renamesPhrase reports whether p gives stored's phrase or one of its term
+// sets (by place) a name other than the one it has.
+func renamesPhrase(stored, p db.Phrase) bool {
+	if p.Name != "" && p.Name != stored.Name {
+		return true
+	}
+	for i, set := range p.Sets {
+		if set.Name != "" && (i >= len(stored.Sets) || set.Name != stored.Sets[i].Name) {
+			return true
+		}
+	}
+	return false
+}
+
 var phraseSetChangeCmd = &cobra.Command{
 	Use:     "change <block> <set> <old phrase> <new phrase>",
 	Aliases: []string{"edit"},
@@ -284,11 +323,13 @@ var phraseSetChangeCmd = &cobra.Command{
 		if !ok {
 			return fmt.Errorf("'%s' has no phrase %s", s.Name, old)
 		}
-		if p.Key() == stored.Key() {
+		renamed := renamesPhrase(stored, p)
+		if p.Key() == stored.Key() && !renamed {
 			fmt.Println("No change.")
 			return nil
 		}
-		if err := ensureEditable(database, args[0], p.Widens(stored)); err != nil {
+		// Names are labels: a rename alone never weakens the block.
+		if err := ensureEditable(database, args[0], p.Key() == stored.Key() || p.Widens(stored)); err != nil {
 			return err
 		}
 		if _, err := database.ReplacePhrase(s.ID, stored, p); err != nil {
@@ -463,6 +504,7 @@ func init() {
 	for _, place := range []string{db.PlaceURL, db.PlaceTitle, db.PlaceText} {
 		phraseSetCreateCmd.Flags().Bool(place, false, "Look at the page's "+map[string]string{"url": "address", "title": "title", "text": "text"}[place])
 	}
+	phraseSetCreateCmd.Flags().Bool("no-action", false, "No action ticked: it does nothing until one is")
 	phraseSetActionCmd.Flags().String("url", "", "For redirect: the address to open instead")
 	phraseSetActionCmd.Flags().String("image", "", "For image: the picture to show instead")
 	addMonkAckFlag(phraseSetActionCmd)

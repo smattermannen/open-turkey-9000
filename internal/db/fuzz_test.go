@@ -5,7 +5,7 @@ import "testing"
 // Phrases never panic; a phrase that is accepted writes back to the same
 // phrase (what the GUI and remove/change rely on), loosely and strictly.
 func FuzzParsePhrase(f *testing.F) {
-	for _, seed := range []string{"[eat, nice] [hello, grandpa]", "[big-] [-gorilla] [x]? :3", "[a] [b] :2",
+	for _, seed := range []string{"[paint, bright] [wooden, boat]", "[big-] [-gorilla] [x]? :3", "[a] [b] :2",
 		"[] []", "[a]", "[a] [b", "[re:zero] [x]", "[a,,b] [c]?", ":3", "[a] [b] :0", "[-a-] [b] [c-] [-d]"} {
 		f.Add(seed)
 	}

@@ -9,7 +9,7 @@ func TestTranslatePattern(t *testing.T) {
 	cases := []struct{ in, firefox, chromium string }{
 		{"*.*", "*://*/*", "*"},
 		{"reddit.com/r/funny", "*://*.reddit.com/r/funny*", "reddit.com/r/funny"},
-		{"*.xxx", "*://*.xxx/*", "xxx"},
+		{"*.zzz", "*://*.zzz/*", "zzz"},
 		{"https://example.com/a*", "https://*.example.com/a*", "https://example.com/a"},
 		{"google.com/*q=*unicorn*", "*://*.google.com/*q=*unicorn*", ""},
 		{"*casino*", "*://*/*casino*", ""},

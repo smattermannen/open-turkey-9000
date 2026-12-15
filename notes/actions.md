@@ -17,6 +17,15 @@
   close-tab/device actions; embedded content gets the block page.
 - `no-video`/`no-images` reach every frame (`tellFrames` → `tab-looks`);
   mute tab-wide (`applyMute`).
+- New lists and phrase sets block by default on the command line; the
+  GUIs pass `--no-action` (`block create`, `list create`, `phrase-set
+  create`; `dropListActions`) so nothing is ticked. Saving a block whose
+  lists/phrase sets hold something with no action asks first (GTK
+  `idle_lists`/`ask_no_action`, Windows `AskNoAction`; "Don't show again"
+  per block in the GUI preferences: `no_action_ok`, `NoActionOk`).
+- Cards: *Looks at*, ad groups and every action behind one *Actions*
+  button (GTK `actions_toggle`, Windows `{card}_Actions` expander);
+  exception lists show *Looks at* only.
 - Removed actions: `migrateRemovedActions` drops them (emptied → block);
   imports skip them (`db.IsRemovedAction`).
 - Edits: longer time or another picture free; new redirect address weakens.
@@ -26,9 +35,13 @@
 ## Ad trigger (§3.9, `db/adnetworks.go`)
 
 Scope `ads` (`Where.Ads`; not exception lists or phrase sets);
-`WebList.AdNetworks` expands industries (`AdIndustries`: adult, gambling,
-crypto, dating; `TestAdIndustries`: plain domains, one industry each,
-only domains ad filter lists name or seen live). Background
+`WebList.AdNetworks` expands ad groups (`AdIndustries`: general,
+gambling, crypto; `TestAdIndustries`: plain domains, one group each, only
+domains ad filter lists name or seen live). A group name is only a group
+(`PageEntries`: never a term or URL word). GUIs: check boxes per group
+when Ads is ticked (`AD_GROUPS`, `Tables.AdGroups`), none preloaded; the
+entries list leaves group names out. Retired groups adult and dating:
+`migrateRetiredAdGroups` writes their domains into the lists. Background
 `noteAdRequest` → `kc9kAdMatches` → `pageHit`, once per page and list
 (`adSeen`); address/URL-term exceptions spare the page. Block with
 title/text exceptions (`kc9kAdsByPage`): content script collects loaded

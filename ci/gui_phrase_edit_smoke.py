@@ -25,7 +25,7 @@ def cli(*a, stdin=""):
 
 for a in (["block", "create", "b"], ["block", "add", "b", "example.org"],
           ["phrase-set", "create", "b", "P", "--text"],
-          ["phrase-set", "add", "b", "P", "[eat, nice] [hello, grandpa]", "[red] [car]"]):
+          ["phrase-set", "add", "b", "P", "[paint, bright] [wooden, boat]", "[red] [car]"]):
     r = cli(*a); assert r.returncode == 0, r.stderr
 # A row from before phrases were canonical: the default length written out.
 con = sqlite3.connect(DB)
@@ -81,7 +81,7 @@ def card():
 
 
 def fill(sets):
-    """Puts word sets [(terms, necessary)] into the editor."""
+    """Puts term sets [(terms, necessary)] into the editor."""
     ed = card().editor
     while len(ed.rows.get_children()) > len(sets):
         ed.rows.remove(ed.rows.get_children()[-1])
@@ -95,21 +95,21 @@ def fill(sets):
 
 win.state = None; win.refresh(); pump(lambda: win.state is not None and "b" in win.blocks)
 win.selected = "b"; win.show_block()
-check(phrases() == ["[eat, nice] [hello, grandpa]", "[red] [car]", "[old] [row]"], "listed once each: %s" % phrases())
+check(phrases() == ["[paint, bright] [wooden, boat]", "[red] [car]", "[old] [row]"], "listed once each: %s" % phrases())
 
 # 1. Change a phrase twice in a row: always one phrase, the editor follows.
-c = card(); c.edit_phrase("[eat, nice] [hello, grandpa]")
-fill([("eat, tasty", True), ("hello, grandpa", True)])
+c = card(); c.edit_phrase("[paint, bright] [wooden, boat]")
+fill([("paint, shiny", True), ("wooden, boat", True)])
 check(not c.save_phrase.get_visible() and win.has_edits(), "a change to a loaded phrase waits for Save edits")
 save()
-check(phrases().count("[eat, tasty] [hello, grandpa]") == 1 and "[eat, nice] [hello, grandpa]" not in phrases(),
+check(phrases().count("[paint, shiny] [wooden, boat]") == 1 and "[paint, bright] [wooden, boat]" not in phrases(),
       "first change replaced it: %s" % phrases())
 c = card()
-check(not c.save_phrase.get_visible() and c.editing and c.editing["text"] == "[eat, tasty] [hello, grandpa]",
+check(not c.save_phrase.get_visible() and c.editing and c.editing["text"] == "[paint, shiny] [wooden, boat]",
       "still editing the new phrase: %s" % (c.editing and c.editing["text"]))
-fill([("eat, tasty", True), ("hello, grandpa, grandma", True)])
+fill([("paint, shiny", True), ("wooden, boat, canoe", True)])
 save()
-check(len(phrases()) == 3 and "[eat, tasty] [hello, grandpa, grandma]" in phrases(), "second change, no copy: %s" % phrases())
+check(len(phrases()) == 3 and "[paint, shiny] [wooden, boat, canoe]" in phrases(), "second change, no copy: %s" % phrases())
 
 # 2. Only letter case: nothing to save, nothing lost.
 c = card(); c.edit_phrase("[red] [car]")
@@ -145,7 +145,7 @@ settle()
 check(card() is before and card().editor.get_text() == "[blue, green] [car]" and card().editing["text"] == "[blue] [car]",
       "refresh mid-edit keeps everything")
 # Renaming the set mid-edit keeps the card and the edit too.
-r = cli("phrase-set", "rename", "b", "P", "Grandpa words"); check(r.returncode == 0, "renamed: " + r.stderr)
+r = cli("phrase-set", "rename", "b", "P", "Boat words"); check(r.returncode == 0, "renamed: " + r.stderr)
 settle()
 check(card() is before and card().editor.get_text() == "[blue, green] [car]", "rename mid-edit keeps the edit")
 save()
@@ -169,19 +169,19 @@ check(msgs and "bridge" in msgs[-1] and "[-gorilla] [x]" not in phrases(), "one-
 check(card().editor.get_text() == "[-gorilla] [x]", "the refused phrase stays in the editor to fix")
 msgs.clear()
 
-# 7. Word sets: never fewer than two; up to 100; the length follows.
+# 7. Term sets: never fewer than two; up to 100; the length follows.
 c = card(); c.edit_phrase(None)
 ed = c.editor
-check(all(not r.remove.get_visible() for r in ed.rows.get_children()), "two word sets can't be removed")
+check(all(not r.remove.get_visible() for r in ed.rows.get_children()), "two term sets can't be removed")
 for _ in range(98):
     ed.add_row()
-check(len(ed.rows.get_children()) == 100 and not ed.add_set.get_visible(), "at most 100 word sets")
+check(len(ed.rows.get_children()) == 100 and not ed.add_set.get_visible(), "at most 100 term sets")
 fill([("a", True), ("b", True), ("c", False)])
 check(ed.length.get_value_as_int() == 2 and ed.get_text() == "[a] [b] [c]?", "length follows the necessary sets")
 ed.rows.get_children()[2].check.set_active(True)
 check(ed.length.get_value_as_int() == 3 and ed.get_text() == "[a] [b] [c]", "and follows when one becomes necessary")
 fill([("a", True), ("", True)])
-check(ed.get_text() == "" and "at least one term" in ed.preview.get_text(), "an empty word set explained: " + ed.preview.get_text())
+check(ed.get_text() == "" and "at least one term" in ed.preview.get_text(), "an empty term set explained: " + ed.preview.get_text())
 
 # 8. Locked block: a change that drops terms is refused whole and said;
 # one that only adds terms is free (R-WEAK-5).
@@ -199,7 +199,7 @@ save()
 check("[red] [car, truck]" in phrases() and "[red] [car]" not in phrases(), "locked: adding terms is free: %s" % phrases())
 
 # 9. Export and import: the same phrases come back.
-out = cli("phrase-set", "export", "b", "Grandpa words").stdout
+out = cli("phrase-set", "export", "b", "Boat words").stdout
 path = os.path.join(S, "p.txt"); open(path, "w").write(out)
 r = cli("phrase-set", "create", "b", "Copy", "--text"); check(r.returncode == 0, r.stderr)
 r = cli("phrase-set", "import", "b", "Copy", path); check(r.returncode == 0, "import: " + r.stderr)

@@ -63,15 +63,15 @@ func TestListEdits(t *testing.T) {
 	if _, err := d.CreateList("b", ListBlacklist, " ", Where{URL: true}); err == nil {
 		t.Error("a blank name was accepted")
 	}
-	if err := d.AddListEntries(id, []string{"NSFW", "nsfw", " 18+ ", ""}); err != nil {
+	if err := d.AddListEntries(id, []string{"SPAM", "spam", " 18+ ", ""}); err != nil {
 		t.Fatal(err)
 	}
 	l, err := d.GetList(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(l.Entries, []string{"NSFW", "18+"}) {
-		t.Fatalf("entries = %q; want NSFW and 18+ once each", l.Entries)
+	if !reflect.DeepEqual(l.Entries, []string{"SPAM", "18+"}) {
+		t.Fatalf("entries = %q; want SPAM and 18+ once each", l.Entries)
 	}
 	if err := d.SetListAction(id, ActionGreyscale, true); err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestListEdits(t *testing.T) {
 		}
 	}
 	l, _ = d.GetList(id)
-	if l.Name != "Page words" || l.Where != (Where{Text: true}) || !reflect.DeepEqual(l.Entries, []string{"NSFW"}) ||
+	if l.Name != "Page words" || l.Where != (Where{Text: true}) || !reflect.DeepEqual(l.Entries, []string{"SPAM"}) ||
 		!reflect.DeepEqual(l.Actions, []ListAction{{Name: ActionGreyscale, Distinct: 2, Hits: 4}}) {
 		t.Errorf("after queued edits: %+v", l)
 	}
@@ -129,7 +129,7 @@ func TestListEdits(t *testing.T) {
 	if err := d.ActivateBlock("b", false, 0, 0, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.ApplyEdit("b", Edit{Action: EditListRemove, List: id, Values: []string{"NSFW"}}); err != nil {
+	if err := d.ApplyEdit("b", Edit{Action: EditListRemove, List: id, Values: []string{"SPAM"}}); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := d.GetBlock("b"); b.Active {
@@ -152,7 +152,7 @@ func TestMigrateWebLists(t *testing.T) {
 	exec("INSERT INTO sites (block_id, domain) SELECT id, 'reddit.com' FROM blocks WHERE name = 'old'")
 	exec("INSERT INTO patterns (block_id, pattern) SELECT id, '*casino*' FROM blocks WHERE name = 'old'")
 	exec("INSERT INTO exceptions (block_id, pattern) SELECT id, 'reddit.com/r/golang' FROM blocks WHERE name = 'old'")
-	exec("INSERT INTO page_keywords (block_id, keyword) SELECT id, 'nsfw' FROM blocks WHERE name = 'old'")
+	exec("INSERT INTO page_keywords (block_id, keyword) SELECT id, 'spam' FROM blocks WHERE name = 'old'")
 	exec("INSERT INTO keyword_thresholds (block_id, action, count) SELECT id, 'block', 2 FROM blocks WHERE name = 'old'")
 	exec("INSERT INTO sites (block_id, domain) SELECT id, 'work.com' FROM blocks WHERE name = 'allow'")
 	exec("INSERT INTO patterns (block_id, pattern) SELECT id, '*ads*' FROM blocks WHERE name = 'allow'")
@@ -171,7 +171,7 @@ func TestMigrateWebLists(t *testing.T) {
 	both := []ListAction{{Name: ActionBlock, Distinct: 1, Hits: 1}, {Name: ActionGreyscale, Distinct: 1, Hits: 1}}
 	want := Lists{
 		{Kind: ListBlacklist, Name: DefaultBlockedList, Where: Where{URL: true}, Entries: []string{"reddit.com", "*casino*"}, Actions: both},
-		{Kind: ListBlacklist, Name: DefaultWordsList, Where: Where{Text: true}, Entries: []string{"nsfw"},
+		{Kind: ListBlacklist, Name: DefaultWordsList, Where: Where{Text: true}, Entries: []string{"spam"},
 			Actions: []ListAction{{Name: ActionBlock, Distinct: 2, Hits: 1}, {Name: ActionGreyscale, Distinct: 1, Hits: 1}}},
 		{Kind: ListExceptions, Name: DefaultExceptionsList, Where: Where{URL: true}, Entries: []string{"reddit.com/r/golang"}},
 	}
@@ -350,7 +350,7 @@ func TestJoinSplitLists(t *testing.T) {
 	// The column an older version had, with its values.
 	exec("ALTER TABLE web_lists ADD COLUMN type TEXT NOT NULL DEFAULT ''")
 	exec("ALTER TABLE clusters ADD COLUMN type TEXT NOT NULL DEFAULT ''")
-	entries := []string{"reddit.com", "*hentai*", "porn"}
+	entries := []string{"reddit.com", "*hentai*", "dice"}
 	pair := func(block, name string, kind string, termEntries []string, termsWhere Where) (int, int) {
 		t.Helper()
 		if _, err := d.GetBlock(block); err != nil {
@@ -387,12 +387,12 @@ func TestJoinSplitLists(t *testing.T) {
 		return url, terms
 	}
 	// Joined: same entries in another case and order.
-	same := []string{"PORN", "reddit.com", "*Hentai*"}
+	same := []string{"DICE", "reddit.com", "*Hentai*"}
 	joinedID, _ := pair("join", "Mine", ListBlacklist, same, Where{Title: true, Text: true})
 	exceptID, _ := pair("join", "Spare", ListExceptions, same, Where{Text: true})
 	// Kept apart: other entries, another threshold, test mode, a queued edit,
 	// another kind, another name.
-	pair("entries", "Mine", ListBlacklist, []string{"reddit.com", "porn"}, Where{Text: true})
+	pair("entries", "Mine", ListBlacklist, []string{"reddit.com", "dice"}, Where{Text: true})
 	_, threshold := pair("threshold", "Mine", ListBlacklist, same, Where{Text: true})
 	if err := d.SetListThreshold(threshold, ActionGreyscale, 2); err != nil {
 		t.Fatal(err)
@@ -427,7 +427,7 @@ func TestJoinSplitLists(t *testing.T) {
 		where Where
 		items []string
 	}{{"mix", Where{URL: true}, entries}, {"mix terms", Where{Text: true}, same},
-		{"apart", Where{URL: true}, entries}, {"apart terms", Where{Title: true}, []string{"porn"}}} {
+		{"apart", Where{URL: true}, entries}, {"apart terms", Where{Title: true}, []string{"dice"}}} {
 		if err := d.CreateCluster(c.name, c.where); err != nil {
 			t.Fatal(err)
 		}
@@ -517,11 +517,11 @@ func TestJoinSplitLists(t *testing.T) {
 // it; with title or text every entry is a rendered term.
 func TestMixedListEntries(t *testing.T) {
 	l := WebList{Kind: ListExceptions, Where: Where{URL: true, Text: true},
-		Entries: []string{"reddit.com", "reddit.com/r/x", "*hot*girl*", "*.xxx", "*.*", "porn", "long cat", "18+", "**"}}
-	if got, want := l.Addresses(), []string{"reddit.com", "reddit.com/r/x", "*hot*girl*", "*.xxx", "*.*"}; !reflect.DeepEqual(got, want) {
+		Entries: []string{"reddit.com", "reddit.com/r/x", "*hot*girl*", "*.zzz", "*.*", "dice", "long cat", "18+", "**"}}
+	if got, want := l.Addresses(), []string{"reddit.com", "reddit.com/r/x", "*hot*girl*", "*.zzz", "*.*"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("addresses = %q; want %q", got, want)
 	}
-	if got, want := l.URLTerms(), []string{"porn", "long cat", "18+", "**"}; !reflect.DeepEqual(got, want) {
+	if got, want := l.URLTerms(), []string{"dice", "long cat", "18+", "**"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("url terms = %q; want %q", got, want)
 	}
 	ls := Lists{l}

@@ -259,7 +259,7 @@ var clusterCreateCmd = &cobra.Command{
 given (combine them freely).
 
 With --phrases it is a phrase set preset: it holds phrases such as
-"[eat, nice] [hello, grandpa]", is copied into a block as a phrase set, and
+"[red, blue] [car, bike]", is copied into a block as a phrase set, and
 looks at the text unless --url, --title or --text say otherwise.`,
 	Args: cobra.ExactArgs(1),
 	RunE: withDB(func(cmd *cobra.Command, database *db.DB, args []string) error {

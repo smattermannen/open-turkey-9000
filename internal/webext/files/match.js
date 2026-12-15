@@ -7,7 +7,7 @@ function kc9kEscapeRegex(text) {
   return text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Entries work as in Cold Turkey: reddit.com, reddit.com/r/funny, *.xxx, *.*,
+// Entries work as in Cold Turkey: reddit.com, reddit.com/r/funny, *.bet, *.*,
 // and keywords such as *casino*.
 // An entry for another scheme (file://*) never matches a web address: with
 // its scheme stripped it would read as "*", every address.
@@ -273,9 +273,9 @@ function kc9kMatches(filter, url) {
     (!kc9kUnwrapOff && kc9kUnwrap(url).some((inner) => kc9kMatchesOne(filter, inner)));
 }
 
-// Page keywords. A plain keyword counts only as a whole word: "porn" misses
-// "pornhub" and "18+" misses "1118+". A * stands for any letters or digits,
-// so "*porn*" hits "pornhub". Spaces match any run of whitespace. Case is
+// Page keywords. A plain keyword counts only as a whole word: "car" misses
+// "carpet" and "c++" misses "objc++". A * stands for any letters or digits,
+// so "*car*" hits "carpet". Spaces match any run of whitespace. Case is
 // ignored.
 const KC9K_WORD = "[\\p{L}\\p{N}]";
 
@@ -283,7 +283,7 @@ const KC9K_WORD = "[\\p{L}\\p{N}]";
 // dropped (é = e), and letters of other alphabets that look Latin read as
 // Latin (Cyrillic "раypal" = "paypal"). Also read as plain letters:
 // capitals that lower-case to a different look (Greek "Η" is "h", though
-// "η" looks like "n"), small capitals ("ᴘᴏʀɴ"), fullwidth and mathematical
+// "η" looks like "n"), small capitals ("ᴅɪᴄᴇ"), fullwidth and mathematical
 // letters ("ｐｏｒｎ", "𝐩𝐨𝐫𝐧": compatibility forms, NFKD), and invisible
 // characters inside words are dropped ("p\u200Born": zero-width spaces, soft
 // hyphens and other format characters).
@@ -551,7 +551,7 @@ function kc9kKeywordMatchers(keywords) {
 // kc9kWordIndex files the one-word terms of a list (letters and digits, with
 // * for any letters or digits) so that a text is read once, word by word,
 // whatever the number of terms (principle 9): exact words in a map,
-// "porn*" by prefix and "*porn" by suffix, other one-word patterns tested
+// "car*" by prefix and "*car" by suffix, other one-word patterns tested
 // per word. It counts exactly as the terms' regular expressions do: one
 // count per word that matches. Terms of several words, with other
 // characters, and combinations are left to their own matcher (rest).
@@ -776,7 +776,8 @@ function kc9kCompileLists(lists) {
       text: kc9kKeywordMatchers(list.text),
       // A phrase set: its phrases, matched where its scope says.
       phrases: (list.phrases || []).map((phrase) => ({
-        name: kc9kPhraseText(phrase),
+        // What the block page shows as found: the phrase's name and text.
+        name: phrase.name ? phrase.name + ": " + kc9kPhraseText(phrase) : kc9kPhraseText(phrase),
         url: kc9kPhraseMatcher(phrase, "url"),
         page: kc9kPhraseMatcher(phrase),
       })),
@@ -1162,7 +1163,7 @@ function kc9kSafeSearch(rawUrl, form, engines) {
   return { redirect: url.protocol + "//" + safeHost + (url.port ? ":" + url.port : "") + url.pathname + url.search };
 }
 
-// Phrases (SPEC R-PHRASE-1 to 9). A phrase is word sets, each a list of
+// Phrases (SPEC R-PHRASE-1 to 9). A phrase is term sets, each a list of
 // terms and necessary or optional; a match takes one term from each
 // necessary set, plus terms from optional sets until it has `length` terms,
 // one term per set at most. The terms may come in any order, directly after
@@ -1330,7 +1331,7 @@ function kc9kPhraseMatcher(phrase, scope) {
         }
       });
       if (sets.some((set, s) => set.necessary && !setHit[s])) {
-        continue; // a necessary word set is missing from this sentence
+        continue; // a necessary term set is missing from this sentence
       }
       if (setHit.filter(Boolean).length < length) {
         continue; // a match takes terms of length different sets (R-PHRASE-2)
@@ -1348,7 +1349,7 @@ function kc9kPhraseMatcher(phrase, scope) {
       }
       const at = (j) => places.get(j) || [];
       // Chains of term places, each set used once (an array, not a bit
-      // mask: a phrase may have any number of word sets).
+      // mask: a phrase may have any number of term sets).
       const used = new Array(sets.length).fill(false);
       const extend = (last, count, covered) => {
         if (covered === necessary && count >= length && !last.out) {
@@ -1408,9 +1409,9 @@ function kc9kPhraseMatcher(phrase, scope) {
 function kc9kPhraseCheck(phrase) {
   const sets = phrase.sets || [];
   if (sets.length < 2) {
-    return "a phrase needs at least two word sets";
+    return "a phrase needs at least two term sets";
   }
-  // Which word sets hold a bridge's start (big-) and end (-gorilla).
+  // Which term sets hold a bridge's start (big-) and end (-gorilla).
   const terms = sets.map((set) => (set.terms || []).map(kc9kPhraseTerm));
   const outs = terms.map((ts) => ts.some((t) => t.out));
   const ins = terms.map((ts) => ts.some((t) => t.into));
@@ -1419,7 +1420,7 @@ function kc9kPhraseCheck(phrase) {
     for (const term of terms[i]) {
       if (term.into && term.out) {
         if (sets.length < 3) {
-          return "a middle link (-term-) needs at least three word sets";
+          return "a middle link (-term-) needs at least three term sets";
         }
         if (!outs.some((o, a) => o && a !== i && elsewhere(ins, i, a))) {
           return "a middle link needs a term ending in - and one starting with -, each in another set";

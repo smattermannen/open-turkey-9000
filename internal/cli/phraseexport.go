@@ -1,5 +1,5 @@
 // phraseexport.go — phrase sets in block and project files (R-PHRASE-10).
-// Phrases are written as they are typed ("[eat, nice] [hello, grandpa]"),
+// Phrases are written as they are typed ("[red, blue] [car, bike]"),
 // so a file stays readable and goes through ParsePhrase again on import.
 package cli
 

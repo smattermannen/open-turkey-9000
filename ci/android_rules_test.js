@@ -16,7 +16,7 @@ const cases = [
   ["https://www.youtube.com/shorts/abc", true],
   ["https://www.youtube.com/watch?v=abc", false],
   ["https://bigcasino.example/", true],
-  ["https://site.xxx/", true],
+  ["https://site.zzz/", true],
   ["https://web.archive.org/web/2024/https://reddit.com/", true],
   ["https://example.com/", false],
 ];

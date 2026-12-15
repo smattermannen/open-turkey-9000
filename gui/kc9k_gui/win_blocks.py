@@ -149,9 +149,9 @@ class _BlocksPage:
         intro.pack_start(intro_text, False, False, 0)
         intro.pack_start(help_button(
             "Each list ticks where it looks: the address, the page title (the tab title) or the "
-            "page text. Addresses take domains, paths and wildcards (*.xxx, *casino*, *.* for "
+            "page text. Addresses take domains, paths and wildcards (*.bet, *casino*, *.* for "
             "everything); titles and text take words: a plain word counts only on its own "
-            "(porn misses pornhub), and * matches inside words (*porn* hits pornhub). Words that "
+            "(car misses carpet), and * matches inside words (*car* hits carpet). Words that "
             "count only together are phrases, in phrase sets below. A match in "
             "the address or title takes every action; in the text, each action needs its number "
             "of different words. Unticking or removing weakens the block, so it isn't possible "

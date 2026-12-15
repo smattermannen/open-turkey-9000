@@ -3,7 +3,7 @@ package blocker
 import "strings"
 
 // TranslatePattern turns one Cold Turkey style entry into Firefox and Chromium
-// filters. Entries can be "reddit.com/r/funny", "*.xxx", "*.*", or a keyword
+// filters. Entries can be "reddit.com/r/funny", "*.bet", "*.*", or a keyword
 // like "*casino*".
 //
 // Firefox understands wildcards anywhere in a path. Chromium's policy format
@@ -201,9 +201,9 @@ func IsURLEntry(e string) bool {
 
 // IsAddressEntry reports whether a list entry is a site or URL entry rather
 // than a rendered term (§3.2): a domain (reddit.com), a domain with a path
-// (reddit.com/r/funny), or a pattern with * or / (*.xxx, *casino*, *.* for
+// (reddit.com/r/funny), or a pattern with * or / (*.bet, *casino*, *.* for
 // every site). A pattern needs more than wildcards, dots and slashes, except
-// * and *.*. Anything else (porn, long cat, 18+) is a rendered term. With
+// * and *.*. Anything else (casino, long cat, c++) is a rendered term. With
 // the url scope a site or URL entry matches the whole address (and feeds the
 // layers) and a rendered term matches words in it (R-PHRASE-6).
 func IsAddressEntry(e string) bool {

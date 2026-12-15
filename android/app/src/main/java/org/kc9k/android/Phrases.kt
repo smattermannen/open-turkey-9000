@@ -4,13 +4,13 @@ package org.kc9k.android
 data class WordSet(val terms: List<String>, val necessary: Boolean = true)
 
 /**
- * A phrase (SPEC §3.2, R-PHRASE-1–8), as the desktop's db.Phrase: word sets and a length
- * (0 = the default, [minLength]). Written as `[eat, nice] [hello, grandpa] [today]? :3`.
+ * A phrase (SPEC §3.2, R-PHRASE-1–8), as the desktop's db.Phrase: term sets and a length
+ * (0 = the default, [minLength]). Written as `[red, blue] [car, bike] [today]? :3`.
  * Held to the Go code by the shared cases in internal/db/testdata/phrase_cases.json.
  */
 data class Phrase(val sets: List<WordSet>, val length: Int = 0) {
     fun necessary() = sets.count { it.necessary }
-    /** The shortest length allowed: the necessary word sets, but at least two terms (R-PHRASE-1). */
+    /** The shortest length allowed: the necessary term sets, but at least two terms (R-PHRASE-1). */
     fun minLength() = maxOf(necessary(), 2)
     private fun effectiveLength() = if (length == 0) minLength() else length
 
@@ -22,11 +22,11 @@ data class Phrase(val sets: List<WordSet>, val length: Int = 0) {
 
     /** Why the phrase can't be used (R-PHRASE-1, R-PHRASE-8), or null. */
     fun check(): String? {
-        if (sets.size < 2) return "A phrase needs at least two word sets, such as [eat, nice] [hello, grandpa]"
-        if (sets.size > MAX_WORD_SETS) return "A phrase has at most $MAX_WORD_SETS word sets"
+        if (sets.size < 2) return "A phrase needs at least two term sets, such as [red, blue] [car, bike]"
+        if (sets.size > MAX_WORD_SETS) return "A phrase has at most $MAX_WORD_SETS term sets"
         val ins = BooleanArray(sets.size); val outs = BooleanArray(sets.size)
         for ((i, s) in sets.withIndex()) {
-            if (s.terms.isEmpty()) return "A word set is empty"
+            if (s.terms.isEmpty()) return "A term set is empty"
             for (t in s.terms) {
                 if (t.length > 100) return "The term \"${t.take(20)}…\" is too long"
                 val (inn, out) = bridgeEnds(t)
@@ -38,16 +38,16 @@ data class Phrase(val sets: List<WordSet>, val length: Int = 0) {
             val (inn, out) = bridgeEnds(t)
             when {
                 inn && out -> {
-                    if (sets.size < 3) return "A middle link ($t) needs at least three word sets"
+                    if (sets.size < 3) return "A middle link ($t) needs at least three term sets"
                     if (sets.indices.none { a -> outs[a] && a != i && elsewhere(ins, i, a) })
-                        return "The middle link $t needs a term ending in - (big-) and one starting with - (-gorilla), each in another word set"
+                        return "The middle link $t needs a term ending in - (big-) and one starting with - (-gorilla), each in another term set"
                 }
-                inn && !elsewhere(outs, i) -> return "A bridge needs both ends: $t needs a term ending in - (big-) in another word set"
-                out && !elsewhere(ins, i) -> return "A bridge needs both ends: $t needs a term starting with - (-gorilla) in another word set"
+                inn && !elsewhere(outs, i) -> return "A bridge needs both ends: $t needs a term ending in - (big-) in another term set"
+                out && !elsewhere(ins, i) -> return "A bridge needs both ends: $t needs a term starting with - (-gorilla) in another term set"
             }
         }
         if (length != 0 && (length < minLength() || length > sets.size))
-            return "The phrase length is from ${minLength()} (its necessary word sets, at least 2) to ${sets.size} (all its word sets)"
+            return "The phrase length is from ${minLength()} (its necessary term sets, at least 2) to ${sets.size} (all its term sets)"
         return null
     }
 
@@ -62,7 +62,7 @@ data class Phrase(val sets: List<WordSet>, val length: Int = 0) {
     fun key() = canonical().toString()
 
     /**
-     * Whether this matches everything [old] matches: the same word sets, each just as
+     * Whether this matches everything [old] matches: the same term sets, each just as
      * necessary and holding at least old's terms, and the same length (not weakening, R-WEAK-5).
      */
     fun widens(old: Phrase): Boolean {
@@ -98,7 +98,7 @@ data class Phrase(val sets: List<WordSet>, val length: Int = 0) {
             }
             val sets = mutableListOf<WordSet>()
             while (rest.isNotEmpty()) {
-                if (!rest.startsWith("[")) return null to "Write a phrase as word sets in brackets: [eat, nice] [hello, grandpa]"
+                if (!rest.startsWith("[")) return null to "Write a phrase as term sets in brackets: [red, blue] [car, bike]"
                 val end = rest.indexOf(']')
                 if (end < 0) return null to "A [ has no ]"
                 val terms = rest.substring(1, end).split(',').map { it.trim() }.filter { it.isNotEmpty() }

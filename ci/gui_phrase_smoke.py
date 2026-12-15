@@ -16,8 +16,8 @@ with open(W, "w") as f:
 os.chmod(W, 0o755)
 def cli(*a):
     return subprocess.run([W, *a], capture_output=True, text=True)
-for a in (["block", "create", "b"], ["phrase-set", "create", "b", "Grandpa", "--title", "--text"],
-          ["phrase-set", "add", "b", "Grandpa", "[eat, nice] [hello, grandpa]", "[big-] [-gorilla] [x]? :3"]):
+for a in (["block", "create", "b"], ["phrase-set", "create", "b", "Vehicles", "--title", "--text"],
+          ["phrase-set", "add", "b", "Vehicles", "[red, blue] [car, bike]", "[big-] [-gorilla] [x]? :3"]):
     r = cli(*a); assert r.returncode == 0, r.stderr
 spec = importlib.util.spec_from_file_location("gui", os.path.join(ROOT, "gui", "kc9k-gui.py"))
 gui = importlib.util.module_from_spec(spec); spec.loader.exec_module(gui)
@@ -43,7 +43,7 @@ check(len(cards) == 1, "one phrase set card")
 card = next(iter(cards.values()))
 check(card.get_parent() is win.list_boxes["phrases"], "card sits under Phrase sets")
 check(card.place_checks["title"].get_active() and card.place_checks["text"].get_active() and not card.place_checks["url"].get_active(), "scope boxes")
-check([r[0] for r in card.entries.store] == ["[eat, nice] [hello, grandpa]", "[big-] [-gorilla] [x]? :3"], "phrases listed")
+check([r[0] for r in card.entries.store] == ["Phrase 1", "Phrase 2"], "phrases listed by name: %s" % [r[0] for r in card.entries.store])
 # The phrase editor sits in the card (§4.3); double-click loads a phrase.
 check(not hasattr(gui, "PhraseDialog"), "no pop-up phrase editor")
 card.edit_phrase(card.data["phrases"][1]["text"])
@@ -69,7 +69,7 @@ check(d.get_text() == "[red] [car, truck] [big]?", "built phrase: " + d.get_text
 d.length.set_value(3)
 text = d.get_text(); check(text == "[red] [car, truck] [big]? :3", "with length: " + text)
 for _ in range(10): d.add_row()
-check(len(d.rows.get_children()) == 13 and d.add_set.get_visible(), "more than 9 word sets")
+check(len(d.rows.get_children()) == 13 and d.add_set.get_visible(), "more than 9 term sets")
 check(win.free_phrase_set_name() == "Phrase set 1", "unnamed phrase set gets a name")
 # Through the card: add, threshold, action, scope, test, rename.
 def settle():
@@ -94,12 +94,12 @@ card = win.list_cards[-s["id"]]
 card.place_checks["url"].set_active(True); settle()
 card = win.list_cards[-s["id"]]
 card.test_check.set_active(True); settle()
-out = cli("phrase-set", "show", "b", "Grandpa").stdout
+out = cli("phrase-set", "show", "b", "Vehicles").stdout
 check("block (2)" in out and "greyscale (1)" in out and "url, title, text" in out and "test mode" in out, "show after card edits: " + out.splitlines()[0])
-# The owner's report: seven word sets, one set's terms copied into another,
+# The owner's report: seven term sets, one set's terms copied into another,
 # saved, then Save clicked again at once: one change, no error, no copy.
 seven = "[a, b] [c, d] [e] [f] [g]? [h] [i]"
-r = cli("phrase-set", "add", "b", "Grandpa", seven); assert r.returncode == 0, r.stderr
+r = cli("phrase-set", "add", "b", "Vehicles", seven); assert r.returncode == 0, r.stderr
 settle(); card = win.list_cards[-s["id"]]
 asked.clear(); card.edit_phrase(seven)
 check(not asked, "loading into an untouched editor asks nothing")
@@ -116,7 +116,8 @@ copied = "[a, b] [c, d, a, b] [e] [f] [g]? [h] [i]"
 check(copied in texts and seven not in texts and len(texts) == 4, "changed in place: %s" % texts)
 check(not msgs, "no error: %s" % msgs)
 check(card.editing and card.editing["text"] == copied and not card.save_phrase.get_visible(), "keeps editing the saved phrase")
-check([r[0] for r in card.entries.store] == texts, "list shows the change: %s" % [r[0] for r in card.entries.store])
+names = [p["name"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"]]
+check([r[0] for r in card.entries.store] == names, "list shows the change: %s" % [r[0] for r in card.entries.store])
 # Delete phrase removes the loaded one.
 card.remove_loaded(); settle(); card = win.list_cards[-s["id"]]
 texts = [p["text"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"]]
@@ -149,6 +150,19 @@ card.add_entries(["[-gorilla] [x]"]); pump(lambda: win.get_sensitive()); time.sl
 for _ in range(50): GLib.MainContext.default().iteration(False)
 check(len(json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"]) == 2, "one-ended bridge not stored")
 print("messages:", msgs[-1:] if msgs else "(none captured)")
+# Owner 2026-12-15: phrases and term sets have names; the set lists names.
+settle(); card = win.list_cards[-s["id"]]
+first = card.data["phrases"][0]
+card.edit_phrase(first["name"])
+check(card.editor.name.get_text() == first["name"], "editor shows the phrase name: " + card.editor.name.get_text())
+check(card.editor.rows.get_children()[0].name.get_text() == "Term set 1", "term sets are Term set N by default")
+card.editor.name.set_text("Paints"); card.editor.rows.get_children()[0].name.set_text("Colour")
+win.finish_draft("save"); settle(); card = win.list_cards[-s["id"]]
+p = [p for p in json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"] if p["text"] == first["text"]]
+check(p and p[0].get("name") == "Paints" and p[0]["sets"][0].get("name") == "Colour", "names saved: %s" % p)
+check("Paints" in [r[0] for r in card.entries.store], "the list shows the new name")
+card.edit_phrase(None)
+check(card.editor.name.get_text().startswith("Phrase "), "a new phrase gets Phrase N: " + card.editor.name.get_text())
 # A phrase cluster: phrases typed whole, no recording into it.
 r = cli("cluster", "create", "Cats", "--phrases"); assert r.returncode == 0, r.stderr
 settle(); win.update_clusters()

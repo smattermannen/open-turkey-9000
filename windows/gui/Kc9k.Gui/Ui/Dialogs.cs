@@ -168,6 +168,16 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
         return (ok, tick?.IsChecked == true);
     }
 
+    /// <summary>Owner 2026-12-15: saving a block whose lists do nothing asks
+    /// first: Go back or Save anyway, and "Don't show again" for the block.</summary>
+    public async Task<(bool Ok, bool Never)> AskNoAction(string block, IReadOnlyList<string> idle)
+    {
+        var tick = new CheckBox { Content = $"Don't show again for {block}" }.Named($"Don't show again for {block}", "NoActionNever");
+        var d = New("No action ticked", Scrolling(Ui.Column(10, Ui.Text(string.Join(", ", idle)), tick)), "Save anyway", "Go back");
+        var ok = await Show(d) == ContentDialogResult.Primary;
+        return (ok, ok && tick.IsChecked == true);
+    }
+
     /// <summary>R-LOCK-12: monk mode started by itself asks nothing, so setting
     /// it up needs the tick "I know this will not ask for confirmation".</summary>
     public async Task<bool> AcknowledgeNoConfirmation(string what)

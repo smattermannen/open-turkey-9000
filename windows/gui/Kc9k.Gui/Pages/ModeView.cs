@@ -208,7 +208,7 @@ public sealed class ModeView
         {
             var created = await C.Dialogs.AskText($"New block in {name}", "A short name, such as Social media. It gets the mode's automation.",
                 problem: t => t.Length == 0 ? "Type a name." : s.FindBlock(t) is not null ? "A block has that name already." : null, ok: "Create");
-            if (!string.IsNullOrEmpty(created) && await C.Run(CliArgs.Typed(["block", "create"], created))) await C.Run(CliArgs.Typed(["mode", "add", name], created));
+            if (!string.IsNullOrEmpty(created) && await C.Run(CliArgs.WithFlag(CliArgs.Typed(["block", "create"], created), "--no-action"))) await C.Run(CliArgs.Typed(["mode", "add", name], created));
             return;
         }
         var chosen = names.Zip(checks).Where(x => x.Second.IsChecked == true).Select(x => x.First.Name).ToList();

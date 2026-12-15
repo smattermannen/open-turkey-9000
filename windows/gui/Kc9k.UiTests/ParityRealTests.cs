@@ -300,9 +300,17 @@ public class ParityRealTests
 
     static void Type(GuiApp gui, int n, string text) => gui.Find($"Phrases_Gossip_Set{n}").AsTextBox().Text = text;
 
-    /// <summary>Owner 2026-12-15: Add phrase shows only for a new phrase it can add.</summary>
-    /// <summary>A hidden (collapsed) button isn't in the tree at all; one
-    /// shown may be scrolled out of view.</summary>
+    static TextBox Named(GuiApp gui, string id) => gui.Find(id).AsTextBox();
+
+    /// <summary>Opens a card's Actions (where it looks and its actions) unless open.</summary>
+    static void ShowActions(GuiApp gui, string card)
+    {
+        if (gui.ById(card + "_Where_url") is null or { IsOffscreen: true }) gui.Invoke(card + "_Actions");
+        gui.Find(card + "_Where_url");
+    }
+
+    /// <summary>Owner 2026-12-15: Add phrase shows only for a new phrase it can
+    /// add. A hidden (collapsed) button isn't in the tree at all.</summary>
     static bool CanAdd(GuiApp gui) => gui.ById("Phrases_Gossip_Save") is { IsEnabled: true };
 
     static bool Loaded(GuiApp gui) => gui.ById("Phrases_Gossip_DeletePhrase") is not null;
@@ -325,7 +333,8 @@ public class ParityRealTests
         [.. gui.RealBlock("Work")["phrase_sets"]!.AsArray().First(p => (string?)p!["name"] == "Gossip")!["phrases"]!.AsArray()
             .Select(p => (string?)p!["text"] ?? "")];
 
-    /// <summary>Loads a phrase into the card's editor (Enter on it, as a double-click).</summary>
+    /// <summary>Loads a phrase into the card's editor (a double-click on its
+    /// name: the set lists its phrases by name).</summary>
     static void Load(GuiApp gui, string text)
     {
         if (gui.ById("Phrases_Gossip_Phrases_Cover") is not null) gui.Invoke("Phrases_Gossip_Phrases_Cover");
@@ -346,10 +355,11 @@ public class ParityRealTests
         ["phrase-set", "create", "Work", "Gossip"], ["phrase-set", "add", "Work", "Gossip", "[celebrity, star] [divorce, scandal]"],
     ];
     const string GossipPhrase = "[celebrity, star] [divorce, scandal]";
+    const string GossipName = "Phrase 1";
 
     // gui_phrase (§4.3): the phrase editor sits in the card; Enter (or a
     // double-click) loads a phrase; an unchanged one can't be saved; Cancel
-    // asks before dropping changes; a phrase built from word sets, more than
+    // asks before dropping changes; a phrase built from term sets, more than
     // nine of them; Delete phrase leaves the editor empty; a one-ended
     // bridge is refused; the list cards tick where they look, ads included.
     [Theory, InlineData(false), InlineData(true)]
@@ -362,13 +372,17 @@ public class ParityRealTests
         });
         gui.Page("blocks");
         gui.Invoke("BlockCard_Work");
+        ShowActions(gui, "Phrases_Gossip");
         gui.Find("Phrases_Gossip_Where_title");
         Assert.Null(gui.ById("Phrases_Gossip_Where_ads"));
-        Load(gui, GossipPhrase);
+        Load(gui, GossipName);
         Assert.Equal("celebrity, star", Editor(gui, 1));
         Assert.Equal("divorce, scandal", Editor(gui, 2));
         Assert.False(CanAdd(gui), "a loaded phrase has no Add phrase");
-        Assert.True(gui.ByName("Remove word set 1") is null or { IsOffscreen: true }, "two word sets can't be removed");
+        // Owner 2026-12-15: a phrase and its term sets have names.
+        Assert.Equal(GossipName, Named(gui, "Phrases_Gossip_PhraseName").Text);
+        Assert.Equal("Term set 1", Named(gui, "Phrases_Gossip_SetName1").Text);
+        Assert.True(gui.ByName("Remove term set 1") is null or { IsOffscreen: true }, "two term sets can't be removed");
         Type(gui, 2, "divorce, scandal, breakup");
         gui.WaitFor(() => gui.ById("SaveEdits") is not null, "Save edits after a change");
         Type(gui, 2, "divorce, scandal");
@@ -386,7 +400,7 @@ public class ParityRealTests
         gui.WaitFor(() => gui.Window.FindAllDescendants().Any(e => (e.Properties.Name.ValueOrDefault ?? "") == "Phrase: [red] [car, truck] [big]?"), "the phrase built");
         for (var i = 0; i < 10; i++) gui.Invoke("Phrases_Gossip_AddSet");
         gui.Find("Phrases_Gossip_Set13");
-        gui.Find("Phrases_Gossip_AddSet"); // more than nine word sets
+        gui.Find("Phrases_Gossip_AddSet"); // more than nine term sets
         for (var n = 13; n > 3; n--) gui.Invoke($"Phrases_Gossip_RemoveSet{n}");
         gui.Shot("built");
         SaveWhenReady(gui);
@@ -413,10 +427,16 @@ public class ParityRealTests
         Assert.Equal("-gorilla", Editor(gui, 1));
 
         // §3.2, §3.9: a list's card ticks where it looks, ads included.
+        ShowActions(gui, "List_Blocked");
         gui.Invoke("List_Blocked_Where_ads");
         gui.WaitFor(() => gui.Ran("list", "scope", "Work (draft)", "Blocked", "ads", "on"), "kc9k list scope … Blocked ads on");
         if (real)
         {
+            // With Ads ticked, the ad groups show, none ticked; one ticked is an entry.
+            gui.WaitFor(() => gui.ById("List_Blocked_AdGroup_gambling") is not null, "the ad groups shown");
+            Assert.False(gui.Find("List_Blocked_AdGroup_gambling").AsCheckBox().IsChecked == true, "no ad group preloaded");
+            gui.Invoke("List_Blocked_AdGroup_gambling");
+            gui.WaitFor(() => gui.Ran("list", "add", "Work (draft)", "Blocked", "gambling"), "kc9k list add … Blocked gambling");
             gui.Invoke("SaveEdits");
             gui.WaitFor(() => gui.Ran("block", "draft", "Work", "save"), "saved");
             Assert.Equal([GossipPhrase], Phrases(gui));
@@ -437,7 +457,7 @@ public class ParityRealTests
         using var gui = Start("phrase-edit", real, Gossip, prepare: real ? null : WorkOutOfStudy);
         gui.Page("blocks");
         gui.Invoke("BlockCard_Work");
-        Load(gui, GossipPhrase);
+        Load(gui, GossipName);
         Type(gui, 2, "divorce, scandal, breakup");
         SaveBlockEdits(gui);
         gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", GossipPhrase, "[celebrity, star] [divorce, scandal, breakup]"),
@@ -479,11 +499,22 @@ public class ParityRealTests
         gui.WaitFor(() => Phrases(gui).Count == 2, $"two phrases: {string.Join(" | ", Phrases(gui))}");
         Assert.Contains("[café, naïve] [日本]", Phrases(gui));
 
+        // A rename (names are labels) goes through Save edits.
+        Load(gui, GossipName);
+        Named(gui, "Phrases_Gossip_PhraseName").Text = "Pair";
+        Named(gui, "Phrases_Gossip_SetName1").Text = "Who";
+        SaveBlockEdits(gui);
+        gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", "[celebrity, star, idol] [divorce, scandal, breakup]",
+            "Pair: [Who: celebrity, star, idol] [divorce, scandal, breakup]"), "kc9k phrase-set change … (a rename)");
+        gui.WaitFor(() => gui.Ran("block", "draft", "Work", "save"), "saved");
+        const string renamed = "Pair";
+        gui.WaitFor(() => gui.Find("Phrases_Gossip_Phrases").FindFirstDescendant(c => c.ByName(renamed)) is not null, "the set lists the new name");
+
         // Locked: dropping a term is refused and said; the phrase stays.
         var (ok, output) = gui.Cli("start", "Work", "--for", "1h", "--yes");
         Assert.True(ok, output);
         const string locked = "[celebrity, star, idol] [divorce, scandal, breakup]";
-        Load(gui, locked);
+        Load(gui, renamed);
         Type(gui, 2, "divorce, scandal");
         SaveBlockEdits(gui);
         gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", locked, "[celebrity, star, idol] [divorce, scandal]"), "the change in the draft");
@@ -493,6 +524,32 @@ public class ParityRealTests
         Assert.Contains(locked, Phrases(gui));
         // Adding a term only strengthens (R-WEAK-5): free through `phrase-set
         // change`, not yet through a draft's save (ROADMAP A18), so not checked here.
+        Assert.Null(gui.DesktopByName("Something went wrong"));
+    }
+
+    // Owner 2026-12-15: a list made in the GUI has no action ticked; saving
+    // a block whose lists do nothing asks first (Go back, Save anyway, and
+    // "Don't show again" for the block).
+    [Fact]
+    public void SavingWithNoActionAsks()
+    {
+        using var gui = Start("no-action", true,
+            [["block", "create", "Work"], ["list", "create", "Work", "Shops", "--no-action"], ["list", "add", "Work", "Shops", "shop.example"]]);
+        gui.Page("blocks");
+        gui.Invoke("BlockCard_Work");
+        ShowActions(gui, "List_Shops");
+        gui.Invoke("List_Shops_Where_title");
+        gui.WaitFor(() => gui.Ran("list", "scope", "Work (draft)", "Shops", "title", "on"), "a change in the draft");
+        SaveBlockEdits(gui);
+        gui.FindName("No action ticked", 20);
+        gui.Invoke(gui.FindButton("Go back"));
+        Thread.Sleep(800);
+        Assert.False(gui.Ran("block", "draft", "Work", "save"), "Go back saves nothing");
+        SaveBlockEdits(gui);
+        gui.FindName("No action ticked", 20);
+        gui.Invoke("NoActionNever");
+        gui.Invoke(gui.FindButton("Save anyway"));
+        gui.WaitFor(() => gui.Ran("block", "draft", "Work", "save"), "Save anyway saves");
         Assert.Null(gui.DesktopByName("Something went wrong"));
     }
 

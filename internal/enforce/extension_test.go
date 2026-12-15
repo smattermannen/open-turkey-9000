@@ -17,7 +17,7 @@ func TestExtensionRequired(t *testing.T) {
 	appsOnly := db.ActiveBlockDetail{BlockName: "games", Apps: []string{"steam"},
 		Lists: db.Lists{blacklist("Blocked", db.Where{URL: true}), exceptionList("Exceptions", db.Where{URL: true}, "x.com")}}
 	sites := db.ActiveBlockDetail{BlockName: "social", Lists: db.Lists{blacklist("Blocked", db.Where{URL: true}, "reddit.com")}}
-	words := db.ActiveBlockDetail{BlockName: "words", Lists: db.Lists{blacklist("Words", db.Where{Text: true}, "nsfw")}}
+	words := db.ActiveBlockDetail{BlockName: "words", Lists: db.Lists{blacklist("Words", db.Where{Text: true}, "spam")}}
 	nowhere := db.ActiveBlockDetail{BlockName: "off", Apps: []string{"steam"}, Lists: db.Lists{blacklist("Blocked", db.Where{}, "reddit.com")}}
 
 	cases := []struct {

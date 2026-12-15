@@ -1,6 +1,6 @@
 """GUI smoke test for importing (§4.3; owner, 2026-11-16: one Import button,
 KC9K reads the file's layout): a phrase set's Import takes phrases, turns a
-file of rendered terms into a word set in its editor, and offers a list of
+file of rendered terms into a term set in its editor, and offers a list of
 sites to Blocked; a list's Import reads hosts files and adblock rules as
 sites and sends phrases to a phrase set. Clicks the real Import buttons.
 Builds kc9k into a scratch folder, a wrapper with KC9K_DB = scratch file,
@@ -32,7 +32,7 @@ def write(name, text):
     return path
 
 
-PHRASES = write("phrases.txt", "# my phrases\n[eat, nice] [hello, grandpa]\n[big-, strong] [-gorilla, cat]\n")
+PHRASES = write("phrases.txt", "# my phrases\n[paint, bright] [wooden, boat]\n[big-, strong] [-gorilla, cat]\n")
 TERMS = write("terms.txt", "casino\npoker\n# a comment\nslot machine\n")
 HOSTS = write("hosts.txt", "0.0.0.0 tracker.example.com\n127.0.0.1 localhost\n0.0.0.0 ads.example.net\n")
 MIXED = write("mixed.txt", "[sunny, warm] [beach]\n||banners.example.org^\nlottery\n")
@@ -122,16 +122,16 @@ check("Import…" in card.entries.file_buttons, "the phrase set has one Import�
 
 # Phrases go into the set.
 import_with(card, PHRASES)
-check(sorted(phrases()) == sorted(["[eat, nice] [hello, grandpa]", "[big-, strong] [-gorilla, cat]"]),
+check(sorted(phrases()) == sorted(["[paint, bright] [wooden, boat]", "[big-, strong] [-gorilla, cat]"]),
       "phrases imported: %s" % phrases())
 
-# Rendered terms become one word set in the editor.
+# Rendered terms become one term set in the editor.
 card = phrase_card()
 import_with(card, TERMS)
 rows = card.editor.rows.get_children()
 texts = [r.entry.get_text() for r in rows]
-check("casino, poker, slot machine" in texts, "terms are one word set in the editor: %s" % texts)
-check(msgs and "word set in the phrase editor" in msgs[-1], "said so: %s" % msgs)
+check("casino, poker, slot machine" in texts, "terms are one term set in the editor: %s" % texts)
+check(msgs and "term set in the phrase editor" in msgs[-1], "said so: %s" % msgs)
 check(len(phrases()) == 2, "nothing added to the set by a term list")
 
 # A hosts file in a phrase set: offered to Blocked (confirm answers yes).
@@ -155,7 +155,7 @@ cli("list", "remove", "b", "Blocked", "lottery")
 import_with(list_card("Blocked"), MIXED, Gtk.ResponseType.CANCEL)
 check("lottery" in entries("Blocked"), "entries imported when phrases are left out")
 
-# From KC9K: another list's entries become a word set.
+# From KC9K: another list's entries become a term set.
 for a in (["block", "create", "other"], ["block", "add-term", "other", "roulette", "blackjack"]):
     cli(*a)
 settle(); win.selected = "b"; win.show_block()
@@ -175,7 +175,7 @@ card.entries.file_buttons["Import…"].clicked()
 for _ in range(20):
     GLib.MainContext.default().iteration(False)
 texts = [r.entry.get_text() for r in card.editor.rows.get_children()]
-check(any("roulette" in t and "blackjack" in t for t in texts), "From KC9K: a list's entries as a word set: %s" % texts)
+check(any("roulette" in t and "blackjack" in t for t in texts), "From KC9K: a list's entries as a term set: %s" % texts)
 
 # §4.3: the whole internet, and all searches containing some words.
 settle(); win.selected = "b"; win.show_block()

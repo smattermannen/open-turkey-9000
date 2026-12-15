@@ -39,7 +39,7 @@ for a in (["block", "create", "b"], ["block", "add", "b", "reddit.com"], ["block
           ["schedule", "add", "b", "--days", "mon", "--from", "09:00", "--to", "10:00"],
           ["place", "add", "home"], ["place", "rule", "b", "home", "on"],
           ["allowance", "set", "b", "30m", "--per", "day"], ["break", "reward", "b", "10m", "--per", "1h"],
-          ["phrase-set", "create", "b", "talk"], ["phrase-set", "add", "b", "talk", "[eat, nice] [hello]"],
+          ["phrase-set", "create", "b", "talk"], ["phrase-set", "add", "b", "talk", "[red, blue] [car]"],
           ["cluster", "create", "c"], ["cluster", "add", "c", "cnn.com"], ["stats", "on"]):
     r = cli(*a)
     if r.returncode:

@@ -37,7 +37,7 @@ func TestLockedBlockRefusesEveryWeakening(t *testing.T) {
 		{"list", "action", "b", "Blocked", "greyscale", "on"},
 		{"list", "scope", "b", "Blocked", "title", "on"},
 		{"phrase-set", "create", "b", "P", "--text"},
-		{"phrase-set", "add", "b", "P", "[eat] [grandpa]"},
+		{"phrase-set", "add", "b", "P", "[paint] [boat]"},
 		{"phrase-set", "threshold", "b", "P", "block", "2"},
 		{"social", "b", "youtube:no-shorts", "on"},
 		{"social", "b", "all", "on"},
@@ -117,7 +117,7 @@ func TestLockedBlockRefusesEveryWeakening(t *testing.T) {
 		// more (exception list).
 		{"list", "change", "b", "Blocked", "x.com", "x.com/home"},
 		{"list", "change", "b", "Exceptions", "file://*", "example.com"},
-		{"phrase-set", "remove", "b", "P", "[eat] [grandpa]"},
+		{"phrase-set", "remove", "b", "P", "[paint] [boat]"},
 		{"phrase-set", "delete", "b", "P"},
 		{"phrase-set", "scope", "b", "P", "text", "off"},
 		{"phrase-set", "action", "b", "P", "block", "off"},
@@ -200,13 +200,13 @@ func TestLockedBlockRefusesEveryWeakening(t *testing.T) {
 	}
 	// A phrase change that doesn't only add terms is refused whole on a
 	// locked block (R-WEAK-5); one that only adds terms is free.
-	if err := runCLI(t, "phrase-set", "change", "b", "P", "[eat] [grandpa]", "[eat] [grandma]"); err == nil {
+	if err := runCLI(t, "phrase-set", "change", "b", "P", "[paint] [boat]", "[paint] [canoe]"); err == nil {
 		t.Error("a weakening phrase change on a locked block was taken")
 	}
-	if s, _ := d.FindPhraseSet("b", "P"); len(s.Phrases) != 1 || s.Phrases[0].String() != "[eat] [grandpa]" {
+	if s, _ := d.FindPhraseSet("b", "P"); len(s.Phrases) != 1 || s.Phrases[0].String() != "[paint] [boat]" {
 		t.Errorf("after a refused change on a locked block: %v", s.Phrases)
 	}
-	if err := runCLI(t, "phrase-set", "change", "b", "P", "[eat] [grandpa]", "[eat] [grandpa, grandma]"); err != nil {
+	if err := runCLI(t, "phrase-set", "change", "b", "P", "[paint] [boat]", "[paint] [boat, canoe]"); err != nil {
 		t.Errorf("a change that only adds terms was refused on a locked block: %v", err)
 	}
 
@@ -216,7 +216,7 @@ func TestLockedBlockRefusesEveryWeakening(t *testing.T) {
 		{"block", "add-app", "b", "discord"},
 		{"list", "action", "b", "Blocked", "no-images", "on"},
 		{"block", "threshold", "b", "block", "1"},
-		{"phrase-set", "add", "b", "P", "[eat] [grandmother]"},
+		{"phrase-set", "add", "b", "P", "[paint] [sailboat]"},
 		{"list", "create", "b", "More"},
 		{"social", "b", "youtube:no-comments", "on"},
 	} {

@@ -786,7 +786,7 @@ func TestDraftPhraseSets(t *testing.T) {
 	notTerminal(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "phrase-set", "create", "b", "talk")
-	mustRun(t, "phrase-set", "add", "b", "talk", "[eat, nice] [hello]", "[bad] [word]")
+	mustRun(t, "phrase-set", "add", "b", "talk", "[paint, bright] [wooden]", "[bad] [word]")
 	mustRun(t, "phrase-set", "create", "b", "old")
 	mustRun(t, "block", "duplicate", "b", "copy")
 	if sets, _ := d.PhraseSets("copy"); len(sets) != 2 || len(sets[0].Phrases)+len(sets[1].Phrases) != 2 {
@@ -847,14 +847,14 @@ func TestDraftPhraseChangeWidens(t *testing.T) {
 	notTerminal(t)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "phrase-set", "create", "b", "talk")
-	mustRun(t, "phrase-set", "add", "b", "talk", "[eat] [hello]", "[bad] [word]")
+	mustRun(t, "phrase-set", "add", "b", "talk", "[paint] [wooden]", "[bad] [word]")
 	mustRun(t, "start", "b", "--for", "1h", "--yes")
 	mustRun(t, "block", "draft", "b")
 	draft := "b (draft)"
-	mustRun(t, "phrase-set", "change", draft, "talk", "[eat] [hello]", "[eat, nice] [hello, hi]")
+	mustRun(t, "phrase-set", "change", draft, "talk", "[paint] [wooden]", "[paint, bright] [wooden, hey]")
 	mustRun(t, "phrase-set", "change", draft, "talk", "[bad] [word]", "[bad] [word] [now]")
 	err := runCLI(t, "block", "draft", "b", "save")
-	if err == nil || strings.Contains(err.Error(), "[eat] [hello]") || !strings.Contains(err.Error(), "[bad] [word]") {
+	if err == nil || strings.Contains(err.Error(), "[paint] [wooden]") || !strings.Contains(err.Error(), "[bad] [word]") {
 		t.Fatalf("save names only the narrowing change: %v", err)
 	}
 	sets, _ := d.PhraseSets("b")
@@ -862,7 +862,7 @@ func TestDraftPhraseChangeWidens(t *testing.T) {
 	for _, p := range sets[0].Phrases {
 		got = append(got, p.String())
 	}
-	if !slices.Contains(got, "[eat, nice] [hello, hi]") || slices.Contains(got, "[eat] [hello]") ||
+	if !slices.Contains(got, "[paint, bright] [wooden, hey]") || slices.Contains(got, "[paint] [wooden]") ||
 		!slices.Contains(got, "[bad] [word]") || len(got) != 3 {
 		t.Errorf("after save: %v", got)
 	}

@@ -27,6 +27,8 @@ public sealed class Prefs
     public string OpenOn { get; set; } = "dashboard";
     public string LastPage { get; set; } = "dashboard";
     public string StatsRange { get; set; } = "week";
+    /// <summary>Blocks saved with no action without asking (owner 2026-12-15).</summary>
+    public List<string> NoActionOk { get; set; } = [];
 
     // Before Current: static fields are set in the order written.
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true };

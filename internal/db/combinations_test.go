@@ -13,12 +13,12 @@ func phraseTexts(ps []Phrase) string {
 	return strings.Join(out, " | ")
 }
 
-// Word combinations become phrases: each box a word set; a box's :N is
+// Word combinations become phrases: each box a term set; a box's :N is
 // dropped (the owner's decision, 2026-11-14); one box isn't a phrase.
 func TestCombinationPhrases(t *testing.T) {
 	cases := map[string]string{
 		"cars(red, big)":                     "[cars] [red, big]",
-		"(Car, lambo*) (big, small, nice):2": "[car, lambo*] [big, small, nice]",
+		"(Car, lambo*) (big, small, bright):2": "[car, lambo*] [big, small, bright]",
 		"(very cheap) (watch, rolex)":        "[very cheap] [watch, rolex]",
 		"(a, b) (c):2":                       "[a, b] [c]",
 		"(a, b):2":                           "",
@@ -60,7 +60,7 @@ func TestCombinationMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _ := d.GetCluster("combos")
-	if err := d.AddListEntries(words, []string{"nsfw", "(car, lambo*) (big, small, nice):2", "cars(red, big)", "(a, b):2"}); err != nil {
+	if err := d.AddListEntries(words, []string{"spam", "(car, lambo*) (big, small, bright):2", "cars(red, big)", "(a, b):2"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.SetListAction(words, ActionGreyscale, true); err != nil {
@@ -75,7 +75,7 @@ func TestCombinationMigration(t *testing.T) {
 	if err := d.AddListEntries(spare, []string{"(lecture) (notes, slides)"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.AddClusterEntries(c.ID, []string{"(eat) (grandpa)", "plain"}); err != nil {
+	if _, err := d.AddClusterEntries(c.ID, []string{"(paint) (boat)", "plain"}); err != nil {
 		t.Fatal(err)
 	}
 	// An existing phrase set has the name the new one would take.
@@ -94,7 +94,7 @@ func TestCombinationMigration(t *testing.T) {
 	defer d.Close()
 	b, _ := d.GetBlock("b")
 	l, _ := b.Lists.Find("Words")
-	if strings.Join(l.Entries, "|") != "nsfw|(a, b):2" {
+	if strings.Join(l.Entries, "|") != "spam|(a, b):2" {
 		t.Errorf("Words = %q; want the plain term and the one-box combination", l.Entries)
 	}
 	if l, _ := b.Lists.Find("Spare"); len(l.Entries) != 1 {
@@ -111,14 +111,14 @@ func TestCombinationMigration(t *testing.T) {
 		block.Distinct != 1 || grey.Distinct != 1 {
 		t.Errorf("phrase set = %+v", s)
 	}
-	if got := phraseTexts(s.Phrases); got != "[car, lambo*] [big, small, nice] | [cars] [red, big]" {
+	if got := phraseTexts(s.Phrases); got != "[car, lambo*] [big, small, bright] | [cars] [red, big]" {
 		t.Errorf("phrases = %q", got)
 	}
 	if c, _ := d.GetCluster("combos"); strings.Join(c.Entries, "|") != "plain" {
 		t.Errorf("list preset = %+v", c)
 	}
 	if p, err := d.GetCluster("combos phrases"); err != nil || !p.Phrases || p.Where != (Where{Text: true}) ||
-		strings.Join(p.Entries, "|") != "[eat] [grandpa]" {
+		strings.Join(p.Entries, "|") != "[paint] [boat]" {
 		t.Errorf("phrase set preset = %+v, %v", p, err)
 	}
 }

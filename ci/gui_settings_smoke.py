@@ -169,6 +169,13 @@ check("window-end" in (state()["notifications"].get("off") or []), "a notificati
 win.notice_advance.set_text("2,5"); win.apply_notice_advance(None); settle()
 check(state()["notifications"]["advance"] == [2, 5], "advance minutes saved")
 check(not win.notice_checks["window-end"].get_active() and win.notice_checks["timer-end"].get_active(), "boxes show the state")
+# §4.10 Blocked page: what it shows, and when it will be available.
+check(win.page_show.get_active_id() == "found" and win.page_available.get_active(), "blocked page: everything by default")
+win.page_show.set_active_id("blocked"); settle()
+check(state()["notifications"].get("page") == "blocked", "blocked page level saved")
+win.page_available.set_active(False); settle()
+check("page-available" in (state()["notifications"].get("off") or []), "available turned off")
+check(win.page_show.get_active_id() == "blocked" and not win.page_available.get_active(), "blocked page shown as saved")
 
 # §3.8 strict mode's exempt folders from Device protection.
 exempt = tempfile.mkdtemp(prefix="kc9k-exempt-")

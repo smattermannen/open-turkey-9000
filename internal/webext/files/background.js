@@ -228,15 +228,25 @@ function noteVisit(url) {
   }).catch(() => visited.delete(host));
 }
 
-// Which block and list last took a page away in each tab, for the block
-// page to show (see the "why" message).
+// Which block and list last took a page away in each tab, and what was
+// found, for the block page to show (see the "why" message).
 const lastHit = new Map();
+
+const FOUND_KINDS = ["website", "term", "phrase", "ad", "file"];
+
+// cleanFound keeps a reported { kind, items } to a few short strings.
+function cleanFound(found) {
+  if (!found || !FOUND_KINDS.includes(found.kind) || !Array.isArray(found.items)) {
+    return null;
+  }
+  return { kind: found.kind, items: found.items.slice(0, 20).map((item) => String(item).slice(0, 200)) };
+}
 
 function noteHit(tabId, outcome) {
   const first = outcome.lists[0];
   const list = first && lists.find((l) => l.id === first.id);
   if (tabId >= 0 && list) {
-    lastHit.set(tabId, { block: list.block, list: list.name });
+    lastHit.set(tabId, { block: list.block, list: list.name, found: cleanFound(first.found) });
   }
 }
 
@@ -610,14 +620,27 @@ function frameHit(message, sender) {
   return kc9kTakesAway(kc9kOutcome(matches)) ? { blocked: blockedPage(message.url).redirectUrl } : null;
 }
 
-// why tells the block page what stopped its page, when the rules allow it.
+// why tells the block page what stopped its page, as much as the rules
+// allow for its block (§4.10 Blocked page): "blocked" only the word,
+// "why" the block, list and kind of match, "found" what was found too;
+// available is when a block window ends, if that is shown.
 function why(sender) {
   const tab = sender && sender.tab;
   const hit = tab && lastHit.get(tab.id);
-  if (!showWhy || !hit) {
-    return null;
+  if (!hit) {
+    return { show: pageShows.default || "found", available: 0 };
   }
-  return { block: hit.block, list: hit.list, ends: ends[hit.block] || 0 };
+  const show = pageShows[hit.block] || pageShows.default || "found";
+  const out = { show, available: available[hit.block] || 0 };
+  if (show === "why" || show === "found") {
+    out.block = hit.block;
+    out.list = hit.list;
+    out.kind = hit.found ? hit.found.kind : "";
+  }
+  if (show === "found" && hit.found) {
+    out.items = hit.found.items;
+  }
+  return out;
 }
 
 // pageHit acts on a content script's report of the lists that matched its
@@ -636,7 +659,7 @@ function pageHit(message, sender) {
     if (list) {
       const actions = list.actions.filter((action) => names.includes(action.action));
       if (actions.length > 0) {
-        matches.push({ list, actions });
+        matches.push({ list, actions, found: cleanFound(hit.found) });
       }
     }
   }
@@ -901,10 +924,12 @@ function onMessage(message, sender) {
   return undefined;
 }
 
-// From the rules: whether the block page may say what stopped a page, when
-// each active block ends, the blocks that will take pages away soon (for
+// From the rules: how much the block page says about each block's pages,
+// when each block window ends (if the block page says so), when each
+// active block ends, the blocks that will take pages away soon (for
 // the time left on the toolbar button), and every block's name.
-let showWhy = false;
+let pageShows = {};
+let available = {};
 let ends = {};
 let soon = [];
 let blockNames = [];
@@ -938,7 +963,8 @@ function applyColorScheme() {
 }
 
 function apply(rules) {
-  showWhy = Boolean(rules.details);
+  pageShows = rules.page_shows || {};
+  available = rules.available || {};
   ends = rules.ends || {};
   soon = (rules.soon || []).map((s) => ({
     block: s.block, kind: s.kind, seconds: s.seconds, lists: kc9kCompileLists(s.lists),

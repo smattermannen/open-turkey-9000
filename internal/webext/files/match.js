@@ -53,12 +53,12 @@ function kc9kIndex(entries) {
     const slash = value.indexOf("/");
     const domain = (slash < 0 ? value : value.slice(0, slash)).replace(/^\*\./, "");
     if (value === "*" || value === "*.*" || domain === "" || domain.includes("*")) {
-      index.rest.push(kc9kCompile(entry));
+      index.rest.push(Object.assign(kc9kCompile(entry), { entry }));
     } else if (slash < 0) {
       (value.startsWith("*.") ? index.subs : index.sites).add(domain);
     } else {
       const rules = index.byDomain.get(domain) || [];
-      rules.push(kc9kCompile(entry));
+      rules.push(Object.assign(kc9kCompile(entry), { entry }));
       index.byDomain.set(domain, rules);
     }
   }
@@ -88,6 +88,34 @@ function kc9kIndexTest(index, text) {
     }
   }
   return index.rest.some((rule) => rule.test(text));
+}
+
+// kc9kIndexWhich returns the entry of an index that matches a target, or
+// "" (what the block page shows as found).
+function kc9kIndexWhich(index, text) {
+  if (index.length === 0) {
+    return "";
+  }
+  const slash = text.indexOf("/");
+  const host = slash < 0 ? text : text.slice(0, slash);
+  for (let at = -1; ; at = host.indexOf(".", at + 1)) {
+    const suffix = host.slice(at + 1);
+    if (index.sites.has(suffix)) {
+      return suffix;
+    }
+    if (at >= 0 && index.subs.has(suffix)) {
+      return "*." + suffix;
+    }
+    const rule = (index.byDomain.get(suffix) || []).find((r) => r.test(text));
+    if (rule) {
+      return rule.entry;
+    }
+    if (host.indexOf(".", at + 1) < 0) {
+      break;
+    }
+  }
+  const rule = index.rest.find((r) => r.test(text));
+  return rule ? rule.entry : "";
 }
 
 // A compiled filter: an entry in match that no entry in except matches.
@@ -673,14 +701,18 @@ function kc9kTextHits(matchers, text) {
 
 // kc9kTextHitsSteps is kc9kTextHits in steps: of words, and one matcher
 // of its own (terms of several words, combinations) a step.
-function* kc9kTextHitsSteps(matchers, text) {
+// which, when given, gets the positions of the matchers found.
+function* kc9kTextHitsSteps(matchers, text, which) {
   let distinct = 0;
   let total = 0;
   yield* kc9kFoldSteps(text); // the matchers read it folded, from the cache
   if (matchers.index) {
-    for (const n of (yield* kc9kIndexCountsSteps(matchers.index, text)).values()) {
+    for (const [i, n] of yield* kc9kIndexCountsSteps(matchers.index, text)) {
       distinct++;
       total += n;
+      if (which) {
+        which.push(i);
+      }
     }
     for (const i of matchers.index.rest) {
       yield;
@@ -688,16 +720,22 @@ function* kc9kTextHitsSteps(matchers, text) {
       if (n > 0) {
         distinct++;
         total += n;
+        if (which) {
+          which.push(i);
+        }
       }
     }
     return { distinct, total };
   }
-  for (const matcher of matchers) {
+  for (const [i, matcher] of matchers.entries()) {
     yield;
     const n = matcher.count(text);
     if (n > 0) {
       distinct++;
       total += n;
+      if (which) {
+        which.push(i);
+      }
     }
   }
   return { distinct, total };
@@ -818,27 +856,55 @@ function* kc9kListMatchesSteps(compiled, page) {
     }
     if (list.phrases.length > 0) {
       // A phrase set: an action needs its number of different phrases.
-      const n = (yield* kc9kPhrasesFoundSteps(list, page)).length;
+      const names = yield* kc9kPhrasesFoundSteps(list, page);
+      const n = names.length;
       const acts = list.actions.filter((action) => n > 0 && n >= (action.distinct || 1));
       if (acts.length > 0) {
-        out.push({ list, actions: acts });
+        out.push({ list, actions: acts, found: { kind: "phrase", items: names } });
       }
       continue;
     }
-    const whole = (file && kc9kFileMatch(list.files, page.url)) ||
-      (Array.isArray(page.adHosts) && kc9kAdsByPage(list) && page.adHosts.some((h) => kc9kAdHost(list, h))) ||
-      (list.url.match.length > 0 && kc9kMatches(list.url, page.url)) ||
-      kc9kUrlTermsMatch(list.urlTerms, page.url) ||
-      (hasTitle && list.title.some((matcher) => matcher.test(page.title)));
-    const found = hasText && list.text.length > 0 ? yield* kc9kTextHitsSteps(list.text, page.text) : { distinct: 0, total: 0 };
+    const whole = kc9kWholeMatch(list, page, file, hasTitle);
+    const which = [];
+    const found = hasText && list.text.length > 0 ? yield* kc9kTextHitsSteps(list.text, page.text, which) : { distinct: 0, total: 0 };
     const actions = list.actions.filter((action) => whole ||
       (found.distinct > 0 && found.distinct >= (action.distinct || 1) && found.total >= (action.hits || 1) &&
         kc9kRateMet(action, found.total, page.text)));
     if (actions.length > 0) {
-      out.push({ list, actions });
+      out.push({ list, actions, found: whole || { kind: "term", items: which.map((i) => list.textRaw[i]) } });
     }
   }
   return out;
+}
+
+// kc9kWholeMatch reports what matches a page in a list's whole-page parts
+// (a file entry, an ad network it loaded, an address entry, a term in its
+// address or title), as { kind, items } for the block page, or null.
+function kc9kWholeMatch(list, page, file, hasTitle) {
+  if (file && kc9kFileMatch(list.files, page.url)) {
+    return { kind: "file", items: [page.url] };
+  }
+  const ads = Array.isArray(page.adHosts) && kc9kAdsByPage(list) ? page.adHosts.filter((h) => kc9kAdHost(list, h)) : [];
+  if (ads.length > 0) {
+    return { kind: "ad", items: ads };
+  }
+  if (list.url.match.length > 0 && kc9kMatches(list.url, page.url)) {
+    const urls = [page.url].concat(kc9kUnwrapOff ? [] : kc9kUnwrap(page.url));
+    const entry = urls.map((u) => (/^(https?|ftp):/i.test(u) ? kc9kIndexWhich(list.url.match, kc9kTarget(u)) : ""))
+      .find((e) => e !== "");
+    return { kind: "website", items: [entry || kc9kTarget(page.url).split("/")[0]] };
+  }
+  if (kc9kUrlTermsMatch(list.urlTerms, page.url)) {
+    const words = kc9kUrlWords(page.url);
+    return { kind: "term", items: list.urlTermsRaw.filter((t, i) => list.urlTerms[i].test(words)) };
+  }
+  if (hasTitle) {
+    const terms = list.titleRaw.filter((t, i) => list.title[i].test(page.title));
+    if (terms.length > 0) {
+      return { kind: "term", items: terms };
+    }
+  }
+  return null;
 }
 
 // kc9kUrlTermsMatch reports whether any of a term list's terms is in the
@@ -986,7 +1052,7 @@ function kc9kOutcome(matches) {
     if (away.length === 0) {
       continue;
     }
-    out.lists.push({ id: match.list.id, actions: away });
+    out.lists.push({ id: match.list.id, actions: away, found: match.found || null });
     for (const action of match.actions) {
       if (KC9K_REPORT_ACTIONS.includes(action.action)) {
         out.custom = true;
@@ -1414,7 +1480,7 @@ function kc9kAdMatches(compiled, host, pageUrl) {
       continue;
     }
     if (list.actions.length > 0) {
-      out.push({ list, actions: list.actions });
+      out.push({ list, actions: list.actions, found: { kind: "ad", items: [String(host).toLowerCase()] } });
     }
   }
   return out;

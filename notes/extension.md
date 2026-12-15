@@ -81,6 +81,22 @@
   front-ends (Invidious, Piped, Nitter, Redlib, ProxiTok…); `/hit` with
   `via` logs `EventWorkaround`.
 
+## Block page (`blocked.html`, `blocked.js`; §4.10 Blocked page)
+
+Empty page; top right corner only. Each match carries `found` ({kind:
+website|term|phrase|ad|file, items}): `kc9kListMatchesSteps` /
+`kc9kWholeMatch` / `kc9kAdMatches`, website entry via `kc9kIndexWhich`
+(index rules keep `.entry`), text terms via `kc9kTextHitsSteps(..., which)`.
+`kc9kOutcome` keeps it per list; the content script sends it in
+`page-hits`; the background keeps it (`cleanFound`: known kind, 20 short
+strings) in `lastHit`. `why` answers by `rules.page_shows[block]`
+(`enforce.pageShows`: notifications `page` level, capped at `blocked` by
+the block's `see_why` column, at `why` by a block, settings or Blocks
+access password) and `rules.available[block]` (window end, `windowEnd`,
+not for timers; off with `page-available` in notifications Off). `kc9k
+block why B on|off` is kept in a draft (`draftQueued` "See why").
+Browser test: `ci/extras_test.py` (ids `block`, `kind`, `found`).
+
 ## Search results (R-PAGE-2, `search.js`)
 
 - Results pages known by address (`KC9K_SEARCH_ENGINES`, `kc9kSearchEngine`):

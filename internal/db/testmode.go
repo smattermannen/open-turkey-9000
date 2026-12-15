@@ -19,6 +19,9 @@ const (
 // hash (see cli/access.go).
 const AccessPasswordSetting = "access.password."
 
+// SettingsPasswordSetting holds the settings password's salted hash (§3.11).
+const SettingsPasswordSetting = "settings.password"
+
 // TestLists returns the IDs of the lists in test mode.
 func (d *DB) TestLists() []int {
 	d.migrateTestBlocks()

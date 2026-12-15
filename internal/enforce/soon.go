@@ -124,23 +124,71 @@ func blockEnds(d *db.DB, active []db.ActiveBlockDetail, now time.Time, trusted i
 			out[b.BlockName] = now.Unix() + extras.StopAt - trusted
 			continue
 		}
-		schedules, err := d.ListSchedules(b.BlockName)
-		if err != nil || len(schedules) == 0 {
-			continue
-		}
-		var ws []schedule.Window
-		for _, s := range schedules {
-			ws = append(ws, s.Window())
-		}
-		for m := time.Duration(0); m <= 24*time.Hour; m += time.Minute {
-			at := now.Truncate(time.Minute).Add(m)
-			if !schedule.Enforced(ws, at) {
-				if m > 0 {
-					out[b.BlockName] = at.Unix()
-				}
-				break
-			}
+		if end := windowEnd(d, b.BlockName, now); end > 0 {
+			out[b.BlockName] = end
 		}
 	}
 	return out
+}
+
+// windowEnd is when a block's block window that is on now ends (unix
+// seconds, within a day), or 0.
+func windowEnd(d *db.DB, block string, now time.Time) int64 {
+	schedules, err := d.ListSchedules(block)
+	if err != nil || len(schedules) == 0 {
+		return 0
+	}
+	var ws []schedule.Window
+	for _, s := range schedules {
+		ws = append(ws, s.Window())
+	}
+	for m := time.Duration(0); m <= 24*time.Hour; m += time.Minute {
+		at := now.Truncate(time.Minute).Add(m)
+		if !schedule.Enforced(ws, at) {
+			if m > 0 {
+				return at.Unix()
+			}
+			return 0
+		}
+	}
+	return 0
+}
+
+// pageShows works out how much the block page says about each active
+// block's pages (§4.10 Blocked page): what the user chose in the
+// notifications settings, "Blocked" only for a block whose see why is off,
+// and no more than see why while the block or the settings have a
+// password. available holds when each block window ends, for the blocks a
+// window keeps on, while the user wants that said.
+func pageShows(d *db.DB, active []db.ActiveBlockDetail, now time.Time, trusted int64) (map[string]string, map[string]int64) {
+	o := LoadNoticeOptions(d)
+	chosen := o.PageShow()
+	shows := map[string]string{"default": chosen}
+	available := map[string]int64{}
+	password := false
+	for _, key := range []string{db.SettingsPasswordSetting, db.AccessPasswordSetting + "blocks"} {
+		if v, _ := d.GetSetting(key); v != "" {
+			password = true
+		}
+	}
+	for _, b := range active {
+		show := chosen
+		if on, err := d.SeeWhy(b.BlockName); err == nil && !on {
+			show = lessShown(show, PageBlocked)
+		}
+		if hash, _ := d.BlockViewPassword(b.BlockName); password || hash != "" {
+			show = lessShown(show, PageWhy)
+		}
+		shows[b.BlockName] = show
+		if !o.On(NoticePageAvailable) {
+			continue
+		}
+		if extras, err := d.GetLockExtras(b.BlockName); err == nil && extras.StopAt > trusted {
+			continue // a timer, not a window
+		}
+		if end := windowEnd(d, b.BlockName, now); end > 0 {
+			available[b.BlockName] = end
+		}
+	}
+	return shows, available
 }

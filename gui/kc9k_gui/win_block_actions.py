@@ -240,6 +240,13 @@ class _BlockActions:
         if self.selected:
             self.run(["stop", self.selected])
 
+    def see_why_args(self):
+        """Save edits: whether the blocked page may say why (§4.10)."""
+        on = self.see_why.get_active()
+        if on == self.blocks.get(self.selected, {}).get("see_why", True):
+            return []
+        return [["block", "why", self.selected, "on" if on else "off"]]
+
     def schedule_lock_args(self):
         """Save edits: the schedule lock as typed, confirmed first (R-LOCK-12)."""
         if self.schedule_lock.get_active():

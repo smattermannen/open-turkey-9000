@@ -31,7 +31,7 @@ public sealed class BlockView
     GuiState? state;
 
     // Websites
-    readonly ToggleSwitch testSwitch;
+    readonly ToggleSwitch testSwitch, seeWhy;
     readonly Dictionary<string, StackPanel> listBoxes = [];
     readonly Dictionary<string, ListCard> listCards = [];
     readonly Dictionary<string, PhraseSetCard> phraseCards = [];
@@ -139,6 +139,9 @@ public sealed class BlockView
             listBoxes[kind] = Ui.Column(12);
             websites.Children.Add(listBoxes[kind]);
         }
+        // §4.10 Blocked page: whether it may say why, for this block.
+        seeWhy = Ui.Switch("See why on the blocked page", true, _ => { }, "SeeWhy");
+        websites.Children.Add(Ui.Card(Ui.SettingRow("See why on the blocked page", "", seeWhy)));
 
         // Apps tab -------------------------------------------------------
         apps = new EditableList("Apps and folders", "Discord.exe  steam.exe  C:\\Games\\",
@@ -231,6 +234,7 @@ public sealed class BlockView
         Watch("reward", RewardArgs, rewardSwitch, rewardTime, rewardPer, rewardKeep, rewardKeepTime);
         Watch("relock", RelockArgs, relockCheck, relockTime);
         Watch("delay", DelayBreakArgs, delayBreakCheck, delayBreakTime, delayWaitTime);
+        Watch("see_why", SeeWhyArgs, seeWhy);
 
         // Bypass prevention tab -----------------------------------------
         nepsisKept.Visibility = Visibility.Collapsed;
@@ -514,6 +518,7 @@ public sealed class BlockView
         appTriggers.SetActions(b.Name, content.Triggers.GetValueOrDefault("apps") ?? [new TriggerAction { Name = "close" }]);
         titleTriggers.SetActions(b.Name, content.Triggers.GetValueOrDefault("titles") ?? [new TriggerAction { Name = "close" }]);
         Ui.Set(testSwitch, content.KeywordTest);
+        if (!Held("see_why")) Ui.Set(seeWhy, content.SeeWhy);
         UpdateSocial(s, content);
         UpdateBreaks(b, content);
 
@@ -1011,6 +1016,9 @@ public sealed class BlockView
         if (!await FieldsOk(("Text break", on ? relockTime : null))) return null;
         return [["break", "text", Name, on ? relockTime.Arg() : "off"]];
     }
+
+    Task<List<List<string>>?> SeeWhyArgs() =>
+        Task.FromResult<List<List<string>>?>([["block", "why", Name, seeWhy.IsOn ? "on" : "off"]]);
 
     async Task<List<List<string>>?> DelayBreakArgs()
     {

@@ -50,4 +50,4 @@ the session user.
 
 Never locked. `polite-close` (on, `polite.go`): windowed apps asked, killed
 ~5 s later (a cycle); windowless or restarted within a minute killed at
-once. `block-page-details` (on): block page names block, list, end time.
+once. (`block-page-details` became the Blocked page settings: `notes/extension.md`.)

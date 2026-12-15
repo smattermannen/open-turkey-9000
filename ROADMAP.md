@@ -127,13 +127,14 @@ items §3.1.
     single/double/hold/stairs, `TestCurveModes`). GTK smoke tests and
     `windows/gui/check.sh` pass. Left: the Windows UI tests in CI (changed
     for the new layout, never run), the Android build, the owner's look. M
-  - [ ] `A20` Part 2, not built: an empty blocked page with "Blocked" and
-    *see why* (block, category, what was found, unless a password guards
-    it; a per-block switch), notification detail settings, "available at
-    *time*" for schedules; named phrase sets, phrases and term sets ("word
-    sets" renamed), *Add phrase* only; actions as a button, none chosen by
-    default, a warning when saving without; no explicit examples; ads
-    usable without preloaded networks. L
+  - [ ] `A20` Part 2. Built: the blocked page (§4.10 Blocked page: empty,
+    corner "Blocked", *see why*, what was found; `notifications page`,
+    `available`; `block why B`; Linux and Windows GUIs; `ci/match_test.js`,
+    `ci/background_test.js`, `TestBlockedPageSettings`, `TestRulesAvailable`;
+    `ci/extras_test.py` changed, not run). Not built: named phrase sets,
+    phrases and term sets ("word sets" renamed), *Add phrase* only;
+    actions as a button, none chosen by default, a warning when saving
+    without; no explicit examples; ads usable without preloaded networks. L
 
 - [ ] **Owner report 2026-11-20** (D3 left).
   - **D3** Instagram `instagram:following-only`: `/` → `/?variant=following`

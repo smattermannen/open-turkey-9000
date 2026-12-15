@@ -33,4 +33,5 @@ As each person on their session bus: `notify-send`, else `busctl --user`
 (Ubuntu Cinnamon lacks libnotify-bin). User picks kinds (window start/end,
 timer lock end, Pomodoro, allowance, app closed) and advance minutes
 (default 5, each once); windows only of blocks that are on; scheduled
-freeze always (5 and 1 min).
+freeze always (5 and 1 min). `page` and `page-available` choose the block
+page's corner (`notes/extension.md`).

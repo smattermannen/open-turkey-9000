@@ -297,6 +297,7 @@ public sealed class Block
     public bool RangeOn { get; set; }
     public bool Scheduled { get; set; }
     public bool BlockPassword { get; set; }
+    public bool SeeWhy { get; set; } = true;
     public string DraftOf { get; set; } = "";
     public string Draft { get; set; } = "";
     public List<string> DraftKept { get; set; } = [];
@@ -438,6 +439,7 @@ public sealed class NoticeOptions
 {
     public List<string> Off { get; set; } = [];
     public List<int> Advance { get; set; } = [];
+    public string Page { get; set; } = "";
     public bool IsOn(string kind) => !Off.Contains(kind);
 }
 

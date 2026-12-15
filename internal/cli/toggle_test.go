@@ -60,6 +60,43 @@ func TestNotificationsCommand(t *testing.T) {
 	}
 }
 
+// §4.10 Blocked page: what it shows (notifications page, available) and a
+// block's own see why, kept in its draft until Save edits.
+func TestBlockedPageSettings(t *testing.T) {
+	d := testDB(t)
+	mustRun(t, "notifications", "page", "why")
+	mustRun(t, "notifications", "available", "off")
+	o := enforce.LoadNoticeOptions(d)
+	if o.PageShow() != enforce.PageWhy || o.On(enforce.NoticePageAvailable) {
+		t.Errorf("options = %+v", o)
+	}
+	if err := runCLI(t, "notifications", "page", "everything"); err == nil {
+		t.Error("an unknown page level accepted")
+	}
+	mustRun(t, "notifications", "page-available", "on")
+	if !enforce.LoadNoticeOptions(d).On(enforce.NoticePageAvailable) {
+		t.Error("available not back on")
+	}
+
+	mustRun(t, "block", "create", "w")
+	if on, _ := d.SeeWhy("w"); !on {
+		t.Error("see why is off for a new block")
+	}
+	mustRun(t, "block", "why", "w", "off")
+	if on, _ := d.SeeWhy("w"); on {
+		t.Error("see why still on")
+	}
+	mustRun(t, "block", "draft", "w")
+	mustRun(t, "block", "why", "w (draft)", "on")
+	if on, _ := d.SeeWhy("w"); on {
+		t.Error("the draft's see why reached the block before save")
+	}
+	mustRun(t, "block", "draft", "w", "save")
+	if on, _ := d.SeeWhy("w"); !on {
+		t.Error("see why not saved from the draft")
+	}
+}
+
 // §3.7: strict use counting on is free; back to normal weakens, refused
 // while locked with no weakening on (R-WEAK-4).
 func TestUseCounting(t *testing.T) {

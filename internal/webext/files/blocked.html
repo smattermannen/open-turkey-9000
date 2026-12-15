@@ -4,21 +4,29 @@
 <meta charset="utf-8">
 <title>Blocked</title>
 <style>
-  body { font-family: sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0; background: #1b1d21; color: #eceff4; text-align: center; }
-  h1 { font-size: 2rem; margin-bottom: .5rem; }
-  #picture { max-width: 90vw; max-height: 85vh; display: block; margin: 0 auto; }
+  html, body { margin: 0; min-height: 100vh; background: #1b1d21; color: #9aa1ad; font: 13px sans-serif; }
+  #corner { position: fixed; top: 12px; right: 16px; text-align: right; max-width: 40vw; }
+  #corner p { margin: 0 0 4px; }
+  #label { color: #c9ced6; }
+  button { background: none; border: none; color: #8fb4e6; font: inherit; cursor: pointer; padding: 0; margin-left: 6px; }
+  button:hover { text-decoration: underline; }
+  #details p, #found li { margin: 2px 0; overflow-wrap: anywhere; }
+  #found { list-style: none; padding: 0; margin: 4px 0 0; }
+  #picture { max-width: 90vw; max-height: 85vh; display: block; margin: 5vh auto 0; }
 </style>
 </head>
 <body>
-  <main>
-    <img id="picture" alt="" hidden>
-    <div id="words">
-      <h1>Blocked by Killer Chicken 9000</h1>
-      <p>This page is blocked right now. Back to what you were doing.</p>
-      <p><small id="why"></small></p>
-      <p><small id="note">This tab returns to the page by itself when the block ends.</small></p>
+  <img id="picture" alt="" hidden>
+  <div id="corner">
+    <p id="available" hidden></p>
+    <p id="blocked" hidden><span id="label">Blocked</span><button id="see" type="button" hidden>see why</button></p>
+    <div id="details" hidden>
+      <p id="block"></p>
+      <p id="kind"></p>
+      <button id="show-found" type="button" hidden>show what was found</button>
+      <ul id="found" hidden></ul>
     </div>
-  </main>
+  </div>
   <script src="compat.js"></script>
   <script src="blocked.js"></script>
 </body>

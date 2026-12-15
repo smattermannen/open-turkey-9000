@@ -21,6 +21,8 @@ public sealed class SettingsPage : IPage
     readonly Dictionary<string, ToggleSwitch> browserSwitches = [];
     readonly Dictionary<string, (TextBlock Status, Button Unlock)> settingLocks = [];
     readonly Dictionary<string, CheckBox> notices = [];
+    readonly ComboBox pageShow;
+    readonly CheckBox pageAvailable;
     readonly Dictionary<string, ToggleSwitch> options = [];
     readonly TextBox advance, dnsServers;
     readonly ComboBox dnsChoice, wallpaperDefault;
@@ -94,8 +96,13 @@ public sealed class SettingsPage : IPage
             noticeRow.Children.Add(check);
         }
         advance = new TextBox { PlaceholderText = "2,5", Width = 100 }.Named("Minutes ahead", "NoticeAdvance");
+        pageShow = Combo("A blocked page shows", "PageShow", Tables.PageShows, "found");
+        pageShow.SelectionChanged += (_, _) => { if (!filling && Key(pageShow) != "") _ = C.Run(["notifications", "page", Key(pageShow)]); };
+        pageAvailable = new CheckBox { Content = "When it will be available" }.Named("When it will be available", "PageAvailable");
+        pageAvailable.Click += (_, _) => { if (!filling) _ = C.Run(["notifications", "page-available", pageAvailable.IsChecked == true ? "on" : "off"]); };
         var notifications = Ui.Section("Notifications", Ui.Gone(),
-            noticeRow, Ui.Wrap(6, Ui.Text("Minutes ahead:"), advance, Ui.Button("Apply", () => _ = C.Run(["notifications", "advance", advance.Text.Replace(" ", "")]), "NoticeApply")));
+            noticeRow, Ui.Wrap(6, Ui.Text("Minutes ahead:"), advance, Ui.Button("Apply", () => _ = C.Run(["notifications", "advance", advance.Text.Replace(" ", "")]), "NoticeApply")),
+            Ui.Wrap(6, Ui.Text("A blocked page shows:"), pageShow, pageAvailable));
 
         dnsChoice = Combo("DNS server", "DnsChoice", [("network", "The network's own server, then Quad9"), ("quad9", "Quad9 only"), ("own", "My own servers")], "network");
         dnsServers = new TextBox { PlaceholderText = "e.g. 192.168.1.1, 9.9.9.9", MinWidth = 200, MaxWidth = 240 }.Named("My own DNS servers", "DnsServers");
@@ -369,6 +376,9 @@ public sealed class SettingsPage : IPage
             foreach (var (key, sw) in browserSwitches)
                 Ui.Set(sw, key == "safesearch" ? Tables.SafeSearchEngines.All(e => s.Browser.GetValueOrDefault(e)) : s.Browser.GetValueOrDefault(key));
             foreach (var (key, check) in notices) check.IsChecked = s.Notifications.IsOn(key);
+            pageAvailable.IsChecked = s.Notifications.IsOn("page-available");
+            var page = s.Notifications.Page.Length > 0 ? s.Notifications.Page : "found";
+            pageShow.SelectedItem = pageShow.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == page) ?? pageShow.SelectedItem;
             if (advance.FocusState == FocusState.Unfocused)
                 advance.Text = string.Join(",", s.Notifications.Advance.Count > 0 ? s.Notifications.Advance : [5]);
             foreach (var (key, sw) in options) Ui.Set(sw, s.Options.GetValueOrDefault(key));

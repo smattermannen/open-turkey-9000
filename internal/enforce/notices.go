@@ -7,6 +7,7 @@ package enforce
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -38,10 +39,45 @@ var NoticeKinds = []string{NoticeWindowStart, NoticeWindowEnd, NoticeTimerEnd, N
 const SettingNotices = "notifications"
 
 // NoticeOptions are the user's notification choices: kinds turned off and
-// how many minutes ahead to warn (each advance once).
+// how many minutes ahead to warn (each advance once), and what a blocked
+// page shows (Page, one of PageShows; "" is PageFound).
 type NoticeOptions struct {
 	Off     []string `json:"off,omitempty"`
 	Advance []int    `json:"advance"`
+	Page    string   `json:"page,omitempty"`
+}
+
+// What a blocked page shows in its corner (§4.10 Blocked page), least to
+// most: nothing, "Blocked", "Blocked" with see why (the block, its list and
+// the kind of entry that matched), and what was found too.
+const (
+	PageNothing = "nothing"
+	PageBlocked = "blocked"
+	PageWhy     = "why"
+	PageFound   = "found"
+)
+
+// PageShows lists them, least to most.
+var PageShows = []string{PageNothing, PageBlocked, PageWhy, PageFound}
+
+// NoticePageAvailable: a page a block window took away says when it will
+// be available. Kept in Off like the notifications, but not one of them.
+const NoticePageAvailable = "page-available"
+
+// PageShow is what a blocked page shows.
+func (o NoticeOptions) PageShow() string {
+	if slices.Contains(PageShows, o.Page) {
+		return o.Page
+	}
+	return PageFound
+}
+
+// lessShown is the smaller of two PageShows.
+func lessShown(a, b string) string {
+	if slices.Index(PageShows, a) < slices.Index(PageShows, b) {
+		return a
+	}
+	return b
 }
 
 // DefaultNoticeOptions: everything on, 5 minutes ahead.

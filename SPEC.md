@@ -254,7 +254,7 @@ required, tamper protection settings can't be turned off.
 | **Mode action** | Makes a chosen mode run now for a set time, locked for that time, whatever its automation says (R-MODE-4); then as it was. Frozen Chicken: also the freeze mode. Replaces the old monk action and ladder step. |
 | **Custom action** | Opens sites, files, folders or programs, or runs a command, as the signed-in user. Wherever actions are (lists, phrase sets, apps, window titles, ladder steps), for a mode becoming enabled, and in hotkeys (R-CUSTOM-1/2). |
 | **Hotkey action** | What a hotkey does, in order: switch a block on (with locks) or off, switch a mode on or off, Mode actions (monk mode, Frozen Chicken, modes of blocks; locked), every consequence, custom actions. |
-| **Block page** | Replaces the page, with a motivational message. |
+| **Block page** | Replaces the page: an empty page, with in its top right corner only what the user chose (§4.10 Blocked page). *(By claude, owner 2026-12-15)* |
 | **Close tab / Redirect / Image** | Alternatives to the block page. |
 | **Look actions** | Greyscale, no images (every image, animated GIFs too), no video, mute, dark. Change, don't block; combine. |
 | **No downloads** | Cancels downloads from matching pages. |
@@ -311,7 +311,7 @@ mode unless no-escape is on.
 | **One-click installer** | One download installing everything KC9K needs on its platform with one click (§4.11). |
 | **Website** | KC9K's public website (§4.16). |
 | **License key** | Proof the user may use KC9K's paid extras, checked on the device without asking anyone (§4.17). *Lifetime*: never ends. |
-| **Setting** | Configured outside blocks: **browser setting** (lockable: `safesearch`, `force-search`, `web-only`, `block-devtools`, `no-private`), **tamper protection setting** (§4.10), **behaviour setting** (never locked, exempt from no-weakening: `polite-close`, `block-page-details`), **preference** (interface only). |
+| **Setting** | Configured outside blocks: **browser setting** (lockable: `safesearch`, `force-search`, `web-only`, `block-devtools`, `no-private`), **tamper protection setting** (§4.10), **behaviour setting** (never locked, exempt from no-weakening: `polite-close`), **preference** (interface only). |
 | **Hotkey** | Desktop key running its hotkey actions (§3.9). |
 | **Project** | Whole setup in one file; presets (every type) only if the user chooses. *Backup*: everything, presets included. *Share*: without places and user names. Import previews, only adds, renames clashing blocks; a file whose custom actions open or run something asks first *(By Opus)*. |
 | **Circadian rhythm** | Time-of-day settings: brightness and colour temperature (each an **automation clip**: 24-hour curve of points), wallpaper, dark mode in apps and pages. Never locked, never overrides the user. |
@@ -474,6 +474,16 @@ GUI and CLI offer the same functions. Users work in the GUI.
   - Extension: install dialog when missing.
   - Notifications: timer lock end, window start/end, Pomodoro change,
     allowance out, app blocked; advance warnings in minutes (`2,5`).
+  - **Blocked page** (in Notifications) *(By claude, owner 2026-12-15)*:
+    what the block page shows, least to most: nothing; "Blocked"; "Blocked"
+    with "see why" (opens the block, its list and the kind of match:
+    website entry, term, phrase, ad network, local file); and "show what
+    was found" (exactly what matched on the page; default). A block's own
+    switch "See why on the blocked page" (on; saved with Save edits) keeps
+    its pages at "Blocked"; a password on the block or in the settings
+    (settings password, Blocks access password) keeps back what was found.
+    "When it will be available" (on): a page a block window took away says
+    discreetly "This page will be available *time*".
   - No weakening during active locks.
   - **Tamper protection** (one group; once on, can't be turned off while
     anything is locked, and its own lock must be unlocked; turning one on
@@ -862,8 +872,8 @@ same unless said here.
   the extension.
 - **Settings**: preferences (24-hour clock, first weekday, theme with
   darkness slider), notifications, passwords, no weakening, browser
-  settings, DNS (asked by the VPN layer), use counting, behaviour setting
-  `block-page-details`, global ladder, projects.
+  settings, DNS (asked by the VPN layer), use counting, blocked page,
+  global ladder, projects.
 - **Install**: APK with KC9K's own updater; uninstall refused while
   anything is locked (Device Owner).
 

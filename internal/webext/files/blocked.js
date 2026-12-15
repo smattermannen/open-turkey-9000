@@ -1,58 +1,96 @@
 "use strict";
 
-// Goes back to the blocked site once its block ends, so a tab doesn't stay on
-// this page after the block is stopped.
+// The block page (§4.10 Blocked page): empty, with in its top right corner
+// what the user chose to see (notifications settings): "Blocked", "see why"
+// (the block, its list and what kind of entry matched) and what was found,
+// and, for a block window, when the page will be available. A block's own
+// switch and a password (the block's or the settings') keep back the rest.
 const params = new URLSearchParams(location.search);
 const target = params.get("url") || "";
 // A page blocked for its title or its text would come straight back here,
 // so it stays.
 const reason = params.get("reason");
 const byTitle = reason === "title" || reason === "keyword" || reason === "mirror" || reason === "playlist";
-const notes = {
-  title: "Its title contains a word one of your blocks closes.",
-  keyword: "Its title or text contains words one of your blocks looks for.",
-  mirror: "It shows a site one of your blocks stops.",
-  playlist: "Only the videos of the playlists you let through are open.",
-  safesearch: "SafeSearch is enforced, and Killer Chicken 9000 can't force it on this search engine. Use DuckDuckGo, Google, Bing, Brave Search, Yahoo or SearXNG.",
-};
-if (notes[reason]) {
-  const note = document.getElementById("note");
-  if (note) {
-    note.textContent = notes[reason];
-  }
-}
 
-// A list can show a picture instead of the words. Only the daemon's stored
-// images (named by their SHA-256) are loaded.
+// A list can show a picture instead. Only the daemon's stored images (named
+// by their SHA-256) are loaded.
 const image = params.get("image") || "";
 if (/^[0-9a-f]{64}\.(png|jpg|gif|webp)$/.test(image)) {
   const picture = document.getElementById("picture");
   picture.src = "http://127.0.0.1:47613/image/" + image;
   picture.hidden = false;
-  document.getElementById("words").hidden = true;
 }
 
-// Which block and list stopped the page, and when the block ends, if the
-// "Say why on the block page" option is on. Only this page shows it: what a
-// list does (redirect, picture, closing the tab) is decided before and
-// doesn't pass through here.
+const KINDS = {
+  website: "Website entry",
+  term: "Term",
+  phrase: "Phrase",
+  ad: "Ad network",
+  file: "Local file",
+};
+
+// A reason the block page knows without the background (no list to name).
+const REASONS = {
+  playlist: "Playlist",
+  safesearch: "SafeSearch",
+};
+
+function at(seconds) {
+  const when = new Date(seconds * 1000);
+  const time = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return when.toDateString() === new Date().toDateString() ? time : when.toLocaleDateString() + " " + time;
+}
+
+function show(id, on) {
+  document.getElementById(id).hidden = !on;
+}
+
+function text(id, value) {
+  document.getElementById(id).textContent = value;
+}
+
 async function showWhy() {
+  let why = null;
   try {
-    const why = await browser.runtime.sendMessage({ type: "why" });
-    if (!why || !why.block) {
-      return;
-    }
-    let text = "Stopped by the list \u201c" + why.list + "\u201d of the block \u201c" + why.block + "\u201d.";
-    if (why.ends) {
-      const at = new Date(why.ends * 1000);
-      const sameDay = at.toDateString() === new Date().toDateString();
-      text += " The block ends at " + at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
-        (sameDay ? "." : " on " + at.toLocaleDateString() + ".");
-    }
-    document.getElementById("why").textContent = text;
+    why = await browser.runtime.sendMessage({ type: "why" });
   } catch (error) {
-    // The extension is reloading.
+    return; // the extension is reloading
   }
+  if (!why) {
+    return;
+  }
+  if (why.available) {
+    text("available", "This page will be available " + at(why.available));
+    show("available", true);
+  }
+  if (why.show === "nothing") {
+    return;
+  }
+  show("blocked", true);
+  const kind = KINDS[why.kind] || REASONS[reason] || "";
+  if ((why.show !== "why" && why.show !== "found") || (!why.block && !kind)) {
+    return;
+  }
+  show("see", true);
+  if (why.block) {
+    text("block", "Block: " + why.block + (why.list ? " · " + why.list : ""));
+  }
+  text("kind", kind);
+  const items = Array.isArray(why.items) ? why.items : [];
+  show("show-found", items.length > 0);
+  const list = document.getElementById("found");
+  for (const item of items) {
+    const li = document.createElement("li");
+    li.textContent = item;
+    list.appendChild(li);
+  }
+  document.getElementById("see").addEventListener("click", () => {
+    show("details", document.getElementById("details").hidden);
+  });
+  document.getElementById("show-found").addEventListener("click", () => {
+    show("found", true);
+    show("show-found", false);
+  });
 }
 
 showWhy();

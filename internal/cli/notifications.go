@@ -6,6 +6,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,7 +17,7 @@ import (
 )
 
 var notificationsCmd = &cobra.Command{
-	Use:   "notifications [<kind> on|off | advance MINUTES]",
+	Use:   "notifications [<kind> on|off | advance MINUTES | page LEVEL | available on|off]",
 	Short: "Choose desktop notifications and how many minutes ahead they warn",
 	Long: `Desktop notifications, each on or off:
 
@@ -25,7 +26,14 @@ var notificationsCmd = &cobra.Command{
   allowance     an allowance session runs out   app-blocked  a blocked app was closed
 
 advance sets how many minutes ahead they warn, e.g. 'advance 2,5' warns 5
-and again 2 minutes before (1 to 120). A scheduled Frozen Chicken is always
+and again 2 minutes before (1 to 120).
+
+page sets what a blocked page shows in its corner: nothing, blocked (the
+word), why (with "see why": the block, its list and the kind of entry) or
+found (what was found on the page too; the default). A block can keep
+back the rest (kc9k block why B off); a password keeps back what was
+found. available on|off: a page a block window took away says when it
+will be available (on by default). A scheduled Frozen Chicken is always
 announced, 5 minutes and 1 minute ahead. Without arguments, shows them.`,
 	Args: cobra.RangeArgs(0, 2),
 	RunE: withDB(func(cmd *cobra.Command, database *db.DB, args []string) error {
@@ -35,6 +43,8 @@ announced, 5 minutes and 1 minute ahead. Without arguments, shows them.`,
 				fmt.Printf("%-13s %s\n", k, onOff(o.On(k)))
 			}
 			fmt.Printf("advance       %s minutes\n", joinInts(o.Advance))
+			fmt.Printf("page          %s\n", o.PageShow())
+			fmt.Printf("available     %s\n", onOff(o.On(enforce.NoticePageAvailable)))
 			return nil
 		}
 		if len(args) != 2 {
@@ -57,7 +67,24 @@ announced, 5 minutes and 1 minute ahead. Without arguments, shows them.`,
 			fmt.Printf("Notifications warn %s minutes ahead\n", joinInts(mins))
 			return nil
 		}
-		known := false
+		if args[0] == "page" {
+			if !slices.Contains(enforce.PageShows, args[1]) {
+				return fmt.Errorf("page takes %s", strings.Join(enforce.PageShows, ", "))
+			}
+			o.Page = args[1]
+			if err := enforce.SaveNoticeOptions(database, o); err != nil {
+				return err
+			}
+			if err := enforce.ApplyFromDB(database); err != nil {
+				return err
+			}
+			fmt.Printf("A blocked page shows: %s\n", args[1])
+			return nil
+		}
+		known := args[0] == enforce.NoticePageAvailable || args[0] == "available"
+		if args[0] == "available" {
+			args[0] = enforce.NoticePageAvailable
+		}
 		for _, k := range enforce.NoticeKinds {
 			known = known || k == args[0]
 		}
@@ -80,6 +107,13 @@ announced, 5 minutes and 1 minute ahead. Without arguments, shows them.`,
 		o.Off = off
 		if err := enforce.SaveNoticeOptions(database, o); err != nil {
 			return err
+		}
+		if args[0] == enforce.NoticePageAvailable {
+			if err := enforce.ApplyFromDB(database); err != nil {
+				return err
+			}
+			fmt.Printf("Blocked pages say when they will be available: %s\n", args[1])
+			return nil
 		}
 		fmt.Printf("%s notifications %s\n", args[0], args[1])
 		return nil

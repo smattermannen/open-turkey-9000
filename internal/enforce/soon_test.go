@@ -39,8 +39,8 @@ func TestRulesSoonTestAndDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !rules.Details {
-		t.Error("the block page details are off by default")
+	if rules.PageShows["default"] != PageFound || rules.PageShows["on"] != PageFound {
+		t.Errorf("page shows %v; want found by default", rules.PageShows)
 	}
 	if len(rules.Soon) != 1 || rules.Soon[0].Block != "later" || rules.Soon[0].Kind != "schedule" ||
 		rules.Soon[0].Seconds < 28*60 || rules.Soon[0].Seconds > 30*60 || len(rules.Soon[0].Lists) != 1 {
@@ -97,15 +97,28 @@ func TestRulesSoonTestAndDetails(t *testing.T) {
 		t.Errorf("test mode didn't turn off: %v %v", err, d.TestLists())
 	}
 
-	// Options and the Blocks password change what the extension is told.
-	if err := SetOption(d, OptionPageDetails, false); err != nil {
+	// See why, the Blocks password and the notifications settings change
+	// what the extension is told.
+	if err := d.SetSeeWhy("on", false); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ = BuildRules(d); rules.PageShows["on"] != PageBlocked {
+		t.Errorf("see why off: page shows %v; want blocked", rules.PageShows)
+	}
+	if err := d.SetSeeWhy("on", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.SetSetting(db.AccessPasswordSetting+"blocks", "x:y"); err != nil {
 		t.Fatal(err)
 	}
-	if rules, _ = BuildRules(d); rules.Details || len(rules.Blocks) != 0 {
-		t.Errorf("details %v, blocks %v; want off and none", rules.Details, rules.Blocks)
+	if rules, _ = BuildRules(d); rules.PageShows["on"] != PageWhy || len(rules.Blocks) != 0 {
+		t.Errorf("page shows %v, blocks %v; want why and none", rules.PageShows, rules.Blocks)
+	}
+	if err := SaveNoticeOptions(d, NoticeOptions{Advance: []int{5}, Page: PageNothing}); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ = BuildRules(d); rules.PageShows["on"] != PageNothing || rules.PageShows["default"] != PageNothing {
+		t.Errorf("page shows %v; want nothing", rules.PageShows)
 	}
 }
 
@@ -188,5 +201,42 @@ func TestDarkExemptHandler(t *testing.T) {
 	}
 	if code := post(exempt, true); code != http.StatusForbidden {
 		t.Errorf("guarded: %d", code)
+	}
+}
+
+// §4.10 Blocked page: a page a block window took away says when the window
+// ends, unless the user turned that off; a timer says nothing.
+func TestRulesAvailable(t *testing.T) {
+	d := testDB(t)
+	if err := d.CreateBlock("win"); err != nil {
+		t.Fatal(err)
+	}
+	mustAdd(t, d, "win", db.DefaultBlockedList, "reddit.com")
+	now := time.Now()
+	end := now.Add(2 * time.Hour)
+	if end.Weekday() != now.Weekday() || now.Hour()*60+now.Minute() < 1 {
+		t.Skip("too close to midnight for this test")
+	}
+	w := schedule.Window{Days: 1 << uint(now.Weekday()), Start: 0, End: end.Hour()*60 + end.Minute()}
+	if err := d.AddSchedule("win", w); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ActivateBlock("win", false, 0, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := BuildRules(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rules.Available["win"]; got != end.Truncate(time.Minute).Unix() {
+		t.Errorf("available %d, want %d", got, end.Truncate(time.Minute).Unix())
+	}
+	o := LoadNoticeOptions(d)
+	o.Off = append(o.Off, NoticePageAvailable)
+	if err := SaveNoticeOptions(d, o); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ = BuildRules(d); len(rules.Available) != 0 {
+		t.Errorf("available %v with it turned off", rules.Available)
 	}
 }

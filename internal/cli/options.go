@@ -19,8 +19,6 @@ blocks; they are never locked:
 
   polite-close        ask a blocked app to close (so it can offer to save)
                       and kill it a few seconds later; off kills at once
-  block-page-details  the block page names the block and list that stopped
-                      the page and says when the block ends
 
 Without arguments, shows them.`,
 	Args: cobra.MaximumNArgs(2),

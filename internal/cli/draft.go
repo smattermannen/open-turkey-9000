@@ -72,6 +72,7 @@ var draftQueued = map[string]struct {
 	"pomodoro set": {"Pomodoro", 3}, "pomodoro off": {"Pomodoro", 1},
 	"break reward": {"Reward", 2}, "break text": {"Text break", 2}, "break delay": {"Delay break", 2},
 	"bypass set": {"Bypass prevention", 0}, "bypass off": {"Bypass prevention", 0},
+	"block why": {"See why", 2},
 }
 
 // queuedEdit is one command kept on a draft until save.

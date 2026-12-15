@@ -552,7 +552,7 @@ function judged(url, matches) {
     const unseen = names.filter((name) => !reportedHits.has(match.list.id + " " + name));
     if (unseen.length > 0) {
       unseen.forEach((name) => reportedHits.add(match.list.id + " " + name));
-      fresh.push({ id: match.list.id, actions: unseen });
+      fresh.push({ id: match.list.id, actions: unseen, found: match.found || null });
     }
   }
   if (keywordLooks.size !== looksBefore) {

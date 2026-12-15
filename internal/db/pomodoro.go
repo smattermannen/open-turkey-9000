@@ -113,6 +113,11 @@ func (d *DB) DuplicateBlock(name, copyName string) error {
 	if err := d.CopyPhraseSets(name, copyName); err != nil {
 		return err
 	}
+	if on, err := d.SeeWhy(name); err == nil && !on {
+		if err := d.SetSeeWhy(copyName, false); err != nil {
+			return err
+		}
+	}
 	n, err := d.BlockNepsis(name)
 	if err != nil {
 		return err

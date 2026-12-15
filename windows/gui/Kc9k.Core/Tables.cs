@@ -39,8 +39,6 @@ public static class Tables
     [
         new("polite-close", "Ask blocked apps to close first",
             "A blocked app with a window is asked to close, so it can offer to save, and is closed for good a few seconds later if it is still open. Off: closed at once."),
-        new("block-page-details", "Say why on the block page",
-            "The block page names the block and list that stopped the page, and when the block ends. It changes nothing about what a list does."),
     ];
 
     /// <summary>Browser settings (§4.10), in the order SPEC lists them.</summary>
@@ -147,6 +145,12 @@ public static class Tables
         ("window-start", "A window opens"), ("window-end", "A window closes"), ("timer-end", "A timer lock ends"),
         ("pomodoro", "Pomodoro work or rest begins"), ("allowance", "An allowance runs out"),
         ("app-blocked", "A blocked app was closed"),
+    ];
+
+    /// <summary>What a blocked page shows in its corner (kc9k notifications page, §4.10 Blocked page), least to most.</summary>
+    public static readonly (string Key, string Title)[] PageShows =
+    [
+        ("nothing", "Nothing"), ("blocked", "Blocked"), ("why", "Blocked, see why"), ("found", "Blocked, see why and what was found"),
     ];
 
     public static readonly (string Key, string Title)[] Themes = [("system", "Same as Windows"), ("light", "Light"), ("dark", "Dark")];

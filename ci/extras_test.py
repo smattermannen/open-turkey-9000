@@ -50,7 +50,7 @@ def cleanup():
         ot_quiet("list", "test", name, "off")
         ot_quiet("stop", name)
         ot_quiet("block", "remove", name)
-    ot_quiet("behaviour", "block-page-details", "on")
+    ot_quiet("notifications", "page", "found")
     subprocess.run(["sudo", "rm", "-f", REMOTE_CONTROL_MARKER])
 
 
@@ -212,8 +212,10 @@ try:
         visit(driver, "https://example.org/")
         check("a blocked page goes to the block page", on_block_page(driver))
         extension = driver.current_url.split("/blocked.html")[0]
-        why = text_of(driver, "why") or ""
-        check("the block page names the block and the list", "extras" in why and "Blocked" in why)
+        why = text_of(driver, "block") or ""
+        check("the block page names the block and the list", "extras" in why)
+        check("and the website entry that matched", text_of(driver, "found") == "example.org"
+              and text_of(driver, "kind") == "Website entry")
 
         # A proxy address carrying a blocked site.
         visit(driver, pages.base + "/plain")
@@ -248,13 +250,20 @@ try:
         time.sleep(8)
         check("with test mode off the page is blocked", on_block_page(driver))
 
-        # The option hides the reason; the page is blocked all the same.
-        ot("behaviour", "block-page-details", "off")
+        # The notifications settings and the block's switch hide the reason;
+        # the page is blocked all the same.
+        ot("notifications", "page", "blocked")
         time.sleep(5)
         visit(driver, "https://example.org/")
-        check("with the option off the block page gives no reason",
-              on_block_page(driver) and (text_of(driver, "why") or "") == "")
-        ot("behaviour", "block-page-details", "on")
+        check("with the page showing only Blocked it gives no reason",
+              on_block_page(driver) and (text_of(driver, "block") or "") == "")
+        ot("notifications", "page", "found")
+        ot("block", "why", "extras", "off")
+        time.sleep(5)
+        visit(driver, "https://example.org/")
+        check("with the block's see why off it gives no reason",
+              on_block_page(driver) and (text_of(driver, "block") or "") == "")
+        ot("block", "why", "extras", "on")
 
         # Ad trigger (§3.9): a list that looks at ads matches a page that
         # loads one of its ad networks (or a subdomain of one); an industry
@@ -270,12 +279,12 @@ try:
         check("a page loading from a site that is no listed ad network opens",
               "/adnone" in driver.current_url and not on_block_page(driver))
         visit(driver, pages.base + "/adnet", wait=6)
-        why = text_of(driver, "why") or "" if on_block_page(driver) else ""
+        why = (text_of(driver, "block") or "") + " " + (text_of(driver, "found") or "") if on_block_page(driver) else ""
         print("ad network page:", driver.current_url[:100], "|", why[:100])
         check("a page loading from a listed ad network's subdomain is blocked",
               on_block_page(driver) and "extraads" in why and "Adnets" in why)
         visit(driver, pages.base + "/adindustry", wait=6)
-        why = text_of(driver, "why") or "" if on_block_page(driver) else ""
+        why = (text_of(driver, "block") or "") + " " + (text_of(driver, "found") or "") if on_block_page(driver) else ""
         print("ad industry page:", driver.current_url[:100], "|", why[:100])
         check("a page loading from a network of a listed industry is blocked",
               on_block_page(driver) and "extraads" in why and "Industry" in why)

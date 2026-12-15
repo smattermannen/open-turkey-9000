@@ -20,15 +20,12 @@ type Option struct {
 
 const (
 	OptionPoliteClose = "polite-close"
-	OptionPageDetails = "block-page-details"
 )
 
 // Options lists the switches in display order.
 var Options = []Option{
 	{OptionPoliteClose, true, "Ask blocked apps to close first",
 		"A blocked app with a window is asked to close, so it can offer to save, and is killed a few seconds later if it is still open. Off: killed at once."},
-	{OptionPageDetails, true, "Say why on the block page",
-		"The block page names the block and list that stopped the page, and when the block ends. It changes nothing about what a list does: redirects, pictures and closed tabs work as before."},
 }
 
 // FindOption returns the option with that name.

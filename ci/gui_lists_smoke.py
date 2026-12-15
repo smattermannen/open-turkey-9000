@@ -161,6 +161,11 @@ check(win.blocks["b"]["autostarts"] == [], "autostart removed")
 win.selected = "b"; win.delay_break_check.set_active(True); win.delay_break_minutes.set_value(10)
 win.delay_wait_minutes.set_value(30); win.finish_draft("save"); settle(); win.show_block()
 check(win.blocks["b"].get("delay_break") == 600 and win.blocks["b"].get("delay_wait") == 1800, "delay break saved")
+# §4.10 Blocked page: the block's see why, saved with Save edits.
+win.selected = "b"; check(win.see_why.get_active(), "see why on by default")
+win.see_why.set_active(False); check(win.blocks["b"].get("see_why") is True, "see why waits for Save edits")
+win.finish_draft("save"); settle(); win.show_block()
+check(win.blocks["b"].get("see_why") is False and not win.see_why.get_active(), "see why off saved")
 # §3.6 allowance per week, refilled at 04:00, from the block page.
 win.selected = "b"; win.quota_switch.set_active(True); win.quota_minutes.set_value(300); win.quota_per.set_active_id("week")
 win.quota_refill.set_text("04:00"); win.finish_draft("save"); settle(); win.show_block()

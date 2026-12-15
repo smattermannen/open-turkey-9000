@@ -30,7 +30,7 @@ import (
 )
 
 // SettingSettingsPassword holds the password's salted hash.
-const SettingSettingsPassword = "settings.password"
+const SettingSettingsPassword = db.SettingsPasswordSetting
 
 // SettingPasswordForLocks is "on" when the user chose to need the settings
 // password for setting a lock too (§3.11, R-WEAK-1). Off by default.

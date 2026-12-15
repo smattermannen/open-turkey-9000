@@ -75,7 +75,7 @@ DRAFT_EDITS = {
     "block": {sub: 2 for sub in ("add", "add-exception", "add-term", "add-keyword", "add-pattern",
                                  "remove-site", "remove-entry", "remove-exception", "threshold", "action",
                                  "add-app", "remove-app", "add-title", "remove-title", "import-list",
-                                 "trigger")},
+                                 "trigger", "why")},
     "list": {sub: 2 for sub in ("create", "rename", "delete", "add", "remove", "scope", "where", "action",
                                 "threshold", "hits", "rate", "test", "import")} | {"copy": 4},
     "phrase-set": {sub: 2 for sub in ("create", "add", "remove", "change", "scope", "action", "threshold",
@@ -123,10 +123,6 @@ OPTIONS = (
     ("polite-close", "Ask blocked apps to close first",
      "A blocked app with a window is asked to close, so it can offer to save, and is "
      "closed for good a few seconds later if it is still open. Off: closed at once."),
-    ("block-page-details", "Say why on the block page",
-     "The block page names the block and list that stopped the page, and when the block "
-     "ends. It changes nothing about what a list does: redirects, pictures and closed tabs "
-     "work as before."),
 )
 
 # Browser settings (SPEC §4.10), in the order SPEC lists them.
@@ -597,6 +593,15 @@ NOTICE_KINDS = (
     ("pomodoro", "Pomodoro work or rest begins"),
     ("allowance", "An allowance runs out"),
     ("app-blocked", "A blocked app was closed"),
+)
+
+# What a blocked page shows in its corner (kc9k notifications page, §4.10
+# Blocked page), least to most.
+PAGE_SHOWS = (
+    ("nothing", "Nothing"),
+    ("blocked", "Blocked"),
+    ("why", "Blocked, see why"),
+    ("found", "Blocked, see why and what was found"),
 )
 
 

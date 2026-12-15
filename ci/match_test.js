@@ -568,7 +568,23 @@ const many = kc9kCompileLists([
   { id: 4, url: ["grey.com"], actions: [{ action: "greyscale" }] },
 ]);
 const outcome = (url) => kc9kOutcome(kc9kListMatches(many, { url }));
-check("block alone", outcome("https://a.com/"), { device: false, page: "block", param: "", lists: [{ id: 1, actions: ["block"] }] });
+check("block alone", outcome("https://a.com/"), { device: false, page: "block", param: "", lists: [{ id: 1, actions: ["block"], found: { kind: "website", items: ["a.com"] } }] });
+
+// What was found, for the block page (§4.10 Blocked page).
+{
+  const found = (rules, page) => kc9kListMatches(kc9kCompileLists(rules), page).map((m) => m.found);
+  const act = [{ action: "block" }];
+  check("found: the website entry", found([{ id: 1, url: ["x.org", "*.b.com"], actions: act }], { url: "https://www.m.b.com/p" }),
+    [{ kind: "website", items: ["*.b.com"] }]);
+  check("found: an entry with a path", found([{ id: 1, url: ["c.com/r/fun"], actions: act }], { url: "https://c.com/r/fun/1" }),
+    [{ kind: "website", items: ["c.com/r/fun"] }]);
+  check("found: terms in the text", found([{ id: 1, text: ["cat", "dog", "bird"], actions: act }],
+    { url: "https://e.com/", title: "", text: "a cat and a dog" }), [{ kind: "term", items: ["cat", "dog"] }]);
+  check("found: a term in the title", found([{ id: 1, title: ["news"], actions: act }],
+    { url: "https://e.com/", title: "Daily news" }), [{ kind: "term", items: ["news"] }]);
+  check("found: a term in the address", found([{ id: 1, url_terms: ["shop"], actions: act }],
+    { url: "https://e.com/shop/1" }), [{ kind: "term", items: ["shop"] }]);
+}
 check("redirect beats block", [outcome("https://a.com/x").page, outcome("https://a.com/x").param], ["redirect", "https://calm.example/"]);
 check("image and a device action", [outcome("https://a.com/x/y").page, outcome("https://a.com/x/y").device, outcome("https://a.com/x/y").lists.length], ["image", true, 3]);
 check("greyscale takes nothing away", kc9kTakesAway(outcome("https://grey.com/")), false);

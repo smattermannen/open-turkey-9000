@@ -920,6 +920,8 @@ class _ModesAndBlockView:
         self.place_to_show = None
         self.block_places.show_places(block.get("places") or [], "this block", bool(settings.get("default_on")),
                                       bool(settings.get("need_both")), bool(block.get("schedules")))
+        if not self.form_held("see_why"):
+            set_switch(self.see_why, block.get("see_why", True))
         if not self.form_held("schedule_lock") and not self.schedule_lead.has_focus():
             self.schedule_lock.set_active(block.get("schedule_lock", False))
             self.schedule_lead.set_value(block.get("schedule_lead", 0))

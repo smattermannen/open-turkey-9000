@@ -172,10 +172,20 @@ class _SettingsPages:
         advance_apply.connect("clicked", self.apply_notice_advance)
         advance_row.pack_start(self.notice_advance, False, False, 0)
         advance_row.pack_start(advance_apply, False, False, 0)
+        page_row = Gtk.Box(spacing=6)
+        page_row.pack_start(Gtk.Label(label="A blocked page shows:"), False, False, 0)
+        self.page_show = Gtk.ComboBoxText()
+        for key, label in PAGE_SHOWS:
+            self.page_show.append(key, label)
+        self.page_show.connect("changed", self.page_show_changed)
+        page_row.pack_start(self.page_show, False, False, 0)
+        self.page_available = Gtk.CheckButton(label="When it will be available")
+        self.page_available.connect("toggled", self.toggle_notice, "page-available")
+        page_row.pack_start(self.page_available, False, False, 0)
         box.pack_start(section(
             "Notifications",
             gone(),
-            notice_flow, advance_row), False, False, 0)
+            notice_flow, advance_row, page_row), False, False, 0)
 
         dns_row = Gtk.Box(spacing=6)
         self.dns_choice = Gtk.ComboBoxText()
@@ -812,6 +822,8 @@ class _SettingsPages:
         try:
             for key, check in self.notice_checks.items():
                 check.set_active(key not in off)
+            self.page_available.set_active("page-available" not in off)
+            self.page_show.set_active_id(notices.get("page") or "found")
         finally:
             self.updating = was
         if not self.notice_advance.has_focus():
@@ -988,6 +1000,11 @@ class _SettingsPages:
         if self.updating:
             return
         self.run(["notifications", key, "on" if check.get_active() else "off"])
+
+    def page_show_changed(self, combo):
+        if self.updating or not combo.get_active_id():
+            return
+        self.run(["notifications", "page", combo.get_active_id()])
 
     def apply_notice_advance(self, _button):
         self.run(["notifications", "advance", self.notice_advance.get_text().replace(" ", "")])

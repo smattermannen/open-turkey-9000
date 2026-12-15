@@ -14,7 +14,7 @@ public static class Drafts
     [
         "add", "add-exception", "add-term", "add-keyword", "add-pattern", "remove-site", "remove-entry",
         "remove-exception", "threshold", "action", "add-app", "remove-app", "add-title", "remove-title",
-        "import-list", "trigger",
+        "import-list", "trigger", "why",
     ];
     static readonly string[] ListEdits =
         ["create", "rename", "delete", "add", "remove", "scope", "where", "action", "threshold", "hits", "rate", "test", "import"];

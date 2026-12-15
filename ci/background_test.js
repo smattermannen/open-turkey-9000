@@ -150,6 +150,27 @@ const list = (id, extra) => Object.assign({
   delete browser.browserSettings;
   apply({ lists: [] }); // Chrome: no such setting, nothing happens
 
+  // §4.10 Blocked page: what the block page is told, by the rules for the
+  // hit's block.
+  apply({ lists: [list(20, { block: "work", url: ["news.example"], text: [] })],
+    page_shows: { default: "blocked", work: "found" }, available: { work: 1900000000 } });
+  noteHit(30, kc9kOutcome(kc9kListMatches(lists, { url: "https://a.news.example/x" })));
+  check("why: block, list, kind and what was found", why({ tab: { id: 30 } }),
+    { show: "found", available: 1900000000, block: "work", list: "L20", kind: "website", items: ["news.example"] });
+  apply({ lists: [list(20, { block: "work", url: ["news.example"], text: [] })], page_shows: { default: "found", work: "why" } });
+  check("why: no more than see why", why({ tab: { id: 30 } }), { show: "why", available: 0, block: "work", list: "L20", kind: "website" });
+  apply({ lists: [list(20, { block: "work", url: ["news.example"], text: [] })], page_shows: { default: "found", work: "blocked" } });
+  check("why: the word only", why({ tab: { id: 30 } }), { show: "blocked", available: 0 });
+  check("why: a tab with no hit", why({ tab: { id: 31 } }), { show: "found", available: 0 });
+  const reported = { tab: { id: 32, url: "https://p.example/" }, frameId: 0 };
+  apply({ lists: [list(21, { block: "work" })], page_shows: { default: "found" } });
+  // (pageHit is stubbed above: the outcome as it builds it.)
+  const reportedHit = (found) => noteHit(32, kc9kOutcome([{ list: lists[0], actions: lists[0].actions, found: cleanFound(found) }]));
+  reportedHit({ kind: "term", items: ["casino", 7] });
+  check("why: what the page found, as strings", why(reported), { show: "found", available: 0, block: "work", list: "L21", kind: "term", items: ["casino", "7"] });
+  reportedHit({ kind: "<b>", items: ["x"] });
+  check("why: an unknown kind is dropped", why(reported).kind, "");
+
   console.log(failed ? `${failed} of ${passed + failed} failed` : `all ${passed} passed`);
   process.exit(failed ? 1 : 0);
 })();

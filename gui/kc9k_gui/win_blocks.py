@@ -187,13 +187,8 @@ class _BlocksPage:
         self.social_expander.add(card(social))
         for kind, title, button_label, detail in (
                 ("blacklist", "Blacklists", "New blacklist…", ""),
-                ("exceptions", "Exceptions", "New exception list…",
-                 "A page an exception list matches is spared from every blacklist of this block. "
-                 "A YouTube playlist's address (youtube.com/playlist?list=…) lets that playlist's "
-                 "videos through, and only them."),
-                ("phrases", "Phrase sets", "New phrase set…",
-                 "Phrases are words that count only together, such as [eat, nice] [hello, grandpa]. "
-                 "The block's exceptions spare pages from its phrase sets too.")):
+                ("exceptions", "Exceptions", "New exception list…", ""),
+                ("phrases", "Phrase sets", "New phrase set…", "")):
             if kind == "exceptions":
                 websites.pack_start(self.social_expander, False, False, 0)
             head = Gtk.Box(spacing=6)
@@ -206,6 +201,13 @@ class _BlocksPage:
                 websites.pack_start(dim(detail), False, False, 0)
             self.list_boxes[kind] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
             websites.pack_start(self.list_boxes[kind], False, False, 0)
+        # §4.10 Blocked page: whether it may say why, for this block.
+        self.see_why = Gtk.Switch(valign=Gtk.Align.CENTER)
+        see_why_row = Gtk.Box(spacing=16)
+        see_why_row.pack_start(Gtk.Label(label="See why on the blocked page", xalign=0), True, True, 0)
+        see_why_row.pack_end(self.see_why, False, False, 0)
+        websites.pack_start(see_why_row, False, False, 0)
+        self.form_watch("see_why", (self.see_why,), self.see_why_args)
         tabs.append_page(websites, Gtk.Label(label="Websites"))
 
         apps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=12)

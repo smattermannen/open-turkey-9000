@@ -92,6 +92,7 @@ func upgradeSchema(conn *sql.DB) error {
 		{"clock_state", "anchor_trusted", "INTEGER NOT NULL DEFAULT 0"},
 		{"clock_state", "anchor_rtc", "INTEGER NOT NULL DEFAULT 0"},
 		{"web_lists", "entries_version", "INTEGER NOT NULL DEFAULT 0"}, // principle 9: entryCache
+		{"blocks", "see_why", "BOOLEAN NOT NULL DEFAULT 1"},            // §4.10 Blocked page
 	}
 	for _, a := range adds {
 		if err := addColumnIfMissing(conn, a.table, a.col, a.def); err != nil {

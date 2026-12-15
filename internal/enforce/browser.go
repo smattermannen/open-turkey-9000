@@ -332,8 +332,12 @@ type Rules struct {
 	Words string `json:"words,omitempty"`
 	// StatsSkipPrivate: leave private windows out of statistics (§4.9).
 	StatsSkipPrivate bool `json:"stats_skip_private,omitempty"`
-	// Details: the block page may say which block and list stopped a page.
-	Details bool `json:"details"`
+	// PageShows: how much the block page says about each active block's
+	// pages (PageShows; "default" for a page no block is named for), §4.10.
+	PageShows map[string]string `json:"page_shows"`
+	// Available: when each block window that takes pages away ends, for
+	// the block page to say (only while the user wants it said).
+	Available map[string]int64 `json:"available"`
 	// Ends: when each active block ends (unix seconds), where that is known.
 	Ends map[string]int64 `json:"ends"`
 	// Soon: blocks that will take their pages away, with the time left.
@@ -543,7 +547,7 @@ func BuildRulesFor(d *db.DB, user string) (Rules, error) {
 		return rules, err
 	}
 	now := time.Now()
-	rules.Details = OptionOn(d, OptionPageDetails)
+	rules.PageShows, rules.Available = pageShows(d, active, now, trusted)
 	rules.Dark = CircadianDarkRule(d, now)
 	rules.Ends = blockEnds(d, active, now, trusted)
 	rules.Soon = soonRules(d, active, now, trusted)

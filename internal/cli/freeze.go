@@ -266,6 +266,7 @@ type guiBlock struct {
 	RangeOn           bool           `json:"range_on,omitempty"`
 	Scheduled         bool           `json:"scheduled"`                // has windows or a place rule (§3.3)
 	HasPassword       bool           `json:"block_password,omitempty"` // §3.11
+	SeeWhy            bool           `json:"see_why"`                  // §4.10 Blocked page
 	DraftOf           string         `json:"draft_of,omitempty"`       // §4.3: this is a draft of that block
 	Draft             string         `json:"draft,omitempty"`          // §4.3: this block's draft
 	DraftKept         []string       `json:"draft_kept,omitempty"`     // §4.3: Breaks & allowance, Bypass prevention settings kept for save
@@ -736,6 +737,7 @@ var guiStateCmd = &cobra.Command{
 					g.DraftKept = append(g.DraftKept, e.Text)
 				}
 			}
+			g.SeeWhy, _ = database.SeeWhy(b.Name)
 			if hash, _ := database.BlockViewPassword(b.Name); hash != "" {
 				g.HasPassword = true
 				g.Hidden = !revealed[b.Name]

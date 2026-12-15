@@ -45,7 +45,7 @@ public sealed partial class AutomationEditor : StackPanel
         needRow = Ui.Wrap(8, Ui.Text("With windows and places:"), Choice("needs", ("either", "Either is enough"), ("both", "Both at once")));
         if (kind != "schedule") Children.Add(needRow);
 
-        Children.Add(Ui.Row(6, Ui.Dim("Drag down a day to add a window; click one to change or remove it; drag it to move it."),
+        Children.Add(Ui.Row(6, Ui.Gone(),
             Ui.HelpButton("Filled: the block is enabled. Outlined: an allow window, when it is lifted. Dashed: from a schedule, changed on the Schedules page. Other blocks' windows are greyed.", "the week")));
         calendar.Create += (column, start, end) => _ = CreateWindow(column, start, end);
         calendar.Pick += index => _ = EditWindow(index);
@@ -66,7 +66,7 @@ public sealed partial class AutomationEditor : StackPanel
         {
             Children.Add(Ui.Wrap(6, Ui.Text("Schedules:"), applied,
                 Ui.Button("Apply schedule…", () => _ = ApplySchedule(), kind + "_ApplySchedule")
-                    .Tip("Evening, Weekend…: made on the Schedules page; changing it there changes this too")));
+                    ));
             Children.Add(Ui.Row(6, Ui.Heading("Places"), Ui.HelpButton(
                 "Being at one of these places switches it as its default says: on when it is disabled by default, off when it is enabled by default. As many places as you like. A place is known by the Wi-Fi networks in range when you save it (yours and the neighbours'); the computer is there when as many of them as you choose are in range again. With no network seen (Wi-Fi off), places count as whatever keeps the block enabled, and Wi-Fi is switched back on.", "places")));
             places = new PlaceRules(window, p => AddPlace(p), p => C.Run(["place", "rule", name, p, "off", .. Flags()]),
@@ -204,7 +204,7 @@ public sealed partial class AutomationEditor : StackPanel
         from.Named("From", "WindowFrom");
         var to = new ClockField(w.End, allowEnd: true);
         to.Named("To", "WindowTo");
-        var body = Ui.Column(10, Ui.Dim("Tick more days to copy the window to them."), days, Ui.Wrap(8, Ui.Text("From"), from, Ui.Text("to"), to));
+        var body = Ui.Column(10, Ui.Gone(), days, Ui.Wrap(8, Ui.Text("From"), from, Ui.Text("to"), to));
         DurationField? brk = null;
         if (kind == "block" && !w.Allow)
         {
@@ -322,7 +322,7 @@ public sealed partial class AutomationEditor : StackPanel
     {
         var c = window.Controller;
         var entry = new TextBox().Named("Place name", "PlaceName");
-        var body = Ui.Column(10, Ui.Dim("A name for where the computer is now, such as home or library. Saving under a name that exists adds the networks seen now."), entry);
+        var body = Ui.Column(10, Ui.Gone(), entry);
         CheckBox? rule = null;
         if (!string.IsNullOrEmpty(target))
         {
@@ -419,6 +419,6 @@ public sealed partial class PlaceRules : StackPanel
             foreach (var n in saved) combo.Items.Add(n);
             if (saved.Count > 0) combo.SelectedIndex = Math.Max(0, saved.IndexOf(chosen ?? ""));
         }
-        combo.IsEnabled = addButton.IsEnabled = saved.Count > 0;
+        combo.Visibility = addButton.Visibility = Ui.Shown(saved.Count > 0);
     }
 }

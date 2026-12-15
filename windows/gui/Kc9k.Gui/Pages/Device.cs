@@ -40,7 +40,7 @@ public sealed class Device
         lead = new DurationField(new DurationRule { Minimum = 60, Maximum = 7 * 86400, Zero = "No lead time" }, 7200, width: 110);
         lead.Named("Lead time before each window", "FreezeLead");
         View = Ui.Column(18,
-            Ui.Dim("Lock the whole computer for a while: the screen, your session, or the power. It keeps the computer unusable until the time is up, even across restarts, and can't be cancelled, only extended. The time keeps counting while the computer is off. At most a week at a time."),
+            Ui.Gone(),
             Ui.Section("Freeze now", Ui.Wrap(8, mode, Ui.Text("for"), minutes, freezeButton), status),
             Ui.Section("Scheduled freezes", schedules, Ui.Wrap(6, lockNew, lead, Ui.Text("before each window")),
                 Ui.Wrap(6, Ui.Text("The selected schedule:"), Ui.Button("Lock…", () => _ = LockSchedule(), "FreezeScheduleLock"),
@@ -98,7 +98,7 @@ public sealed class Device
         spec.TimerRule.Maximum = Tables.FreezeMax;
         spec.TimerRule.WhyMax = "Frozen Chicken lasts at most a week.";
         var until = new TimerLockField(spec, allowNone: false, id: "FreezeDialog");
-        var body = Ui.Column(10, Ui.Dim("Until the time is up the computer can't be used as chosen here, also after a restart. It can't be cancelled, only extended. Save your work first."), how, until);
+        var body = Ui.Column(10, Ui.Gone(), how, until);
         string? Problem()
         {
             if (spec.TimerProblem() is string p) return p;

@@ -177,7 +177,7 @@ public sealed partial class EditableList : StackPanel
             Content = new Border { Height = 4, Width = 40, CornerRadius = new CornerRadius(2), Background = Theme.Brush("ControlStrongFillColorDisabledBrush") },
         };
         grip.Named($"Resize {(Title.Length > 0 ? Title : AutomationProperties.GetName(view))}", GripId)
-            .Tip("Drag to make the list taller; double-click for the usual height");
+            ;
         AutomationProperties.SetHelpText(grip, "Up and Down arrows change the height; Enter puts the usual height back");
         double? startY = null, startHeight = null;
         long lastPress = 0;

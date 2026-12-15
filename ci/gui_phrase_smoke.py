@@ -49,15 +49,19 @@ check(not hasattr(gui, "PhraseDialog"), "no pop-up phrase editor")
 card.edit_phrase(card.data["phrases"][1]["text"])
 d = card.editor
 check(d.get_text() == "[big-] [-gorilla] [x]? :3", "editor reads a phrase back: " + d.get_text())
-check(card.save_phrase.get_label() == "Save changes" and not card.save_phrase.get_sensitive(), "unchanged phrase can't be saved")
+check(not card.save_phrase.get_visible(), "a loaded phrase has no Add phrase")
 rows = d.rows.get_children()
 check(all(r.check.get_sensitive() for r in rows), "every set can be optional")
 rows[2].check.set_active(True)
 check(d.get_text() == "[big-] [-gorilla] [x]", "all necessary: length is the default: " + d.get_text())
-check(card.cancel_phrase.get_label() == "Cancel" and card.delete_phrase.get_visible(), "Cancel and Delete phrase while changing")
+check(card.cancel_phrase.get_label() == "New phrase" and card.cancel_phrase.get_visible() and card.delete_phrase.get_visible(),
+      "New phrase and Delete phrase while changing")
+# Owner 2026-12-15: a change to a loaded phrase waits for Save edits.
+check(win.has_edits(), "the change waits for Save edits")
 card.edit_phrase(None)
-check(asked and asked[-1].startswith("Drop the unsaved"), "Cancel asks before dropping changes")
-check(d.get_text() == "" and not card.save_phrase.get_sensitive() and card.save_phrase.get_label() == "Add phrase", "cleared editor can't be saved")
+check(not asked, "New phrase asks nothing: the change is kept until Save edits or Discard")
+win.form_drop(("phrase", card.data["name"], card.data["phrases"][1]["text"]))
+check(d.get_text() == "" and not card.save_phrase.get_visible(), "cleared editor has no Add phrase")
 check(not card.delete_phrase.get_visible(), "no Delete phrase for a new phrase")
 rows = d.rows.get_children(); rows[0].entry.set_text("red"); rows[1].entry.set_text("car, truck")
 d.add_row(); d.rows.get_children()[2].entry.set_text("big"); d.rows.get_children()[2].check.set_active(False)
@@ -65,7 +69,7 @@ check(d.get_text() == "[red] [car, truck] [big]?", "built phrase: " + d.get_text
 d.length.set_value(3)
 text = d.get_text(); check(text == "[red] [car, truck] [big]? :3", "with length: " + text)
 for _ in range(10): d.add_row()
-check(len(d.rows.get_children()) == 13 and d.add_set.get_sensitive(), "more than 9 word sets")
+check(len(d.rows.get_children()) == 13 and d.add_set.get_visible(), "more than 9 word sets")
 check(win.free_phrase_set_name() == "Phrase set 1", "unnamed phrase set gets a name")
 # Through the card: add, threshold, action, scope, test, rename.
 def settle():
@@ -85,7 +89,7 @@ check(len(s["phrases"]) == 3, "phrase added through the card")
 card = win.list_cards[-s["id"]]
 card.action_checks["greyscale"].set_active(True); settle()
 card = win.list_cards[-s["id"]]
-card.spins["block"][1].set_value(2); card.save_numbers(None); settle()
+card.spins["block"][1].set_value(2); win.finish_draft("save"); settle()
 card = win.list_cards[-s["id"]]
 card.place_checks["url"].set_active(True); settle()
 card = win.list_cards[-s["id"]]
@@ -103,8 +107,7 @@ rows = card.editor.rows.get_children()
 rows[1].entry.set_text(rows[1].entry.get_text() + ", " + rows[0].entry.get_text())
 msgs = []
 win.message = lambda text, *a, **k: msgs.append(text)
-card.commit_phrase(); card.commit_phrase()
-check(not card.save_phrase.get_sensitive(), "Save is off while saving")
+win.finish_draft("save"); win.finish_draft("save")
 pump(lambda: win.get_sensitive() and not win.busy)
 for _ in range(50): GLib.MainContext.default().iteration(False)
 card = win.list_cards[-s["id"]]
@@ -112,8 +115,7 @@ texts = [p["text"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["ph
 copied = "[a, b] [c, d, a, b] [e] [f] [g]? [h] [i]"
 check(copied in texts and seven not in texts and len(texts) == 4, "changed in place: %s" % texts)
 check(not msgs, "no error: %s" % msgs)
-check(card.editing and card.editing["text"] == copied and card.save_phrase.get_label() == "Save changes"
-      and not card.save_phrase.get_sensitive(), "keeps editing the saved phrase")
+check(card.editing and card.editing["text"] == copied and not card.save_phrase.get_visible(), "keeps editing the saved phrase")
 check([r[0] for r in card.entries.store] == texts, "list shows the change: %s" % [r[0] for r in card.entries.store])
 # Delete phrase removes the loaded one.
 card.remove_loaded(); settle(); card = win.list_cards[-s["id"]]
@@ -155,13 +157,13 @@ win.cluster_entries.entry.set_text("[long cat, neko] [running, sitting]")
 win.cluster_entries._add(None); settle(); win.update_clusters()
 c = [c for c in json.loads(cli("gui-state").stdout)["clusters"] if c["name"] == "Cats"][0]
 check(c["phrases"] and c["entries"] == ["[long cat, neko] [running, sitting]"], "phrase typed into a cluster: %s" % c["entries"])
-check(not win.record_start.get_sensitive(), "no recording into a phrase cluster")
-check(not win.record_words.get_sensitive(), "no word recording into a phrase cluster")
+check(not win.record_start.get_visible(), "no recording into a phrase cluster")
+check(not win.record_words.get_visible(), "no word recording into a phrase cluster")
 # §3.12 word recording into a text cluster.
 r = cli("cluster", "create", "Study", "--text"); assert r.returncode == 0, r.stderr
 settle(); win.update_clusters()
 win.cluster_combo.set_active(win.clusters_shown.index("Study")); win.update_clusters()
-check(win.record_words.get_sensitive(), "word recording offered for a text cluster")
+check(win.record_words.get_visible(), "word recording offered for a text cluster")
 win.record_words.clicked(); settle(); win.update_clusters()
 rec = json.loads(cli("gui-state").stdout)["recording"]
 check(rec and rec["words"] and "Recording words" in win.record_label.get_label(), "word recording from the GUI: %s" % rec)

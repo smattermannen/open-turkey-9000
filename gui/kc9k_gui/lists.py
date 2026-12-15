@@ -256,8 +256,7 @@ class EditableList(Gtk.Box):
         self.hidden, self.owner = hidden, None
         if title:
             self.pack_start(heading(title, "medium"), False, False, 0)
-        if help_text:
-            self.pack_start(dim(help_text), False, False, 0)
+        self.help_text = help_text  # not shown (owner 2026-12-15)
 
         self.store = Gtk.ListStore(str)
         self.filter_text = ""
@@ -458,8 +457,7 @@ class ListCard(Gtk.Frame):
             check = Gtk.CheckButton(label=title)
             check.connect("toggled", self.toggle_place, name)
             if name == "ads":
-                check.set_tooltip_text("The ad networks a page loads: entries are ad network domains "
-                                       "or adult, crypto, dating, gambling")
+                check.set_tooltip_text(None)
             self.place_checks[name] = check
             places.pack_start(check, False, False, 0)
         box.pack_start(places, False, False, 0)
@@ -508,9 +506,7 @@ class ListCard(Gtk.Frame):
             # For page text: how many different words each action needs, and
             # how many times they must occur in all (repeats counted).
             self.threshold_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            self.threshold_row.pack_start(dim(
-                "What a page's text needs for each action: different words, and how many "
-                "times they occur in all (both must be met)."), False, False, 0)
+            self.threshold_row.pack_start(gone(), False, False, 0)
             grid = Gtk.Grid(column_spacing=8, row_spacing=4)
             grid.attach(dim("Different", wrap=False), 1, 0, 1, 1)
             grid.attach(dim("In all", wrap=False), 2, 0, 1, 1)
@@ -529,9 +525,9 @@ class ListCard(Gtk.Frame):
                 grid.attach(distinct, 1, row, 1, 1)
                 grid.attach(hits, 2, row, 1, 1)
                 grid.attach(rate, 3, row, 1, 1)
-            save = Gtk.Button(label="Save numbers", halign=Gtk.Align.START)
-            save.connect("clicked", self.save_numbers)
-            grid.attach(save, 1, len(SITE_ACTIONS) + 1, 2, 1)
+            for spin in [w for _l, d, h in self.spins.values() for w in (d, h)] + list(self.rates.values()):
+                spin.connect("value-changed", lambda _s: self.filling or window.form_edit(
+                    ("numbers", self.data["name"]), self.numbers_args))
             self.threshold_row.pack_start(grid, False, False, 0)
             box.pack_start(self.threshold_row, False, False, 0)
 
@@ -565,12 +561,15 @@ class ListCard(Gtk.Frame):
                 row.set_visible(name in actions)
                 if name in actions:
                     label.set_text(self.settings_text(name, actions[name]))
+            held = self.window.form_held(("numbers", data["name"]))
             for name, (label, distinct, hits) in self.spins.items():
-                distinct.set_value(actions.get(name, {}).get("distinct", 1))
-                hits.set_value(actions.get(name, {}).get("hits", 1))
+                if not held:
+                    distinct.set_value(actions.get(name, {}).get("distinct", 1))
+                    hits.set_value(actions.get(name, {}).get("hits", 1))
                 widgets = [label, distinct, hits]
                 if name in getattr(self, "rates", {}):
-                    self.rates[name].set_value(actions.get(name, {}).get("rate", 0) / 10)
+                    if not held:
+                        self.rates[name].set_value(actions.get(name, {}).get("rate", 0) / 10)
                     widgets.append(self.rates[name])
                 for widget in widgets:
                     widget.set_no_show_all(name not in actions)
@@ -694,7 +693,8 @@ class ListCard(Gtk.Frame):
             return
         window.run(self.command("action", name, "on", *args), then=window.queued_note)
 
-    def save_numbers(self, _button):
+    def numbers_args(self):
+        """Save edits: each threshold, hit count and rate changed."""
         current = {a["action"]: a for a in self.data["actions"]}
         changes = []
         for name, (_label, distinct, hits) in self.spins.items():
@@ -707,7 +707,8 @@ class ListCard(Gtk.Frame):
                 tenths = round(self.rates[name].get_value() * 10)
                 if tenths != current[name].get("rate", 0):
                     changes.append(("rate", name, f"{tenths / 10:g}" if tenths else "off"))
-        self.window.run_thresholds(self.window.selected, self.data["name"], changes)
+        return [["list", command, self.window.selected, self.data["name"], name, str(value)]
+                for command, name, value in changes]
 
     def rename(self, _button):
         name = self.window.ask_text("Rename list", initial=self.data["name"])
@@ -776,13 +777,7 @@ class PhraseEditor(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.on_change = on_change
         self.loading = False
-        self.pack_start(dim(
-            "A page counts when it has one term of each necessary word set, directly after "
-            "each other in any order, in one sentence (no punctuation between). Separate a "
-            "set's terms with commas; * matches inside a word (porn*). A term ending in - "
-            "(big-) and one starting with - (-gorilla) in another set make a bridge: up to "
-            "20 words may stand between them. Any word set may be necessary or optional; the "
-            "phrase length (at least 2) says how many terms a match needs."),
+        self.pack_start(gone(),
             False, False, 0)
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.pack_start(self.rows, False, False, 0)
@@ -867,7 +862,7 @@ class PhraseEditor(Gtk.Box):
             return
         rows = self.rows.get_children()
         for row in rows:
-            row.remove.set_sensitive(len(rows) > 2)
+            show_if(row.remove, len(rows) > 2)
         # The length follows the necessary word sets until it is set apart.
         low, high = max(self.necessary(), 2), max(len(rows), 2)
         follow = self.length.get_value_as_int() == max(getattr(self, "last_necessary", low), 2)
@@ -875,7 +870,7 @@ class PhraseEditor(Gtk.Box):
         self.length.set_range(low, high)
         if follow:
             self.length.set_value(low)
-        self.add_set.set_sensitive(len(rows) < MAX_WORD_SETS)
+        show_if(self.add_set, len(rows) < MAX_WORD_SETS)
         text = self.get_text()
         sets = self.word_sets()
         self.preview.set_text(f"Phrase: {text}" if text else
@@ -958,7 +953,7 @@ class PhraseSetCard(ListCard):
 
         # R-PHRASE-9: per action, how many different phrases must match.
         self.threshold_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        self.threshold_row.pack_start(dim("Threshold: how many different phrases each action needs."),
+        self.threshold_row.pack_start(gone(),
                                       False, False, 0)
         grid = Gtk.Grid(column_spacing=8, row_spacing=4)
         for row, (name, title) in enumerate(SITE_ACTIONS):
@@ -967,9 +962,9 @@ class PhraseSetCard(ListCard):
             self.spins[name] = (label, distinct)
             grid.attach(label, 0, row, 1, 1)
             grid.attach(distinct, 1, row, 1, 1)
-        save = Gtk.Button(label="Save thresholds", halign=Gtk.Align.START)
-        save.connect("clicked", self.save_numbers)
-        grid.attach(save, 1, len(SITE_ACTIONS), 1, 1)
+        for _label, spin in self.spins.values():
+            spin.connect("value-changed", lambda _s: self.filling or window.form_edit(
+                ("thresholds", self.data["name"]), self.numbers_args))
         self.threshold_row.pack_start(grid, False, False, 0)
         box.pack_start(self.threshold_row, False, False, 0)
 
@@ -980,7 +975,6 @@ class PhraseSetCard(ListCard):
             search=True, hidden=True, on_activate=self.edit_phrase, size_key="phrase set",
             split=lambda text: [text.strip()] if text.strip() else [], entry=False, multi=True)
         box.pack_start(self.entries, True, True, 0)
-        box.pack_start(dim("Double-click a phrase to load it into the editor below."), False, False, 0)
 
         # The phrase editor lives in the card (§4.3), not in a pop-up.
         self.editing = None  # the phrase loaded for a change, or None for a new one
@@ -989,13 +983,10 @@ class PhraseSetCard(ListCard):
         self.editor = PhraseEditor(on_change=self.editor_changed)
         box.pack_start(self.editor, False, False, 0)
         buttons = Gtk.Box(spacing=6)
-        self.save_phrase = Gtk.Button(label="Add phrase")
+        self.save_phrase = Gtk.Button(label="Add phrase", no_show_all=True)
         self.save_phrase.get_style_context().add_class("suggested-action")
         self.save_phrase.connect("clicked", lambda _b: self.commit_phrase())
-        # Cancel drops unsaved changes (asking first); it never deletes a
-        # saved phrase. Delete phrase does, and says so.
-        self.cancel_phrase = Gtk.Button(label="Cancel")
-        self.cancel_phrase.set_tooltip_text("Stop editing; the saved phrases stay as they are")
+        self.cancel_phrase = Gtk.Button(label="New phrase", no_show_all=True)
         self.cancel_phrase.connect("clicked", lambda _b: self.edit_phrase(None))
         self.delete_phrase = Gtk.Button(label="Delete phrase")
         self.delete_phrase.get_style_context().add_class("destructive-action")
@@ -1030,8 +1021,10 @@ class PhraseSetCard(ListCard):
                 row.set_visible(name in actions)
                 if name in actions:
                     label.set_text(self.settings_text(name, actions[name]))
+            held = self.window.form_held(("thresholds", data["name"]))
             for name, (label, distinct) in self.spins.items():
-                distinct.set_value(actions.get(name, {}).get("distinct", 1))
+                if not held:
+                    distinct.set_value(actions.get(name, {}).get("distinct", 1))
                 for widget in (label, distinct):
                     widget.set_no_show_all(name not in actions)
                     widget.set_visible(name in actions)
@@ -1073,7 +1066,7 @@ class PhraseSetCard(ListCard):
         """Whether the editor holds work that isn't saved: a changed loaded
         phrase, or a new one with any term typed."""
         if self.editing is not None:
-            return self.editor.get_text().lower() != self.editing["text"]
+            return False  # a change is kept until Save edits
         return any(terms for terms, _n in self.editor.word_sets())
 
     def edit_phrase(self, text, ask=True):
@@ -1095,33 +1088,42 @@ class PhraseSetCard(ListCard):
     def show_mode(self):
         old = self.editing
         self.editor_title.set_markup("<b>Change phrase</b>" if old else "<b>New phrase</b>")
-        self.save_phrase.set_label("Save changes" if old else "Add phrase")
+        self.cancel_phrase.set_visible(old is not None)
         self.delete_phrase.set_no_show_all(old is None)
         self.delete_phrase.set_visible(old is not None)
 
     def editor_changed(self, text):
-        if hasattr(self, "save_phrase"):
-            same = self.editing is not None and phrase_key(text) == phrase_key(self.editing["text"])
-            known = self.editing is None and phrase_key(text) in {phrase_key(p["text"]) for p in self.data["phrases"]}
-            self.save_phrase.set_sensitive(bool(text) and not same and not known and not self.saving)
-            self.save_phrase.set_tooltip_text("The set has this phrase already." if known else None)
+        """A new phrase is added by Add phrase; a change to a loaded one is
+        kept until Save edits (owner 2026-12-15)."""
+        if not hasattr(self, "save_phrase"):
+            return
+        old = self.editing
+        known = old is None and phrase_key(text) in {phrase_key(p["text"]) for p in self.data["phrases"]}
+        self.save_phrase.set_visible(old is None and bool(text) and not known and not self.saving)
+        if old is None or self.filling:
+            return
+        key = ("phrase", self.data["name"], old["text"])
+        if text and phrase_key(text) != phrase_key(old["text"]):
+            def change(old_text=old["text"], new=text):
+                self.saved_as = phrase_key(new)
+                return [self.command("change", old_text, new)]
+            self.window.form_edit(key, change)
+        else:
+            self.window.form_drop(key)
+            self.window.show_draft_bars(self.window.blocks.get(self.window.selected) or {})
 
     def commit_phrase(self):
-        """Adds the editor's phrase, or changes the loaded one in one step
-        (`phrase-set change`: in place, refused while locked unless it only
-        adds terms, R-WEAK-5). Saving stays off until the new state is read,
-        so a second click can't act on a phrase that is already gone. A
-        change of letter case or spacing only is no change."""
-        new, old = self.editor.get_text(), self.editing
-        if not new or self.saving or (old and phrase_key(new) == phrase_key(old["text"])):
+        """Add phrase: adds the editor's new phrase. Adding stays off until
+        the new state is read, so a second click adds nothing twice. A
+        loaded phrase is changed with Save edits (`phrase-set change`, in
+        place, R-WEAK-5)."""
+        new = self.editor.get_text()
+        if not new or self.saving or self.editing is not None:
             return
         self.saving = True
-        self.save_phrase.set_sensitive(False)
+        self.save_phrase.set_visible(False)
         self.saved_as = phrase_key(new)
-        if old is None:
-            self.add_entries([new])
-            return
-        self.window.run(self.command("change", old["text"], new))
+        self.add_entries([new])
 
     def remove_loaded(self):
         """Deletes the phrase loaded in the editor, after asking; once it is
@@ -1141,16 +1143,12 @@ class PhraseSetCard(ListCard):
                 self.edit_phrase(None, ask=False)
         self.window.run(self.command("remove", old["text"]), then=gone)
 
-    def save_numbers(self, _button):
+    def numbers_args(self):
+        """Save edits: each threshold changed."""
         current = {a["action"]: a for a in self.data["actions"]}
-        changes = [(name, spin.get_value_as_int()) for name, (_l, spin) in self.spins.items()
-                   if name in current and spin.get_value_as_int() != current[name].get("distinct", 1)]
-
-        def run(rest):
-            if rest:
-                (name, value), rest = rest[0], rest[1:]
-                self.window.run(self.command("threshold", name, str(value)), then=lambda _o: run(rest))
-        run(changes)
+        return [self.command("threshold", name, str(spin.get_value_as_int()))
+                for name, (_l, spin) in self.spins.items()
+                if name in current and spin.get_value_as_int() != current[name].get("distinct", 1)]
 
     def rename(self, _button):
         name = self.window.ask_text("Rename phrase set", initial=self.data["name"])

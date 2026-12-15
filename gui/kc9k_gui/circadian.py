@@ -21,6 +21,26 @@ def clip_shape(x, tension, rising):
     return 1 - (1 - x) ** (math.log(1 - middle) / math.log(0.5))
 
 
+# Curve modes, as an FL Studio automation clip's (circadian.Modes,
+# owner 2026-12-15): key and title in the point's menu.
+CURVE_MODES = (("", "Single curve"), ("double", "Double curve"), ("hold", "Hold"), ("stairs", "Stairs"))
+
+
+def mode_shape(mode, x, tension, rising):
+    """circadian.ModeShape."""
+    x = max(0.0, min(1.0, x))
+    if mode == "hold":
+        return 1.0 if x >= 1 else 0.0
+    if mode == "stairs":
+        steps = 2 + round((max(-1.0, min(1.0, tension)) + 1) * 5)
+        return min(1.0, math.floor(x * steps) / steps)
+    if mode == "double":
+        if x < 0.5:
+            return clip_shape(2 * x, tension, rising) / 2
+        return 1 - clip_shape(2 * (1 - x), tension, rising) / 2
+    return clip_shape(x, tension, rising)
+
+
 def clip_segment(points, minute):
     """The points the curve runs between at minute: (from, to, start, end),
     with start and end in minutes (before 0 or past 1440 around midnight)."""
@@ -45,7 +65,7 @@ def clip_value(points, minute):
     first, second = points[a], points[b]
     if end <= start:
         return first["value"]
-    way = clip_shape((minute - start) / (end - start), first.get("tension", 0),
+    way = mode_shape(first.get("mode", ""), (minute - start) / (end - start), first.get("tension", 0),
                      second["value"] >= first["value"])
     return first["value"] + (second["value"] - first["value"]) * way
 
@@ -111,6 +131,8 @@ def points_text(points):
         text = f"{clock_text(point['minute'])}={point['value']:.1f}"
         if point.get("tension"):
             text += f"~{point['tension']:.2f}"
+        if point.get("mode"):
+            text += "@" + point["mode"]
         parts.append(text)
     return " ".join(parts)
 
@@ -122,10 +144,13 @@ SKY = ((0, .04, .06, .15), (5, .10, .16, .32), (6.5, .96, .64, .38), (8, .56, .7
 
 
 class ClipEditor(Gtk.DrawingArea):
-    """One automation clip: a 24-hour curve of points. Right-click adds a
-    point (on a point: removes it), dragging a point moves it, dragging the
-    small handle in the middle of a segment bends it (owner 2026-11-20,
-    D4), double-click types exact values."""
+    """One automation clip: a 24-hour curve of points, edited as an FL
+    Studio automation clip (owner 2026-12-15): right-click adds a point and
+    keeps dragging it while held; right-click on a point opens its menu
+    (Delete, curve mode); Alt+click deletes it; left-drag moves a point;
+    the tension handle between two points is dragged up or down,
+    right-click resets it; Alt (or Shift) turns snapping off.
+    Double-click types exact values."""
 
     LEFT, RIGHT, TOP, BOTTOM = 52, 12, 10, 30
     GRAB = 9
@@ -260,7 +285,7 @@ class ClipEditor(Gtk.DrawingArea):
             PangoCairo.show_layout(cr, layout)
 
         if not self.points:
-            layout.set_text("No points yet: right-click to add one.")
+            layout.set_text("")
             width, height = layout.get_pixel_size()
             cr.set_source_rgba(*soft)
             cr.move_to(x + (w - width) / 2, y + (h - height) / 2)
@@ -343,13 +368,11 @@ class ClipEditor(Gtk.DrawingArea):
         index = self.point_at(px, py)
         if index is not None:
             point = self.points[index]
-            tip.set_text(f"{show_clock(point['minute'])}  {self.describe(point['value'])}\n"
-                         "Drag to move · right-click to remove · double-click to type")
+            tip.set_text(f"{show_clock(point['minute'])}  {self.describe(point['value'])}")
             return True
         segment = self.handle_at(px, py)
         if segment is not None:
-            tip.set_text(f"Bend {self.points[segment].get('tension', 0):+.2f}\n"
-                         "Drag up or down to bend this stretch · double-click to type")
+            tip.set_text(f"{self.points[segment].get('tension', 0):+.2f}")
             return True
         if not self.points:
             return False
@@ -357,35 +380,82 @@ class ClipEditor(Gtk.DrawingArea):
         tip.set_text(f"{show_clock(minute)}  {self.describe(clip_value(self.points, minute))}")
         return True
 
+    @staticmethod
+    def unsnapped(event):
+        """Alt turns snapping off, as in FL Studio (Shift too)."""
+        return bool(event.state & (Gdk.ModifierType.MOD1_MASK | Gdk.ModifierType.SHIFT_MASK))
+
     def pressed(self, _widget, event):
         index = self.point_at(event.x, event.y)
+        segment = self.handle_at(event.x, event.y) if index is None else None
         if event.button == 3:
             if index is not None:
-                del self.points[index]
+                self.point_menu(index, event)
+            elif segment is not None:
+                self.points[segment]["tension"] = 0
+                self.queue_draw()
+                self.on_change(self)
             else:
-                fine = bool(event.state & Gdk.ModifierType.SHIFT_MASK)
-                minute = self.minute_of(event.x, fine)
+                # A new point, dragged on while the button is held.
+                minute = self.minute_of(event.x, self.unsnapped(event))
                 self.points = [p for p in self.points if p["minute"] != minute]
-                self.points.append({"minute": minute, "value": self.value_of(event.y), "tension": 0})
+                point = {"minute": minute, "value": self.value_of(event.y), "tension": 0}
+                self.points.append(point)
                 self.points.sort(key=lambda p: p["minute"])
+                self.drag, self.moved = ("point", self.points.index(point), 3), True
+                self.hover = None
+                self.queue_draw()
+            return True
+        if event.button != 1:
+            return False
+        if index is not None and event.state & Gdk.ModifierType.MOD1_MASK:
+            del self.points[index]
             self.hover = None
             self.queue_draw()
             self.on_change(self)
             return True
-        if event.button != 1:
-            return False
-        segment = self.handle_at(event.x, event.y) if index is None else None
         if event.type == Gdk.EventType.DOUBLE_BUTTON_PRESS:
             self.drag = None
             if index is not None or segment is not None:
                 self.type_point(index if index is not None else segment)
             return True
         if index is not None:
-            self.drag, self.moved = ("point", index), False
-        else:
-            if segment is not None:
-                self.drag, self.moved = ("tension", segment, event.y, self.points[segment].get("tension", 0)), False
+            self.drag, self.moved = ("point", index, 1), False
+        elif segment is not None:
+            self.drag, self.moved = ("tension", segment, event.y, self.points[segment].get("tension", 0)), False
         return True
+
+    def point_menu(self, index, event):
+        """A point's menu: Delete, and the curve to the next point."""
+        menu = Gtk.Menu()
+        delete = Gtk.MenuItem(label="Delete")
+        delete.connect("activate", lambda _i: self.delete_point(index))
+        menu.append(delete)
+        menu.append(Gtk.SeparatorMenuItem())
+        group = None
+        for mode, title in CURVE_MODES:
+            item = Gtk.RadioMenuItem.new_with_label_from_widget(group, title)
+            group = group or item
+            item.set_active(self.points[index].get("mode", "") == mode)
+            item.connect("activate", lambda i, m=mode: i.get_active() and self.set_mode(index, m))
+            menu.append(item)
+        menu.show_all()
+        menu.attach_to_widget(self, None)
+        self.menu = menu  # for tests
+        menu.popup_at_pointer(event if isinstance(event, Gdk.Event) else None)
+
+    def delete_point(self, index):
+        if 0 <= index < len(self.points):
+            del self.points[index]
+            self.hover = None
+            self.queue_draw()
+            self.on_change(self)
+
+    def set_mode(self, index, mode):
+        if 0 <= index < len(self.points) and self.points[index].get("mode", "") != mode:
+            self.points[index]["mode"] = mode
+            self.queue_draw()
+            self.on_change(self)
 
     def motion(self, _widget, event):
         if self.drag is None:
@@ -400,7 +470,7 @@ class ClipEditor(Gtk.DrawingArea):
         if self.drag[0] == "point":
             index = self.drag[1]
             point = self.points[index]
-            minute = self.minute_of(event.x, bool(event.state & Gdk.ModifierType.SHIFT_MASK))
+            minute = self.minute_of(event.x, self.unsnapped(event))
             # A point stays between its neighbours.
             if index > 0:
                 minute = max(minute, self.points[index - 1]["minute"] + 1)
@@ -417,7 +487,10 @@ class ClipEditor(Gtk.DrawingArea):
         return True
 
     def released(self, _widget, event):
-        if event.button != 1 or self.drag is None:
+        if self.drag is None:
+            return False
+        button = self.drag[2] if self.drag[0] == "point" else 1
+        if event.button != button:
             return False
         was_point = self.drag[0] == "point"
         self.drag = None
@@ -447,8 +520,7 @@ class ClipEditor(Gtk.DrawingArea):
         tension = Gtk.SpinButton.new_with_range(-1, 1, 0.05)
         tension.set_digits(2)
         tension.set_value(point.get("tension", 0))
-        tension.set_tooltip_text("Bends the curve from this point to the next: 0 is straight, "
-                                 "above 0 bulges it up, below 0 down.")
+        tension.set_tooltip_text(None)
         for row, (label, widget) in enumerate((("Time (HH:MM)", time_entry),
                                                (f"Value ({'K' if unit == 'K' else '%'})", value),
                                                ("Bend to the next point", tension))):
@@ -879,8 +951,7 @@ class CircadianPage(Gtk.ScrolledWindow):
         top.pack_end(self.master, False, False, 0)
         # §4.10 preview (owner, 2026-11-16): the next 24 hours in seconds.
         self.play = Gtk.Button(label="Play the day", valign=Gtk.Align.CENTER)
-        self.play.set_tooltip_text(f"Shows the next 24 hours on the screen in {self.PLAY_SECONDS} seconds "
-                                   "(brightness, colour, wallpaper, dark mode), then goes back to now")
+        self.play.set_tooltip_text(None)
         self.play.connect("clicked", self.play_day)
         top.pack_end(self.play, False, False, 0)
         self.playing = False
@@ -902,7 +973,7 @@ class CircadianPage(Gtk.ScrolledWindow):
         apply_preset.connect("clicked", self.use_preset)
         preset_row.pack_start(apply_preset, False, False, 0)
         self.preset_detail = dim("")
-        clips = section("Automation clips", dim("A curve over 24 hours for each level; right-click adds a point."),
+        clips = section("Automation clips", gone(),
                         preset_row, self.preset_detail, help=(
                             "Each clip is a curve over 24 hours. Right-click adds a point (on a point: "
                             "removes it). Drag a point to move it (Shift: to the minute), drag the curve "
@@ -924,7 +995,7 @@ class CircadianPage(Gtk.ScrolledWindow):
         self.override_modes = Gtk.Switch(valign=Gtk.Align.CENTER)
         self.override_modes.connect("state-set", self.switch_override_modes)
         override_row.pack_end(self.override_modes, False, False, 0)
-        box.pack_start(section("Wallpapers", dim("Each picture is the wallpaper between its two times."),
+        box.pack_start(section("Wallpapers", gone(),
                                self.wallpaper_editor, override_row, help=(
                                    "Drag a bar to move it, or an end to change when it starts or stops "
                                    "(Shift: to the minute). Where times overlap, the one that started "
@@ -961,8 +1032,7 @@ class CircadianPage(Gtk.ScrolledWindow):
         self.light_to.connect("activate", lambda _e: self.set_dark_times())
         times.pack_start(set_times, False, False, 0)
         dark_box.pack_start(times, False, False, 0)
-        box.pack_start(section("Dark mode", dim(
-            "The dark mode of the desktop and its apps, like a phone's."), dark_box), False, False, 0)
+        box.pack_start(section("Dark mode", gone(), dark_box), False, False, 0)
 
         pages_row = Gtk.Box(spacing=12)
         pages_row.pack_start(Gtk.Label(label="Show dark web pages while dark mode is on", xalign=0),

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -255,10 +256,31 @@ func guiParseEntries(r guiParseRequest) guiParseResult {
 // loneGroup is a bracket group with nothing else, "(a, b)" or "(a):2".
 var loneGroup = regexp.MustCompile(`^\([^()]*\)(:\d+)?$`)
 
-// splitTypedEntries splits typed entries at spaces, keeping word
-// combinations whole (§4.3 Add: several at once), as the extension's
-// kc9kCombination reads them.
+// splitTypedEntries splits typed entries: one per line, and a line at
+// spaces when every part is an address or a word combination (§4.3 Add:
+// several at once), as the extension's kc9kCombination reads them. A line
+// with plain words is one entry, words and spaces as typed ("true name",
+// owner 2026-12-15).
 func splitTypedEntries(text string) []string {
+	var out []string
+	for _, line := range strings.Split(text, "\n") {
+		parts := splitTypedLine(line)
+		if len(parts) > 1 && !slices.ContainsFunc(parts, func(p string) bool { return !addressLike(p) }) {
+			out = append(out, parts...)
+		} else if line := strings.Join(strings.Fields(line), " "); line != "" {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+// addressLike is a typed part that is no plain word: an address, a
+// pattern or a word combination.
+func addressLike(part string) bool {
+	return strings.ContainsAny(part, "./*:()")
+}
+
+func splitTypedLine(text string) []string {
 	var parts []string
 	var current strings.Builder
 	depth := 0

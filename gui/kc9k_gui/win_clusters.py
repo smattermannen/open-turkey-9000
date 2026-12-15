@@ -57,7 +57,7 @@ class _ClustersPage:
         more.set_popover(popover)
         top.pack_start(more, False, False, 0)
         one = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        one.pack_start(dim("One list or phrase set, edited here and copied into blocks."), False, False, 0)
+        one.pack_start(gone(), False, False, 0)
         one.pack_start(top, False, False, 0)
         box.pack_start(section("List and phrase set presets", one), False, False, 0)
 
@@ -86,11 +86,11 @@ class _ClustersPage:
         # §3.12 word recording: the rendered words of the pages, ranked by
         # how specific they are; the least specific cut before adding.
         self.record_words = Gtk.Button(label="Record words")
-        self.record_words.set_tooltip_text("Record the words shown on the pages you open (the preset must look at page text)")
+        self.record_words.set_tooltip_text(None)
         self.record_words.connect("clicked", lambda _b: self.cluster_name() and self.run(
             ["record", "start", "--preset", self.cluster_name(), "--words"]))
         self.record_cut = NumberField(0, 0, 95, width=4)
-        self.record_cut.set_tooltip_text("Words: drop this percentage of the least specific before adding")
+        self.record_cut.set_tooltip_text(None)
         self.record_stop = Gtk.Button(label="Stop and add")
         self.record_stop.connect("clicked", lambda _b: self.fields_ok(("Cut", self.record_cut)) and self.run(
             ["record", "stop", "--cut", str(self.record_cut.get_value_as_int())],
@@ -102,12 +102,7 @@ class _ClustersPage:
             record_row.pack_start(button, False, False, 0)
         box.pack_start(section(
             "Record the sites or words you open",
-            dim("While recording, every site opened in the browser (pages and the frames inside "
-                "them, such as a login from another site) is noted. Stopping adds them to the "
-                "list preset. Use it to collect what a task needs, then copy the preset into a "
-                "block's exceptions. Recording words notes the words shown on each page instead, "
-                "ranked by how much more common they are there than in your normal browsing; "
-                "cut drops the least specific before adding."),
+            gone(),
             self.record_label, record_row), False, False, 0)
         flow_row(record_row)
         return scroll
@@ -277,11 +272,11 @@ class _ClustersPage:
             self.record_label.set_text("Not recording.")
         shown = next((c for c in self.state.get("clusters") or [] if c["name"] == self.cluster_name()), {})
         # R-PHRASE-10: phrases take no part in recording.
-        self.record_start.set_sensitive(not recording and bool(self.cluster_name()) and not shown.get("phrases"))
-        self.record_words.set_sensitive(not recording and bool(self.cluster_name()) and not shown.get("phrases")
-                                        and "text" in (shown.get("where") or []))
-        self.record_stop.set_sensitive(bool(recording))
-        self.record_discard.set_sensitive(bool(recording))
+        show_if(self.record_start, not recording and bool(self.cluster_name()) and not shown.get("phrases"))
+        show_if(self.record_words, not recording and bool(self.cluster_name()) and not shown.get("phrases")
+                and "text" in (shown.get("where") or []))
+        show_if(self.record_stop, bool(recording))
+        show_if(self.record_discard, bool(recording))
 
     def show_cluster(self):
         cluster = next((c for c in self.state.get("clusters") or [] if c["name"] == self.cluster_name()), None)

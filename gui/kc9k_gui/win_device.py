@@ -10,10 +10,7 @@ class _DevicePage:
         """Frozen Chicken's part of its mode's view (§3.8, §4.8, owner
         2026-11-17): freeze now, its scheduled freezes, its allowed apps."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        box.pack_start(dim(
-            "Lock the whole computer for a while: the screen, your session, or the power. It keeps the "
-            "computer unusable until the time is up, even across restarts, and can't be cancelled, only "
-            "extended. The time keeps counting while the computer is off. At most a week at a time."),
+        box.pack_start(gone(),
             False, False, 0)
 
         self.freeze_status = Gtk.Label(xalign=0)
@@ -74,7 +71,6 @@ class _DevicePage:
         row = Gtk.Box(spacing=16)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         text.pack_start(Gtk.Label(label=title, xalign=0), False, False, 0)
-        text.pack_start(dim(detail), False, False, 0)
         row.pack_start(text, True, True, 0)
         row.pack_end(switch, False, False, 0)
         return row
@@ -184,8 +180,7 @@ class _DevicePage:
             box = dialog.get_content_area()
             box.set_spacing(10)
             box.set_border_width(14)
-            box.pack_start(dim("Until the time is up the computer can't be used as chosen here, also after a "
-                               "restart. It can't be cancelled, only extended. Save your work first."), False, False, 0)
+            box.pack_start(gone(), False, False, 0)
             how = Gtk.ComboBoxText()
             for key, label in (("lock", "Lock the screen"), ("logout", "Log out"), ("shutdown", "Shut down"),
                                ("apps", "Allowed apps only")):
@@ -256,9 +251,7 @@ class _DevicePage:
         row = Gtk.Box(spacing=8)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         text.pack_start(Gtk.Label(label="Factory reset protection: firmware lock", xalign=0), False, False, 0)
-        text.pack_start(dim("USB and network boot off, the boot order locked, and a firmware password "
-                            "a trusted person keeps. The guided setup lists every step of the "
-                            "strictest setup, in order."), False, False, 0)
+        text.pack_start(gone(), False, False, 0)
         row.pack_start(text, True, True, 0)
         guided = Gtk.Button(label="Guided setup…", valign=Gtk.Align.CENTER)
         guided.connect("clicked", self.show_guided_setup)
@@ -353,8 +346,7 @@ class _DevicePage:
         dialog.set_default_size(620, 560)
         scroll = Gtk.ScrolledWindow(vexpand=True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
-        box.pack_start(dim("The strictest setup, step by step: what protects the setup first, "
-                           "no-escape last. Each step says whether it is done."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         chosen = []
         for i, step in enumerate(steps):
             row = Gtk.Box(spacing=12)

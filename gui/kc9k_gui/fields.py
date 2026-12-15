@@ -616,7 +616,8 @@ def relock_lines(target, relock_flags):
 
 class LockPicker(Gtk.Box):
     """Every lock kind for a block or a setting (§3.4), the timer lock
-    first (R-GUI-2), the rest behind More locks. chosen() gives the locks
+    first (R-GUI-2), then every other kind (owner 2026-12-15: all shown,
+    nothing behind a button). chosen() gives the locks
     as (flags, words) in the order the dialog has always used (timer,
     restart, password, text, delay, range); relock_flags() the re-lock.
     kinds limits what is offered (an active block takes only a longer
@@ -649,15 +650,11 @@ class LockPicker(Gtk.Box):
         self.timer = TimerLockField()
         self.timer.on_change(self.changed)
         grid.attach(self.timer, 1, 0, 1, 1)
-        grid.attach(dim(f"Can't be {done} at all until then. Time the computer is off doesn't count."),
-                    1, 1, 1, 1)
 
         others = [k for k in ("password", "text", "restart", "delay", "range") if k in self.kinds]
-        self.more = Gtk.Expander(label="More locks: " + ", ".join(others) if others else "")
-        more = Gtk.Grid(column_spacing=16, row_spacing=6, margin_top=8, margin_start=0)
-        self.more.add(more)
+        more = Gtk.Grid(column_spacing=16, row_spacing=6)
         if others:
-            self.pack_start(self.more, False, False, 0)
+            self.pack_start(more, False, False, 0)
         row = 0
 
         self.password = Gtk.Entry(visibility=False, placeholder_text="Password", width_chars=16)
@@ -670,8 +667,7 @@ class LockPicker(Gtk.Box):
             pw.pack_start(self.password, False, False, 0)
             pw.pack_start(self.password_again, False, False, 0)
             more.attach(pw, 1, row, 1, 1)
-            more.attach(dim(f"Needed to {verb} it. Give it to someone else to keep."), 1, row + 1, 1, 1)
-            row += 2
+            row += 1
             if partner:
                 more.attach(self.partner_holds, 1, row, 1, 1)
                 row += 1
@@ -696,10 +692,7 @@ class LockPicker(Gtk.Box):
                 widget.set_valign(Gtk.Align.START)
                 text_line.pack_start(widget, False, False, 0)
             more.attach(text_line, 1, row, 1, 1)
-            more.attach(dim("Length in characters: about 300 take a few minutes to type, 5000 about an "
-                            "hour. Pasting is refused." + (" A text lock already on can only get longer."
-                                                           if self.only_chars else "")), 1, row + 1, 1, 1)
-            row += 2
+            row += 1
 
         self.restart = Gtk.CheckButton(label="Stays on until the computer restarts")
         self.restart.connect("toggled", self.changed)
@@ -715,8 +708,7 @@ class LockPicker(Gtk.Box):
                                        presets=(3600, 86400))
             self.delay.on_change(self.changed)
             more.attach(self.delay, 1, row, 1, 1)
-            more.attach(dim("Unlocking only takes effect after this long."), 1, row + 1, 1, 1)
-            row += 2
+            row += 1
 
         self.range_on = Gtk.CheckButton(label="On at set times on set days")
         self.range_on.connect("toggled", self.changed)
@@ -747,8 +739,7 @@ class LockPicker(Gtk.Box):
             range_box.pack_start(days, False, False, 0)
             range_box.pack_start(times, False, False, 0)
             more.attach(range_box, 1, row, 1, 1)
-            more.attach(dim("Can't be unlocked at these times, only waited out."), 1, row + 1, 1, 1)
-            row += 2
+            row += 1
 
         self.relock = DurationField(0, minimum=60, maximum=30 * 86400, zero="No re-lock",
                                     presets=(1800, 3600))
@@ -756,10 +747,7 @@ class LockPicker(Gtk.Box):
         if "relock" in self.kinds:
             label("Re-lock", row, more)
             more.attach(self.relock, 1, row, 1, 1)
-            more.attach(dim("This long after it is unlocked, all its locks come on again, in their order."
-                            if relock_any else
-                            "With a password or text lock: unlocking lifts them only this long; then they "
-                            "come on again."), 1, row + 1, 1, 1)
+            self.relock_label = more.get_child_at(0, row)
 
         self.problem_label = Gtk.Label(xalign=0, wrap=True, no_show_all=True)
         self.problem_label.get_style_context().add_class("kc9k-note")
@@ -806,17 +794,31 @@ class LockPicker(Gtk.Box):
     def changed(self, *_args):
         custom = self.text_style.get_active_id() == "custom"
         on = self.typing.get_active()
-        self.text_style.set_sensitive(on)
-        self.chars.set_visible(not custom)
-        self.chars.set_sensitive(on)
-        self.custom_text.set_visible(custom)
-        self.custom_text.set_sensitive(on)
+        # Owner 2026-12-15: what can't be used now isn't shown.
+        self.text_style.set_no_show_all(not on)
+        self.text_style.set_visible(on)
+        self.chars.set_no_show_all(not (on and not custom))
+        self.chars.set_visible(on and not custom)
+        if on and not custom:
+            self.chars.show_all()
+            self.chars.note.set_visible(bool(self.chars.note.get_text()))
+        self.custom_text.set_visible(on and custom)
         for widget in self.range_widgets:
-            widget.set_sensitive(self.range_on.get_active())
-        self.relock.set_sensitive(self.relock_allowed())
+            widget.set_no_show_all(not self.range_on.get_active())
+            widget.set_visible(self.range_on.get_active())
+            if self.range_on.get_active():
+                widget.show_all()
+        allowed = self.relock_allowed()
+        self.relock.set_no_show_all(not allowed)
+        self.relock.set_visible(allowed)
+        if getattr(self, "relock_label", None) is not None:
+            self.relock_label.set_no_show_all(not allowed)
+            self.relock_label.set_visible(allowed)
         held = self.partner_holds.get_active()
-        self.password.set_sensitive(not held)
-        self.password_again.set_sensitive(not held)
+        self.password.set_no_show_all(held)
+        self.password.set_visible(not held)
+        self.password_again.set_no_show_all(held)
+        self.password_again.set_visible(not held)
         mark_problem(self.password_again, not held and self.password.get_text() != self.password_again.get_text())
         problem = self.problem()
         self.problem_label.set_text(problem or "")

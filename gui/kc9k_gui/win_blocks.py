@@ -65,7 +65,7 @@ class _BlocksPage:
         self.detail.pack_start(self.block_mode_bar, False, False, 0)
         # §3.11: a block password hides the contents until typed.
         self.hidden_bar = Gtk.Box(spacing=8, no_show_all=True)
-        self.hidden_bar.pack_start(dim("Its lists, apps and window titles are hidden by its block password."),
+        self.hidden_bar.pack_start(gone(),
                                    False, False, 0)
         reveal = Gtk.Button(label="Show contents…")
         reveal.connect("clicked", self.reveal_block)
@@ -73,20 +73,8 @@ class _BlocksPage:
         self.hidden_bar.pack_start(reveal, False, False, 0)
         self.hidden_bar.get_children()[0].show()
         self.detail.pack_start(self.hidden_bar, False, False, 0)
-        # §4.3 (owner 2026-11-17): the block is always a draft; its edits
-        # apply with Save edits.
-        self.draft_bar = Gtk.Box(spacing=8, no_show_all=True)
-        self.draft_label = dim("")
-        draft_save = Gtk.Button(label="Save edits")
-        draft_save.get_style_context().add_class("suggested-action")
-        draft_save.connect("clicked", lambda _b: self.finish_draft("save"))
-        draft_cancel = Gtk.Button(label="Discard")
-        draft_cancel.set_tooltip_text("Drop the edits; the block stays as it is")
-        draft_cancel.connect("clicked", lambda _b: self.finish_draft("cancel"))
-        for widget in (self.draft_label, draft_save, draft_cancel):
-            widget.show()
-            self.draft_bar.pack_start(widget, widget is self.draft_label, widget is self.draft_label, 0)
-        self.detail.pack_start(self.draft_bar, False, False, 0)
+        self.draft_bars = []
+        self.detail.pack_start(self.make_draft_bar(), False, False, 0)
 
         actions = Gtk.Box(spacing=6)
         self.start_button = Gtk.Button(label="Start")
@@ -99,13 +87,23 @@ class _BlocksPage:
         # §4.6: extending a timer lock is its own action (kc9k extend).
         self.extend_button = Gtk.Button(label="Extend timer…")
         self.extend_button.connect("clicked", self.extend_timer)
-        # §4.3 (owner 2026-11-17): Automation in the block's menu; greyed
-        # out in a mode, which automates it.
+        # Owner 2026-12-15: Automation, Breaks & allowance and Bypass
+        # prevention in one row, each its own view; a button shows only
+        # when it can be used (Automation is the mode's in a mode).
         self.automation_button = Gtk.Button(label="Automation")
         self.automation_button.connect("clicked", lambda _b: self.open_automation())
+        self.breaks_button = Gtk.Button(label="Breaks & allowance")
+        self.breaks_button.connect("clicked", lambda _b: self.open_block_view("breaks"))
+        self.nepsis_button = Gtk.Button(label="Bypass prevention")
+        self.nepsis_button.connect("clicked", lambda _b: self.open_block_view("nepsis"))
+        for button in (self.start_button, self.stop_button, self.unlock_button, self.extend_button):
+            button.set_no_show_all(True)
+            button.show()
         for button in (self.start_button, self.stop_button, self.unlock_button, self.extend_button,
-                       self.automation_button):
+                       self.automation_button, self.breaks_button, self.nepsis_button):
             actions.pack_start(button, False, False, 0)
+        self.automation_button.set_no_show_all(True)
+        self.automation_button.show()
         self.delete_button = Gtk.Button(label="Delete…")
         self.delete_button.get_style_context().add_class("destructive-action")
         self.delete_button.connect("clicked", self.delete_block)
@@ -147,7 +145,7 @@ class _BlocksPage:
 
         websites = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=12)
         intro = Gtk.Box(spacing=6)
-        intro_text = dim("Lists of sites and words, each with what it does to the pages it matches.")
+        intro_text = gone()
         intro.pack_start(intro_text, False, False, 0)
         intro.pack_start(help_button(
             "Each list ticks where it looks: the address, the page title (the tab title) or the "
@@ -174,19 +172,12 @@ class _BlocksPage:
             self.keyword_test_switch, "Test mode",
             "Lists that read pages only show what they find. Turning it on weakens the block.")
         test_row.get_children()[0].get_children()[0].set_tooltip_text(
-            "Lists that read a page's title or text do nothing; instead a panel on each page "
-            "shows which words were found, how often, and whether each action's thresholds "
-            "are met. For tuning a list.")
+            None)
         websites.pack_start(test_row, False, False, 0)
         self.list_cards = {}
         self.list_boxes = {}
         social = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=6)
-        help_label = dim(
-            "Keep a site, take a part of it away while this block is on. Don't put the site on "
-            "the blacklist too. Ticking is always allowed; unticking weakens the block. Sites "
-            "change their pages now and then, and a setting that hides something may then miss "
-            "it until an update.")
-        help_label.set_max_width_chars(70)
+        help_label = gone()
         social.pack_start(help_label, False, False, 0)
         self.social_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.social_checks = {}
@@ -296,8 +287,7 @@ class _BlocksPage:
         self.block_applied = Gtk.Box(spacing=6)
         applied_row.pack_start(self.block_applied, False, False, 0)
         apply_button = Gtk.Button(label="Apply schedule…")
-        apply_button.set_tooltip_text("Evening, Weekend…: made on the Schedules page; changing it there "
-                                      "changes this block too")
+        apply_button.set_tooltip_text(None)
         apply_button.connect("clicked", self.apply_schedule_to_block)
         applied_row.pack_start(apply_button, False, False, 0)
         applied_flow = flow_row(applied_row)
@@ -314,7 +304,7 @@ class _BlocksPage:
         self.calendar = WeekCalendar(self.create_window_from_calendar, self.edit_window_from_calendar,
                                      self.move_window_from_calendar)
         sched_intro = Gtk.Box(spacing=6)
-        sched_intro.pack_start(dim("Its windows. Drag down a day to add one."), False, False, 0)
+        sched_intro.pack_start(gone(), False, False, 0)
         sched_intro.pack_start(help_button(
             "Drag down a day to add a window; click one to edit or remove it; drag it to move it. "
             "Filled: the block is enabled. Outlined: an allow window, when it is lifted. Other "
@@ -357,9 +347,7 @@ class _BlocksPage:
         lock_row.pack_start(self.schedule_lead, False, False, 0)
         lock_row.pack_start(Gtk.Label(label="before each window", valign=Gtk.Align.START, margin_top=6),
                             False, False, 0)
-        lock_save = Gtk.Button(label="Save")
-        lock_save.connect("clicked", self.save_schedule_lock)
-        lock_row.pack_start(lock_save, False, False, 0)
+        self.form_watch("schedule_lock", (self.schedule_lock, self.schedule_lead), self.schedule_lock_args)
         top_align(lock_row)
         schedule.pack_start(lock_row, False, False, 0)
         lock_row.pack_start(help_button(
@@ -391,6 +379,7 @@ class _BlocksPage:
             button.connect("clicked", handler)
             title_row.pack_start(button, False, False, 0)
         self.automation_page.pack_start(title_row, False, False, 0)
+        self.automation_page.pack_start(self.make_draft_bar(), False, False, 0)
         self.automation_page.pack_start(schedule_scroll, True, True, 0)
 
         # §3.6 places, under the schedule: both switch the block (Automation).
@@ -420,14 +409,10 @@ class _BlocksPage:
         schedule.pack_start(Gtk.Separator(margin_top=8, margin_bottom=4), False, False, 0)
         schedule.pack_start(places, False, False, 0)
 
-        tabs.append_page(self.build_quota_tab(), Gtk.Label(label="Breaks & allowance"))
+        breaks_view = self.block_view("breaks", "Breaks & allowance", self.build_quota_tab())
 
         nepsis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=12)
-        nepsis.pack_start(dim(
-            "Bypass prevention: when this block stops many things in a short time (pages, apps, "
-            "windows), likely a hunt for a loophole, it takes a "
-            "consequence so you step away. It counts while the block is on; the one under "
-            "Settings counts everything, and both apply."), False, False, 0)
+        nepsis.pack_start(gone(), False, False, 0)
         self.block_nepsis_label = Gtk.Label(xalign=0, wrap=True)
         nepsis.pack_start(self.block_nepsis_label, False, False, 0)
         self.nepsis_kept_label = Gtk.Label(xalign=0, wrap=True, no_show_all=True)
@@ -441,7 +426,7 @@ class _BlocksPage:
         row.pack_start(change, False, False, 0)
         row.pack_start(off, False, False, 0)
         nepsis.pack_start(row, False, False, 0)
-        tabs.append_page(nepsis, Gtk.Label(label="Bypass prevention"))
+        nepsis_view = self.block_view("nepsis", "Bypass prevention", nepsis)
 
         # §4.2 (owner, 2026-11-16): the page opens on the block list, one
         # card per block; a card opens its block here.
@@ -449,24 +434,61 @@ class _BlocksPage:
         self.blocks_stack.add_named(self.build_block_cards(), "cards")
         self.blocks_stack.add_named(paned, "detail")
         self.blocks_stack.add_named(self.automation_page, "automation")
+        self.blocks_stack.add_named(breaks_view, "breaks")
+        self.blocks_stack.add_named(nepsis_view, "nepsis")
         self.blocks_stack.add_named(self.build_mode_view(), "mode")
         return self.blocks_stack
 
+    def make_draft_bar(self):
+        """§4.3: Save edits / Discard, shown once the opened block has
+        unsaved edits; one on each of the block's views."""
+        bar = Gtk.Box(spacing=8, no_show_all=True)
+        label = dim("")
+        save = Gtk.Button(label="Save edits")
+        save.get_style_context().add_class("suggested-action")
+        save.connect("clicked", lambda _b: self.finish_draft("save"))
+        cancel = Gtk.Button(label="Discard")
+        cancel.connect("clicked", lambda _b: self.finish_draft("cancel"))
+        for widget in (label, save, cancel):
+            widget.show()
+            bar.pack_start(widget, widget is label, widget is label, 0)
+        self.draft_bars.append((bar, label))
+        if len(self.draft_bars) == 1:
+            self.draft_bar, self.draft_label = bar, label
+        return bar
+
+    def block_view(self, name, title, content):
+        """A view of the opened block beside its Websites and Apps tabs:
+        back to the block, its title, Save edits, then content."""
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                       margin_start=20, margin_end=20, margin_top=16, margin_bottom=16)
+        back = Gtk.Button(label="← Back to the block", halign=Gtk.Align.START, relief=Gtk.ReliefStyle.NONE)
+        back.get_style_context().add_class("kc9k-link")
+        back.connect("clicked", lambda _b: self.blocks_stack.set_visible_child_name("detail"))
+        page.pack_start(back, False, False, 0)
+        label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        label.get_style_context().add_class("kc9k-page-title")
+        page.pack_start(label, False, False, 0)
+        page.pack_start(self.make_draft_bar(), False, False, 0)
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        scroll.add(content)
+        page.pack_start(scroll, True, True, 0)
+        self.view_titles = getattr(self, "view_titles", {})
+        self.view_titles[name] = (label, title)
+        return page
+
+    def open_block_view(self, view):
+        name = self.selected
+        if not self.blocks.get(name):
+            return
+        label, title = self.view_titles[view]
+        label.set_text(f"{title} of {name}")
+        self.blocks_stack.set_visible_child_name(view)
+
     def build_block_cards(self):
         scroll, box = page_box()
-        page_header(box, "Blocks", "What each block blocks, what switches it, its breaks and its locks. "
-                    "Drag a block onto a mode to automate it with the mode's blocks.")
-        # §4.2 modes (owner 2026-11-17): on the same page, above the blocks.
-        self.mode_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        box.pack_start(section(
-            "Modes", self.mode_cards, plain=True,
-            help="A mode is a group of blocks with one automation for all of them: one schedule and "
-                 "places switch them together. Drag a block onto a mode to put it in (it then has the "
-                 "mode's automation), or open the mode and use Add blocks…. Monk mode is a mode too: give it windows or "
-                 "places and switch it on, and it runs then by itself."), False, False, 0)
-        self.block_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        self.block_cards_shown = None
-        box.pack_start(section("Blocks", self.block_cards, plain=True), False, False, 0)
+        page_header(box, "Blocks")
+        # Owner 2026-12-15: New block and New mode at the top.
         buttons = Gtk.Box(spacing=8)
         new = Gtk.Button(label="New block…")
         new.get_style_context().add_class("suggested-action")
@@ -476,6 +498,12 @@ class _BlocksPage:
         new_mode.connect("clicked", self.create_mode)
         buttons.pack_start(new_mode, False, False, 0)
         box.pack_start(buttons, False, False, 0)
+        # §4.2 modes (owner 2026-11-17): on the same page, above the blocks.
+        self.mode_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.pack_start(section("Modes", self.mode_cards, plain=True), False, False, 0)
+        self.block_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.block_cards_shown = None
+        box.pack_start(section("Blocks", self.block_cards, plain=True), False, False, 0)
         return scroll
 
     def update_block_cards(self):
@@ -500,7 +528,7 @@ class _BlocksPage:
         for b in loose:
             self.block_cards.pack_start(self.block_card(b), False, False, 0)
         if not blocks:
-            self.block_cards.pack_start(dim("No blocks yet. A block holds what to block, when, and how it holds."),
+            self.block_cards.pack_start(gone(),
                                         False, False, 0)
         elif not loose:
             self.block_cards.pack_start(dim("Every block is in a mode."), False, False, 0)
@@ -525,8 +553,7 @@ class _BlocksPage:
         title.get_style_context().add_class("kc9k-card-name")
         title.connect("clicked", lambda _b: self.open_block(name))
         switch = Gtk.Switch(active=block["active"], valign=Gtk.Align.CENTER)
-        switch.set_tooltip_text("Locked: it can't be switched off" if block.get("held") else
-                                "Switch the block off" if block["active"] else "Switch the block on (without locks)")
+        switch.set_tooltip_text(None)
         switch.set_sensitive(not (block["active"] and block.get("held")))
         switch.connect("state-set", self.toggle_block_card, name)
         self.card_switches[name] = switch

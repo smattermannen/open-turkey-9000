@@ -25,7 +25,7 @@ public class BlocksTests
         Assert.True(gui.Ran("block", "draft", "Reading"));
         foreach (var tab in new[] { "apps", "breaks", "bypass" })
         {
-            gui.Invoke("Tab_" + tab);
+            gui.Invoke(GuiApp.TabId(tab));
             gui.Shot(tab);
         }
     }

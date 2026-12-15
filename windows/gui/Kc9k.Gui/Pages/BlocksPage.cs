@@ -236,7 +236,7 @@ public sealed class BlocksPage : IPage
         var stateText = Ui.Dim(stateWords, wrap: false);
         stateText.VerticalAlignment = VerticalAlignment.Center;
         var line = new HyperlinkButton { Content = ModeWhat(m), Padding = new Thickness(0) }
-            .Named($"{name}: {ModeWhat(m)}", "ModeLine_" + name).Tip("Open the mode: its blocks and what switches them");
+            .Named($"{name}: {ModeWhat(m)}", "ModeLine_" + name);
         line.Click += (_, _) => OpenMode(name);
         var top = Ui.Side(Ui.Column(6, Ui.Wrap(10, icon, title), line), RightColumn(Ui.Row(10, stateText, toggle)));
         var card = Ui.Card(top);
@@ -385,12 +385,11 @@ public sealed class BlocksPage : IPage
     /// <summary>Leaves the opened block; unsaved edits are asked about first. False: stay.</summary>
     public async Task<bool> LeaveBlock(bool toCards = true)
     {
-        var b = state?.FindBlock(Block.Name);
-        if (view == "detail" && b is { Draft.Length: > 0 })
+        if (view == "detail" && Block.HasEdits)
         {
-            var choice = await AskUnsaved(b.Name);
+            var choice = await AskUnsaved(Block.Name);
             if (choice is null) return false;
-            await C.Run(["block", "draft", b.Name, choice]);
+            if (!await Block.FinishDraft(choice)) return false;
         }
         if (toCards) Show("cards");
         return true;
@@ -401,7 +400,6 @@ public sealed class BlocksPage : IPage
         var d = new ContentDialog
         {
             Title = $"Save the edits to {name}?",
-            Content = Ui.Text("Its websites, apps, breaks and bypass prevention change only when you save them."),
             PrimaryButtonText = "Save edits", SecondaryButtonText = "Discard", CloseButtonText = "Cancel",
             PrimaryButtonStyle = Theme.Style("AccentButtonStyle"),
         };

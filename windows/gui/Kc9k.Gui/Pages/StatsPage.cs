@@ -92,10 +92,10 @@ public sealed class StatsPage : IPage
                 Ui.Button("Export as JSON…", () => _ = Export(), "StatsExport", glyph: Glyphs.Export)),
             offBar, tiles, dailySection,
             Ui.Column(8, topTitle, topChart, topEmpty),
-            Ui.Dim("App time counts the app in the focused window; website time counts the active tab in the browser. Time behind a locked screen or after two minutes without input isn't counted. Everything stays on this computer."),
+            Ui.Gone(),
             Ui.Section("Recording",
-                Ui.SettingRow("Record time spent on websites and apps", "Stored only on this computer and kept for a year.", statsSwitch),
-                Ui.SettingRow("Leave out private windows", "Time on websites in private windows isn't counted.", privateSwitch),
+                Ui.SettingRow("Record time spent on websites and apps", "", statsSwitch),
+                Ui.SettingRow("Leave out private windows", "", privateSwitch),
                 Ui.Button("Delete all statistics…", () => _ = Clear(), "StatsClear", glyph: Glyphs.Delete))));
     }
 

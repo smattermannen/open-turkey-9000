@@ -85,8 +85,17 @@
   last; covered while its access area is closed, §3.11): `OverviewPage`
   (no "Get started" card, owner), `BlocksPage` (drag a block card onto a
   mode card, or context menu / Shift+F10) with `BlockView` (tab buttons
-  Websites, Apps, Breaks & allowance, Bypass prevention; Start, then Add
-  locks…), `AutomationView`, `ModeView` (monk mode, Frozen Chicken via
+  Websites, Apps; Breaks & allowance and Bypass prevention from the
+  block's buttons (`BlockBreaks`, `BlockBypass`), shown in place of the
+  tabs with "← Back to the block"; Start, then Add locks…; owner
+  2026-12-15: a button that can't be used is collapsed (`Ui.Shown`),
+  never disabled; one *Save edits*: `Watch(key, args, fields)` snapshots
+  each group of fields at a state read, a changed group waits in
+  `pending` (kept as typed through reads), cards add theirs with
+  `FormEdit` (numbers, thresholds, a changed loaded phrase);
+  `FinishDraft("save")` runs them (into the draft), then `block draft B
+  save`; allowance, Pomodoro and reward have switches; social media
+  *Apply all*), `AutomationView`, `ModeView` (monk mode, Frozen Chicken via
   `Device.cs`; wallpapers for every mode, Frozen Chicken and monk mode too), `SchedulesPlaces.cs`, `HotkeysPage` (worded win+; CLI
   also takes super+; `Words.HotkeyProblem` takes the keys Windows can
   have, as `ParseAccel` and `windowsKeys`: letters, digits, F1–F24, named
@@ -111,7 +120,13 @@
   refused change leaves it; its places' drop-down is refilled only when
   the places change), `ModeView`'s custom actions: added, then removed
   (`Words.ListChange`), never cleared first,
-  `ClipEditor` (keyboard way: Points…), `Charts.cs`.
+  `ClipEditor` (as FL Studio's clip, notes/gui.md; point menu a
+  `MenuFlyout`; keyboard way: Points…, with the curve), `Charts.cs`.
+  `LockPicker` shows every lock kind at once (no More locks). No
+  explaining texts: `Ui.HelpButton` is collapsed, `Ui.Section`'s help and
+  `Ui.SettingRow`'s detail are not shown, `Ui.Gone()` stands where a text
+  was. Settings: *Supported browsers* by name (no Install), one
+  `Browser_safesearch` (`Tables.SafeSearchEngines`).
 - **Shell**: `Files.cs`: file dialogs, list import (`list read` routes
   phrases to a phrase set)/export; `ImportProject` (Settings › Project):
   `project import --dry-run` shown, `ConfirmLock`, then `project import

@@ -12,69 +12,27 @@ namespace Kc9k.UiTests;
 [Collection("gui")]
 public class WindowsTests
 {
-    // W30: Edge found but not a supported browser yet is explained, with no
-    // Install button; LibreWolf's Install shows where to get it as information.
+    // §4.10 (owner 2026-12-15): Settings lists the supported browsers by
+    // name; nothing is installed from there ("not an app store").
     [Fact]
-    public void BrowsersWaitingForTheStoreAreExplained()
-    {
-        using var gui = new GuiApp("browsers", prepare: dir =>
-        {
-            GuiApp.EditState(dir, s => s["browsers"] = new JsonArray(
-                new JsonObject { ["id"] = "librewolf", ["name"] = "LibreWolf", ["installed"] = false, ["found"] = false, ["checkin_seconds"] = -1 },
-                new JsonObject { ["id"] = "edge", ["name"] = "Microsoft Edge", ["installed"] = false, ["found"] = true, ["checkin_seconds"] = -1 }));
-            GuiApp.Respond(dir, (["browsers", "install", "librewolf"], false,
-                "Error: install LibreWolf from librewolf.net, or in a console: winget install LibreWolf.LibreWolf"));
-        });
-        gui.Page("settings");
-        gui.Find("InstallBrowser_librewolf");
-        // The CLI's words (W60 (12)), worded by a real kc9k from the changed state.
-        gui.FindName("Installed, but Killer Chicken 9000 can't give it the extension yet, so it counts as an unsupported browser: closed while anything is locked.");
-        Assert.Null(gui.ById("InstallBrowser_edge"));
-        gui.Shot("browsers");
-        gui.Invoke("InstallBrowser_librewolf");
-        gui.Invoke(gui.FindButton("Continue"));
-        gui.WaitFor(() => gui.Ran("browsers", "install", "librewolf"), "kc9k browsers install librewolf");
-        gui.FindName("Getting LibreWolf");
-        gui.Shot("browser-install");
-        gui.Invoke(gui.FindButton("OK"));
-    }
-
-    // 2.12 (§3.13, §4.10): every browser kc9k lists is shown with whether its
-    // extension runs; one not on the computer has Install (one click, then
-    // kc9k's words); one found without the extension says so, naming the
-    // Chrome Web Store only for Chrome and Edge. Built against the fake until
-    // Core lists Firefox (ROADMAP 2.12).
-    [Fact]
-    public void EveryListedBrowserShowsItsExtension()
+    public void SettingsListsTheSupportedBrowsers()
     {
         BrowserInfoNode[] browsers =
         [
             new("librewolf", "LibreWolf", true, true, 30, "", "Installed. Extension working."),
-            new("firefox", "Firefox", false, true, -1, "mozilla-signature",
-                "Installed. Gets the extension once there is Mozilla's signature on the extension; until then it is closed as a browser without it."),
-            new("edge", "Microsoft Edge", false, true, -1, "chrome-web-store",
-                "Installed. Gets the extension once there is the extension's Chrome Web Store listing; until then it is closed as a browser without it."),
-            new("chrome", "Google Chrome", true, true, -1, "", "Installed. Extension not seen yet: open it once."),
+            new("firefox", "Firefox", false, true, -1, "mozilla-signature", "Installed."),
+            new("edge", "Microsoft Edge", false, true, -1, "chrome-web-store", "Installed."),
             new("bing", "Microsoft Bing", false, false, -1, "", "Not installed."),
         ];
         using var gui = new GuiApp("browsers-212", prepare: dir =>
-        {
-            GuiApp.EditState(dir, s => s["browsers"] = new JsonArray([.. browsers.Select(b => (JsonNode)b.Json())]));
-            GuiApp.Respond(dir, (["browsers", "install", "bing"], true, "Microsoft Bing installed; the extension is added the next time it starts."));
-        });
+            GuiApp.EditState(dir, s => s["browsers"] = new JsonArray([.. browsers.Select(b => (JsonNode)b.Json())])));
         gui.Page("settings");
         foreach (var b in browsers)
         {
             gui.FindName(b.Name);
-            gui.FindName(b.Status); // the CLI's words (W60 (12))
-            Assert.Equal(!b.Installed && !b.Found, gui.ById("InstallBrowser_" + b.Id) is not null);
+            Assert.Null(gui.ById("InstallBrowser_" + b.Id));
         }
         gui.Shot("browsers-212");
-        gui.Invoke("InstallBrowser_bing");
-        gui.Invoke(gui.FindButton("Continue"));
-        gui.WaitFor(() => gui.Ran("browsers", "install", "bing"), "kc9k browsers install bing");
-        gui.FindName("Installed");
-        gui.Invoke(gui.FindButton("OK"));
     }
 
     sealed record BrowserInfoNode(string Id, string Name, bool Installed, bool Found, long Checkin, string Waiting, string Status)

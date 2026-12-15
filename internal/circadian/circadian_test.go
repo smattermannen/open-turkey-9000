@@ -9,7 +9,7 @@ import (
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
 
 func TestValueAtStraightAndWrapping(t *testing.T) {
-	l := Lane{On: true, Points: []Point{{360, 100, 0}, {1080, 50, 0}}}
+	l := Lane{On: true, Points: []Point{{360, 100, 0, ""}, {1080, 50, 0, ""}}}
 	cases := map[float64]float64{
 		360:  100,
 		720:  75, // half way from 06:00 to 18:00
@@ -26,7 +26,7 @@ func TestValueAtStraightAndWrapping(t *testing.T) {
 	if _, ok := (Lane{}).ValueAt(0); ok {
 		t.Error("a clip without points has no value")
 	}
-	if v, _ := (Lane{Points: []Point{{600, 42, 0.7}}}).ValueAt(3); v != 42 {
+	if v, _ := (Lane{Points: []Point{{600, 42, 0.7, ""}}}).ValueAt(3); v != 42 {
 		t.Errorf("one point is a flat clip, got %v", v)
 	}
 }
@@ -37,9 +37,9 @@ func TestTensionBulgesUp(t *testing.T) {
 		if !rising {
 			from, to = 80, 20
 		}
-		straight := Lane{Points: []Point{{0, from, 0}, {600, to, 0}}}
-		up := Lane{Points: []Point{{0, from, 0.8}, {600, to, 0}}}
-		down := Lane{Points: []Point{{0, from, -0.8}, {600, to, 0}}}
+		straight := Lane{Points: []Point{{0, from, 0, ""}, {600, to, 0, ""}}}
+		up := Lane{Points: []Point{{0, from, 0.8, ""}, {600, to, 0, ""}}}
+		down := Lane{Points: []Point{{0, from, -0.8, ""}, {600, to, 0, ""}}}
 		s, _ := straight.ValueAt(300)
 		u, _ := up.ValueAt(300)
 		d, _ := down.ValueAt(300)
@@ -99,8 +99,8 @@ func TestShapeMirrors(t *testing.T) {
 		}
 	}
 	// A lane bent up and down by the same amount: mirror images.
-	up := Lane{Points: []Point{{0, 20, 0.5}, {600, 80, 0}}}
-	down := Lane{Points: []Point{{0, 20, -0.5}, {600, 80, 0}}}
+	up := Lane{Points: []Point{{0, 20, 0.5, ""}, {600, 80, 0, ""}}}
+	down := Lane{Points: []Point{{0, 20, -0.5, ""}, {600, 80, 0, ""}}}
 	for m := 0.0; m <= 600; m += 60 {
 		u, _ := up.ValueAt(m)
 		d, _ := down.ValueAt(600 - m)
@@ -112,7 +112,7 @@ func TestShapeMirrors(t *testing.T) {
 
 func TestNextPointAfter(t *testing.T) {
 	loc := time.FixedZone("x", 3600)
-	l := Lane{Points: []Point{{360, 1, 0}, {1080, 2, 0}}}
+	l := Lane{Points: []Point{{360, 1, 0, ""}, {1080, 2, 0, ""}}}
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, loc)
 	if got, _ := l.NextPointAfter(now); !got.Equal(time.Date(2026, 11, 14, 18, 0, 0, 0, loc)) {
 		t.Errorf("next after noon: %v", got)
@@ -253,5 +253,32 @@ func TestClock(t *testing.T) {
 	}
 	if Clock(1440) != "00:00" || Clock(75) != "01:15" {
 		t.Error("Clock")
+	}
+}
+
+// Owner 2026-12-15: curve modes as an FL Studio automation clip's.
+func TestCurveModes(t *testing.T) {
+	info, _ := FindLane(LaneSoftware)
+	points, err := ParsePoints(info, "06:00=20@hold 12:00=80~0.5@stairs 18:00=40@double")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := FormatPoints(points); got != "06:00=20@hold 12:00=80~0.5@stairs 18:00=40@double" {
+		t.Errorf("format = %q", got)
+	}
+	l := Lane{Points: points}
+	if v, _ := l.ValueAt(11 * 60); v != 20 {
+		t.Errorf("hold at 11:00 = %v; want 20", v)
+	}
+	a, _ := l.ValueAt(13 * 60)
+	b, _ := l.ValueAt(13*60 + 10)
+	if a != b || a >= 80 || a <= 40 {
+		t.Errorf("stairs are steps, not a line: %v, %v", a, b)
+	}
+	if _, err := ParsePoints(info, "06:00=20@zigzag"); err == nil {
+		t.Error("an unknown curve was taken")
+	}
+	if f := ModeShape("double", 0.5, 0.8, true); f < 0.49 || f > 0.51 {
+		t.Errorf("double curve's middle = %v", f)
 	}
 }

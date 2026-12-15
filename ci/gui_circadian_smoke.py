@@ -92,8 +92,9 @@ for name, editor in page.editors.items():
         ok = False; print(error)
     check(ok, f"{name}: draws")
 
-# Editing a clip with the pointer: right-click adds, drag moves, the curve
-# bends, right-click on a point removes.
+# Editing a clip with the pointer, as an FL Studio clip (owner 2026-12-15):
+# right-click adds (and drags while held), drag moves, the curve bends,
+# right-click on a point gives its menu (Delete, curve), Alt+click deletes.
 editor = page.editors["kelvin"]
 def event(kind, x, y, button=1, state=0, type_=None):
     e = types.SimpleNamespace(x=x, y=y, button=button, state=Gdk.ModifierType(state), type=type_ or Gdk.EventType.BUTTON_PRESS)
@@ -101,6 +102,7 @@ def event(kind, x, y, button=1, state=0, type_=None):
 before = len(editor.points)
 x, y = editor.x_of(13 * 60), editor.y_of(5000)
 event("pressed", x, y, button=3)
+event("released", x, y, button=3)
 pump(lambda: len(show()["lanes"][2]["points"]) == before + 1)
 added = [p for p in show()["lanes"][2]["points"] if p["minute"] == 780]
 check(len(added) == 1 and added[0]["value"] == 5000, "right-click adds a point at 13:00, 5000 K")
@@ -157,8 +159,30 @@ down = bent(editor.points)
 check(all(abs(down[k] - (1 - up[10 - k])) < 1e-6 for k in range(11)) and up[5] > 0.5 > down[5],
       "40 px up and 40 px down from straight bend into mirror images (A14)")
 event("pressed", editor.x_of(840), editor.y_of(4000), button=3)
+items = editor.menu.get_children()
+check([i.get_label() for i in items if not isinstance(i, Gtk.SeparatorMenuItem)]
+      == ["Delete", "Single curve", "Double curve", "Hold", "Stairs"], "a point's menu: Delete and its curve")
+next(i for i in items if i.get_label() == "Hold").activate()
+pump(lambda: any(p["minute"] == 840 and p.get("mode") == "hold" for p in show()["lanes"][2]["points"]))
+check(True, "Hold from the point's menu is stored")
+reread(); editor = page.editors["kelvin"]
+event("pressed", editor.x_of(840), editor.y_of(4000), button=3)
+editor.menu.get_children()[0].activate()
 pump(lambda: not any(p["minute"] == 840 for p in show()["lanes"][2]["points"]))
-check(True, "right-click on a point removes it")
+check(True, "Delete in a point's menu removes it")
+reread(); editor = page.editors["kelvin"]
+# Right-press on the clip adds a point and drags it while held.
+event("pressed", editor.x_of(3 * 60), editor.y_of(3000), button=3)
+event("motion", editor.x_of(3 * 60 + 30), editor.y_of(3500))
+event("released", editor.x_of(3 * 60 + 30), editor.y_of(3500), button=1)
+check(editor.drag is not None, "a left release doesn't end a right-button drag")
+event("released", editor.x_of(3 * 60 + 30), editor.y_of(3500), button=3)
+pump(lambda: any(p["minute"] == 210 and p["value"] == 3500 for p in show()["lanes"][2]["points"]))
+check(not any(p["minute"] == 180 for p in show()["lanes"][2]["points"]), "the added point dragged to 03:30, 3500 K")
+reread(); editor = page.editors["kelvin"]
+event("pressed", editor.x_of(210), editor.y_of(3500), state=int(Gdk.ModifierType.MOD1_MASK))
+pump(lambda: not any(p["minute"] == 210 for p in show()["lanes"][2]["points"]))
+check(True, "Alt+click deletes a point")
 check(gui.points_text([{"minute": 65, "value": 40, "tension": 0}, {"minute": 600, "value": 80.5, "tension": -0.25}])
       == "01:05=40.0 10:00=80.5~-0.25", "points_text")
 

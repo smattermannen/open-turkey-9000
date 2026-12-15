@@ -88,8 +88,8 @@ public class SettingsStatsTests
         gui.Page("settings");
         gui.Find("TamperChange");
         gui.Shot("settings");
-        gui.Invoke("Browser_safesearch-bing");
-        gui.WaitFor(() => gui.Ran("browser", "safesearch-bing", "on"), "kc9k browser safesearch-bing on");
+        gui.Invoke("Browser_safesearch");
+        gui.WaitFor(() => gui.Ran("browser", "safesearch", "on"), "kc9k browser safesearch on");
         gui.Invoke("TamperChange");
         gui.Find("Tamper_clock");
         gui.Shot("tamper");

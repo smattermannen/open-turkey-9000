@@ -24,7 +24,7 @@ public sealed class BlockView
     readonly MenuFlyoutItem usersItem, deleteItem;
     // The tabs wrap onto more lines when narrow (no sideways scroll, W54).
     readonly WrapPanel tabs = new() { HorizontalSpacing = 4, VerticalSpacing = 4 };
-    string tabShown = "";
+    string tabShown = "", lastTab = "websites";
     readonly ScrollViewer tabScroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     readonly Dictionary<string, (ToggleButton Item, UIElement View)> tabViews = [];
     Block? block;
@@ -38,6 +38,7 @@ public sealed class BlockView
     readonly StackPanel socialBox = Ui.Column(4);
     readonly Dictionary<string, CheckBox> socialChecks = [];
     readonly Expander socialExpander;
+    readonly Button socialApplyAll;
 
     // Apps
     readonly EditableList apps, titles;
@@ -50,7 +51,16 @@ public sealed class BlockView
     readonly ClockField quotaRefill;
     readonly NumberField quotaSessions, longEvery;
     readonly CheckBox longCheck, relockCheck, delayBreakCheck;
-    readonly Button quotaStart, quotaEnd, quotaRemove, breakStart, breakEnd, delayRequest;
+    readonly Button quotaStart, quotaEnd, breakStart, breakEnd, delayRequest;
+    readonly ToggleSwitch quotaSwitch, pomodoroSwitch, rewardSwitch;
+    readonly Button breaksButton, bypassButton;
+
+    // §4.3 (owner 2026-12-15): every field of the block is saved by Save
+    // edits only. A changed group of fields waits here until then.
+    readonly Dictionary<string, (Func<string> Snapshot, Func<Task<List<List<string>>?>> Args)> watched = [];
+    readonly Dictionary<string, string> filled = [];
+    readonly List<string> pending = [];
+    bool filling;
     readonly TextBlock quotaLabel = Ui.Dim(""), breakLabel = Ui.Dim("");
 
     // Bypass prevention
@@ -73,13 +83,15 @@ public sealed class BlockView
         hiddenBar.ActionButton = Ui.Button("Show contents…", () => _ = Reveal(), "RevealBlock");
         draftBar = new InfoBar { Severity = InfoBarSeverity.Warning, IsClosable = false, IsOpen = false, Title = "Unsaved edits" }.Named("Unsaved edits", "DraftBar");
         draftBar.ActionButton = Ui.Button("Save edits", () => _ = FinishDraft("save"), "SaveEdits", accent: true);
-        draftBar.Content = Ui.Button("Discard", () => _ = FinishDraft("cancel"), "DiscardEdits").Tip("Drop the edits; the block stays as it is");
+        draftBar.Content = Ui.Button("Discard", () => _ = FinishDraft("cancel"), "DiscardEdits");
 
         startButton = Ui.Button("Start", () => _ = Start(), "BlockStart", accent: true, glyph: Glyphs.Play);
         stopButton = Ui.Button("Stop", () => { if (block is not null) _ = C.Run(["stop", block.Name]); }, "BlockStop", glyph: Glyphs.Stop);
         unlockButton = Ui.Button("Unlock…", () => { if (block is not null) _ = Unlock(window, block); }, "BlockUnlock", glyph: Glyphs.Unlock);
         extendButton = Ui.Button("Extend timer…", () => _ = ExtendTimer(), "BlockExtend", glyph: Glyphs.Timer);
         automationButton = Ui.Button("Automation", () => page.OpenAutomation(Name), "BlockAutomation", glyph: Glyphs.Clock);
+        breaksButton = Ui.Button("Breaks & allowance", () => SelectTab("breaks"), "BlockBreaks", glyph: Glyphs.Timer);
+        bypassButton = Ui.Button("Bypass prevention", () => SelectTab("bypass"), "BlockBypass");
         var more = new MenuFlyout();
         MenuFlyoutItem Item(string text, string glyph, Func<Task> act)
         {
@@ -95,30 +107,29 @@ public sealed class BlockView
         more.Items.Add(new MenuFlyoutSeparator());
         deleteItem = Item("Delete…", Glyphs.Delete, Delete);
         var moreButton = new Button { Content = new FontIcon { Glyph = Glyphs.More, FontSize = 14 }, Flyout = more }
-            .Named("More: rename, duplicate, block preset, users, delete", "BlockMore").Tip("More: rename, duplicate, block preset, users, delete");
-        var actions = Ui.Side(Ui.Wrap(6, startButton, stopButton, unlockButton, extendButton, automationButton), moreButton);
+            .Named("More: rename, duplicate, block preset, users, delete", "BlockMore").Tip("More");
+        var actions = Ui.Side(Ui.Wrap(6, startButton, stopButton, unlockButton, extendButton, automationButton, breaksButton, bypassButton), moreButton);
         actions.MainMin = 120;
         actions.SideAtTop = true;
 
         // Websites tab ---------------------------------------------------
         testSwitch = Ui.Switch("Test mode", false, on => { if (block is not null) _ = C.Run(["list", "test", block.Name, on ? "on" : "off"]); }, "KeywordTest");
         var websites = Ui.Column(16,
-            Ui.Wrap(6, Ui.Dim("Lists of sites and words, each with what it does to the pages it matches."), Ui.HelpButton(
-                "Each list ticks where it looks: the address, the page title (the tab title) or the page text. Addresses take domains, paths and wildcards (*.xxx, *casino*, *.* for everything); titles and text take words: a plain word counts only on its own (porn misses pornhub), and * matches inside words (*porn* hits pornhub). Words that count only together are phrases, in phrase sets below. A match in the address or title takes every action; in the text, each action needs its number of different words. Unticking or removing weakens the block, so it isn't possible while it is locked.", "lists")),
             Ui.Wrap(6,
                 Ui.Button("Save lists as preset…", () => _ = SavePreset("lists"), "SaveListsPreset"),
                 Ui.Button("Add lists from a preset…", () => _ = FromPreset("lists"), "UseListsPreset")),
-            Ui.Card(Ui.SettingRow("Test mode", "Lists that read pages only show what they find. Turning it on weakens the block.", testSwitch)));
+            Ui.Card(Ui.SettingRow("Test mode", "", testSwitch)));
+        socialApplyAll = Ui.Button("Apply all", () => _ = C.Run(["social", Name, "all", "on"]), "SocialApplyAll");
         socialExpander = new Expander
         {
             Header = "Social media", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = Ui.Column(8, Ui.Dim("Keep a site, take a part of it away while this block is on. Don't put the site on the blacklist too. Ticking is always allowed; unticking weakens the block. Sites change their pages now and then, and a setting that hides something may then miss it until an update."), socialBox),
+            Content = Ui.Column(8, socialApplyAll, socialBox),
         }.Named("Social media", "Social");
         foreach (var (kind, heading, label, detail) in new[]
                  {
                      ("blacklist", "Blacklists", "New blacklist…", ""),
-                     ("exceptions", "Exceptions", "New exception list…", "A page an exception list matches is spared from every blacklist of this block. A YouTube playlist's address (youtube.com/playlist?list=…) lets that playlist's videos through, and only them."),
-                     ("phrases", "Phrase sets", "New phrase set…", "Phrases are words that count only together, such as [eat, nice] [hello, grandpa]. The block's exceptions spare pages from its phrase sets too."),
+                     ("exceptions", "Exceptions", "New exception list…", ""),
+                     ("phrases", "Phrase sets", "New phrase set…", ""),
                  })
         {
             if (kind == "exceptions") websites.Children.Add(socialExpander);
@@ -134,16 +145,13 @@ public sealed class BlockView
             values => Cmd("add-app", values), (value, _) => Cmd("remove-app", [value]),
             () => ImportFile(["block", "import-list", Name, "apps"]),
             () => Files.Export(window, ["block", "export-list", Name, "apps"], Name + " apps"),
-            help: "Program file names, or folders whose programs can't run. Everything a blocked app started is closed too.",
             searchBox: true, multi: true, id: "Apps");
         titles = new EditableList("Window titles", "YouTube  Twitch",
             values => Cmd("add-title", values), (value, _) => Cmd("remove-title", [value]),
             () => ImportFile(["block", "import-list", Name, "titles"]),
             () => Files.Export(window, ["block", "export-list", Name, "titles"], Name + " titles"),
-            help: "Any app whose window title contains one of these words is found while the block is on. Browsers are never matched by title: their tabs are judged by the lists (R-TITLE-1). Separate words with spaces.",
             searchBox: true, hidden: true, multi: true, id: "Titles");
-        appTriggers = new TriggerEditor(window, "apps", "close", "Close the app",
-            "When one of these apps runs (logging out, shutting down and locking the screen come with a minute's warning):");
+        appTriggers = new TriggerEditor(window, "apps", "close", "Close the app", "When one of these apps runs:");
         titleTriggers = new TriggerEditor(window, "titles", "close", "Close the window", "When a window with one of these titles is open:");
         var appsTab = Ui.Column(16,
             Ui.Wrap(6,
@@ -162,32 +170,26 @@ public sealed class BlockView
         quotaRefill.Named("Allowance refill time", "QuotaRefill");
         quotaSessions = new NumberField(0, 0, 100, "0: any number", width: 70);
         quotaSessions.Named("Allowance sessions", "QuotaSessions");
-        quotaStart = Ui.Button("Use allowance now", () => Simple(["allowance", "start"]), "QuotaStart");
+        quotaStart = Ui.Button("Start a session", () => Simple(["allowance", "start"]), "QuotaStart");
         quotaEnd = Ui.Button("End session", () => Simple(["allowance", "end"]), "QuotaEnd");
-        quotaRemove = Ui.Button("Remove", () => Simple(["allowance", "remove"]), "QuotaRemove");
-        var allowance = Ui.Section("Allowance",
-            "Sessions you open lift the block until the period's time is spent. A session only spends time while the block is in use: its app in front, its site in the focused tab, or playing sound or video. An allowance protects nothing by itself: changes apply at once until the block is locked; then it only takes less time or fewer sessions. Per window: each opening of a block window is a period.",
-            Ui.Dim("Time to use what the block blocks, in sessions you open."),
-            Form("Time", quotaTime, quotaPer, Ui.Text("refill at"), quotaRefill),
-            Form("Sessions", quotaSessions),
-            Ui.Wrap(6, Ui.Button("Save allowance", () => _ = SetQuota(), "QuotaSave", accent: true), quotaStart, quotaEnd, quotaRemove),
-            quotaLabel);
+        quotaSwitch = OnOff("Allowance", "QuotaOn");
+        var allowance = SwitchSection("Allowance", quotaSwitch,
+            Ui.Column(10, Form("Time", quotaTime, quotaPer, Ui.Text("refill at"), quotaRefill), Form("Sessions", quotaSessions)),
+            Ui.Wrap(6, quotaStart, quotaEnd), quotaLabel);
 
         workTime = new DurationField(new DurationRule { Minimum = 60, Maximum = 86400 }, 25 * 60, width: 100);
         workTime.Named("Pomodoro work", "PomodoroWork");
         breakTime = new DurationField(new DurationRule { Minimum = 60, Maximum = 86400 }, 5 * 60, width: 100);
         breakTime.Named("Pomodoro break", "PomodoroBreak");
-        longCheck = new CheckBox { MinWidth = 0 }.Named("Long break", "PomodoroLongOn").Tip("A long break now and then, instead of the short one");
+        longCheck = new CheckBox { MinWidth = 0 }.Named("Long break", "PomodoroLongOn");
         longTime = new DurationField(new DurationRule { Minimum = 60, Maximum = 86400 }, 15 * 60, width: 100);
         longTime.Named("Long break length", "PomodoroLong");
         longEvery = new NumberField(4, 2, 20, width: 70);
         longEvery.Named("Long break every so many work periods", "PomodoroEvery");
-        var pomodoro = Ui.Section("Pomodoro",
-            "While the block is on, it pauses for the break after each work period; its rhythm starts again each time the block is enabled (R-SCHED-3). During a work period the block's allowance can't be used. Locks stay on through the breaks.",
-            Ui.Dim("Work and break take turns while the block is on, work first."),
-            Form("Work", workTime, Ui.Text("then a break of"), breakTime),
-            Form("Long break", longCheck, longTime, Ui.Text("every"), longEvery, Ui.Text("work periods")),
-            Ui.Wrap(6, Ui.Button("Save", () => _ = SetPomodoro(), "PomodoroSave", accent: true), Ui.Button("Turn off", () => Simple(["pomodoro", "off"]), "PomodoroOff")));
+        pomodoroSwitch = OnOff("Pomodoro", "PomodoroOn");
+        var pomodoro = SwitchSection("Pomodoro", pomodoroSwitch,
+            Ui.Column(10, Form("Work", workTime, Ui.Text("then a break of"), breakTime),
+                Form("Long break", longCheck, longTime, Ui.Text("every"), longEvery, Ui.Text("work periods"))));
 
         rewardTime = new DurationField(new DurationRule { Minimum = 60, Maximum = 4 * 3600 }, 600, width: 100);
         rewardTime.Named("Reward: break earned", "RewardTime");
@@ -201,13 +203,11 @@ public sealed class BlockView
         rewardKeepTime.Visibility = Visibility.Collapsed;
         breakStart = Ui.Button("Take a break now", () => Simple(["break", "start"]), "BreakStart");
         breakEnd = Ui.Button("End break", () => Simple(["break", "end"]), "BreakEnd");
-        var reward = Ui.Section("Reward",
-            "Break time is earned while the block is on and the computer is in use, and kept as chosen: up to one break, until the window, day, week or month ends, or each part for as long as you choose. Take it when you choose, also while the block is locked; the block comes back by itself. Allowing more breaks weakens the block, so decide before locking it.",
-            Ui.Dim("Break time earned while the block works, to take when you choose."),
-            Form("Earn", rewardTime, Ui.Text("of break for every"), rewardPer, Ui.Text("of blocking")),
-            Form("Keep it", rewardKeep, rewardKeepTime),
-            Ui.Wrap(6, Ui.Button("Save reward", () => _ = SetReward(), "RewardSave", accent: true), Ui.Button("Remove", () => Simple(["break", "reward", "", "off"]), "RewardRemove"), breakStart, breakEnd),
-            breakLabel);
+        rewardSwitch = OnOff("Reward", "RewardOn");
+        var reward = SwitchSection("Reward", rewardSwitch,
+            Ui.Column(10, Form("Earn", rewardTime, Ui.Text("of break for every"), rewardPer, Ui.Text("of blocking")),
+                Form("Keep it", rewardKeep, rewardKeepTime)),
+            Ui.Wrap(6, breakStart, breakEnd), breakLabel);
 
         relockCheck = new CheckBox { Content = "Unlocking gives a break of", MinWidth = 0 }.Named("Text break", "RelockOn");
         relockTime = new DurationField(new DurationRule { Minimum = 60, Maximum = 4 * 3600 }, 300, width: 100);
@@ -219,17 +219,23 @@ public sealed class BlockView
         delayWaitTime.Named("Delay break wait", "DelayWaitTime");
         delayRequest = Ui.Button("Request break", () => Simple(["break", "request"]), "DelayRequest");
         var keepLocks = Ui.Section("Breaks that keep the locks",
-            "Text break: passing the text lock's challenge or giving the password doesn't end the block's lock, it lifts the block for a while; unlocking again during that break ends it. Delay break: asked for, it begins after the wait you chose.",
-            Ui.Dim("A break after a challenge or a countdown; the block stays locked."),
-            Form("Text break", relockCheck, relockTime, Ui.Text("then the block is back with its locks"), Ui.Button("Save", () => _ = SetRelock(), "RelockSave")),
-            Form("Delay break", delayBreakCheck, delayBreakTime, Ui.Text("after waiting"), delayWaitTime, Ui.Button("Save", () => _ = SetDelayBreak(), "DelayBreakSave"), delayRequest));
-        var breaksTab = Ui.Column(20, quotaKept, allowance, pomodoro, reward, keepLocks);
+            Form("Text break", relockCheck, relockTime, Ui.Text("then the block is back with its locks")),
+            Form("Delay break", delayBreakCheck, delayBreakTime, Ui.Text("after waiting"), delayWaitTime, delayRequest));
+        relockCheck.Click += (_, _) => ShowChecked();
+        delayBreakCheck.Click += (_, _) => ShowChecked();
+        longCheck.Click += (_, _) => ShowChecked();
+        var breaksTab = SubView("Breaks & allowance", quotaKept, allowance, pomodoro, reward, keepLocks);
+
+        Watch("allowance", QuotaArgs, quotaSwitch, quotaTime, quotaPer, quotaRefill, quotaSessions);
+        Watch("pomodoro", PomodoroArgs, pomodoroSwitch, workTime, breakTime, longCheck, longTime, longEvery);
+        Watch("reward", RewardArgs, rewardSwitch, rewardTime, rewardPer, rewardKeep, rewardKeepTime);
+        Watch("relock", RelockArgs, relockCheck, relockTime);
+        Watch("delay", DelayBreakArgs, delayBreakCheck, delayBreakTime, delayWaitTime);
 
         // Bypass prevention tab -----------------------------------------
         nepsisKept.Visibility = Visibility.Collapsed;
         nepsisOff = Ui.Button("Turn off…", () => _ = NepsisOff(), "BlockNepsisOff");
-        var bypassTab = Ui.Column(12,
-            Ui.Dim("Bypass prevention: when this block stops many things in a short time (pages, apps, windows), likely a hunt for a loophole, it takes a consequence so you step away. It counts while the block is on; the one under Settings counts everything, and both apply."),
+        var bypassTab = SubView("Bypass prevention",
             Ui.Card(nepsisLabel), nepsisKept,
             Ui.Wrap(6, Ui.Button("Change…", () => _ = ChangeNepsis(), "BlockNepsisChange", accent: true), nepsisOff));
 
@@ -241,7 +247,9 @@ public sealed class BlockView
         {
             var item = new ToggleButton { Content = label, Tag = key }.Named(label, "Tab_" + key);
             item.Click += (_, _) => SelectTab(key);
-            tabs.Children.Add(item);
+            // Owner 2026-12-15: Breaks & allowance and Bypass prevention open
+            // from the block's buttons, beside Automation, not as tabs.
+            if (key is "websites" or "apps") tabs.Children.Add(item);
             tabViews[key] = (item, content);
         }
         SelectTab("websites");
@@ -340,8 +348,107 @@ public sealed class BlockView
         return g;
     }
 
+    static ToggleSwitch OnOff(string name, string id) =>
+        new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0 }.Named(name, id);
+
+    /// <summary>A titled card whose fields show only while its switch is on.</summary>
+    static StackPanel SwitchSection(string title, ToggleSwitch on, UIElement fields, params UIElement[] rest)
+    {
+        void Show() => fields.Visibility = on.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        on.Toggled += (_, _) => Show();
+        Show();
+        var card = Ui.Column(10, fields);
+        foreach (var r in rest) card.Children.Add(r);
+        return Ui.Column(8, Ui.Side(Ui.Heading(title), on), Ui.Card(card));
+    }
+
+    /// <summary>Breaks & allowance and Bypass prevention: shown instead of the
+    /// tabs, with a way back.</summary>
+    StackPanel SubView(string heading, params UIElement[] children)
+    {
+        var p = Ui.Column(20, Ui.Link("← Back to the block", () => SelectTab(lastTab), "BackToBlock_" + heading.Split(' ')[0]), Ui.Heading(heading));
+        foreach (var c in children) p.Children.Add(c);
+        return p;
+    }
+
+    /// <summary>Fields that depend on a tick show only while it is ticked.</summary>
+    void ShowChecked()
+    {
+        static Visibility V(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        relockTime.Visibility = V(relockCheck.IsChecked == true);
+        delayBreakTime.Visibility = delayWaitTime.Visibility = V(delayBreakCheck.IsChecked == true);
+        longTime.Visibility = longEvery.Visibility = V(longCheck.IsChecked == true);
+    }
+
+    void Watch(string key, Func<Task<List<List<string>>?>> args, params FrameworkElement[] fields)
+    {
+        string Snapshot() => string.Join("\u0001", fields.Select(f => f switch
+        {
+            CheckedField c => c.Text,
+            ToggleSwitch t => t.IsOn ? "1" : "0",
+            CheckBox c => c.IsChecked == true ? "1" : "0",
+            ComboBox c => Key(c),
+            _ => "",
+        }));
+        watched[key] = (Snapshot, args);
+        foreach (var f in fields)
+            switch (f)
+            {
+                case CheckedField c: c.Changed += () => Edited(key); break;
+                case ToggleSwitch t: t.Toggled += (_, _) => Edited(key); break;
+                case CheckBox c: c.Click += (_, _) => Edited(key); break;
+                case ComboBox c: c.SelectionChanged += (_, _) => Edited(key); break;
+            }
+    }
+
+    void Edited(string key)
+    {
+        if (filling || block is null) return;
+        if (watched[key].Snapshot() == filled.GetValueOrDefault(key)) pending.Remove(key);
+        else if (!pending.Contains(key)) pending.Add(key);
+        ShowDraftBar();
+    }
+
+    bool Held(string key) => pending.Contains(key);
+    public bool IsPending(string key) => pending.Contains(key);
+
+    readonly Dictionary<string, Func<Task<List<List<string>>?>>> external = [];
+
+    /// <summary>A card's changed fields (null: back as saved), saved with Save edits.</summary>
+    public void FormEdit(string key, Func<Task<List<List<string>>?>>? args)
+    {
+        if (block is null) return;
+        if (args is null)
+        {
+            pending.Remove(key);
+            external.Remove(key);
+        }
+        else
+        {
+            external[key] = args;
+            if (!pending.Contains(key)) pending.Add(key);
+        }
+        ShowDraftBar();
+    }
+
+    /// <summary>Whether the opened block has edits not saved yet.</summary>
+    public bool HasEdits => pending.Count > 0 || block?.Draft.Length > 0;
+
+    void ShowDraftBar()
+    {
+        var editing = block is not null && HasEdits;
+        draftBar.IsOpen = editing;
+        draftBar.Message = editing && block!.Held ? "What would weaken it while it is locked is refused, and named." : "";
+    }
+
     public void Open(string name, string? tab)
     {
+        if (name != Name)
+        {
+            pending.Clear();
+            filled.Clear();
+            external.Clear();
+        }
         Name = name;
         SelectTab(tab is not null && tabViews.ContainsKey(tab) ? tab : "websites");
     }
@@ -350,6 +457,8 @@ public sealed class BlockView
     void SelectTab(string key)
     {
         foreach (var (k, (item, _)) in tabViews) item.IsChecked = k == key;
+        if (key is "websites" or "apps") lastTab = key;
+        tabs.Visibility = key is "websites" or "apps" ? Visibility.Visible : Visibility.Collapsed;
         if (tabShown == key) return;
         tabShown = key;
         var padded = Pad(tabViews[key].View);
@@ -369,6 +478,20 @@ public sealed class BlockView
     /// <summary>Shows the opened block; false when it is gone (deleted elsewhere).</summary>
     public bool Update(GuiState s)
     {
+        filling = true;
+        try { return Fill(s); }
+        finally
+        {
+            filling = false;
+            foreach (var (key, w) in watched)
+                if (!pending.Contains(key)) filled[key] = w.Snapshot();
+            ShowChecked();
+            ShowDraftBar();
+        }
+    }
+
+    bool Fill(GuiState s)
+    {
         state = s;
         var b = s.FindBlock(Name);
         if (b is null) return false;
@@ -381,14 +504,9 @@ public sealed class BlockView
         usersItem.Visibility = s.Accounts.Count > 1 || b.Users.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         hiddenBar.IsOpen = b.Hidden;
         var content = (b.Draft.Length > 0 ? s.FindBlock(b.Draft) : null) ?? b;
-        var editing = !ReferenceEquals(content, b);
-        draftBar.IsOpen = editing;
-        draftBar.Message = editing ? "Its websites, apps, breaks and bypass prevention change only when you save them." +
-                                     (b.Held ? " What would weaken it while it is locked is refused then, and named." : "") : "";
         modeBar.IsOpen = b.InMode;
-        modeBar.Message = b.InMode ? $"In the mode {b.Mode}: it has the mode's automation, changed on the mode for all its blocks. Its own is kept for when it is taken out." : "";
-        automationButton.IsEnabled = !b.InMode;
-        ToolTipService.SetToolTip(automationButton, b.InMode ? $"Automated by '{b.Mode}'" : "What switches it by itself: its windows and places");
+        modeBar.Message = b.InMode ? $"In the mode {b.Mode}." : "";
+        automationButton.Visibility = Ui.Shown(!b.InMode);
 
         UpdateLists(content);
         apps.SetItems(content.Apps, b.Name);
@@ -403,10 +521,11 @@ public sealed class BlockView
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(startButton, b.Active ? "Add locks" : "Start");
         // §3.4: unlocking lifts locks (a delay lock starts counting down) and
         // leaves the block on; stopping needs every lock lifted.
-        stopButton.IsEnabled = b.Active && !b.Held;
-        unlockButton.IsEnabled = (b.CharLocked || b.PasswordLocked || (b.DelaySeconds > 0 && b.DelayLeft == 0)) && b.LockSeconds == 0 && !b.RestartLocked;
-        extendButton.IsEnabled = b.Active && b.LockOrder.Contains("timer");
-        deleteItem.IsEnabled = !b.Active && !b.Held;
+        // Owner 2026-12-15: a button shows only when it can be used.
+        stopButton.Visibility = Ui.Shown(b.Active && !b.Held);
+        unlockButton.Visibility = Ui.Shown((b.CharLocked || b.PasswordLocked || (b.DelaySeconds > 0 && b.DelayLeft == 0)) && b.LockSeconds == 0 && !b.RestartLocked);
+        extendButton.Visibility = Ui.Shown(b.Active && b.LockOrder.Contains("timer"));
+        deleteItem.Visibility = Ui.Shown(!b.Active && !b.Held);
 
         nepsisLabel.Text = content.Words.Nepsis;
         nepsisOff.Visibility = content.Nepsis.IsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -490,14 +609,16 @@ public sealed class BlockView
         foreach (var (name, check) in socialChecks) check.IsChecked = content.Social.Contains(name);
         var count = socialChecks.Keys.Count(content.Social.Contains);
         socialExpander.Header = "Social media" + (count > 0 ? $" · {Words.Plural(count, "setting")} on" : "");
+        socialApplyAll.Visibility = Ui.Shown(count < socialChecks.Count);
     }
 
     void UpdateBreaks(Block b, Block content)
     {
-        var focus = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(window.Content.XamlRoot) as DependencyObject;
-        bool Focused(FrameworkElement f) => focus is not null && IsInside(focus, f);
-        if (content.BreakAllowance > 0 && !Focused(rewardKeep) && !Focused(rewardKeepTime))
+        if (!Held("reward")) rewardSwitch.IsOn = content.BreakAllowance > 0;
+        if (content.BreakAllowance > 0 && !Held("reward"))
         {
+            rewardTime.SetSeconds(content.BreakAllowance);
+            rewardPer.SetSeconds(content.BreakPer);
             var keep = content.BreakKeep.Length > 0 ? content.BreakKeep : "one";
             if (keep.All(char.IsDigit))
             {
@@ -507,15 +628,15 @@ public sealed class BlockView
             Select(rewardKeep, keep);
         }
         var paused = b.PausedSeconds;
-        breakStart.IsEnabled = b.Active && content.BreakAllowance > 0 && b.BreakBalance >= 60 && paused == 0;
-        breakEnd.IsEnabled = paused > 0;
+        breakStart.Visibility = Ui.Shown(b.Active && content.BreakAllowance > 0 && b.BreakBalance >= 60 && paused == 0);
+        breakEnd.Visibility = Ui.Shown(paused > 0);
         var text = paused > 0 ? $"On a break for {Words.Seconds(paused)} more."
             : content.BreakAllowance > 0 ? $"Reward: {content.BreakAllowance / 60} min per {content.BreakPer / 60} min of blocking. Earned: {b.BreakBalance / 60} min."
-            : "No reward.";
+            : "";
         if (content.Relock > 0) text += $" Unlocking gives a break of {content.Relock / 60} min.";
         if (b.DelayBreakIn > 0) text += $" Its delay break begins in {Words.Seconds(b.DelayBreakIn)}.";
-        breakLabel.Text = text;
-        if (!Focused(delayBreakTime) && !Focused(delayWaitTime))
+        breakLabel.Text = text.Trim();
+        if (!Held("delay"))
         {
             delayBreakCheck.IsChecked = content.DelayBreak > 0;
             if (content.DelayBreak > 0)
@@ -524,13 +645,14 @@ public sealed class BlockView
                 delayWaitTime.SetSeconds(content.DelayWait);
             }
         }
-        if (!Focused(relockTime))
+        if (!Held("relock"))
         {
             relockCheck.IsChecked = content.Relock > 0;
             if (content.Relock > 0) relockTime.SetSeconds(content.Relock);
         }
-        delayRequest.IsEnabled = content.DelayBreak > 0 && b.DelayBreakIn == 0 && paused == 0;
-        if (content.PomodoroOn > 0 && !Focused(workTime) && !Focused(breakTime))
+        delayRequest.Visibility = Ui.Shown(content.DelayBreak > 0 && b.DelayBreakIn == 0 && paused == 0);
+        if (!Held("pomodoro")) pomodoroSwitch.IsOn = content.PomodoroOn > 0;
+        if (content.PomodoroOn > 0 && !Held("pomodoro"))
         {
             workTime.SetSeconds(content.PomodoroOn);
             breakTime.SetSeconds(content.PomodoroOff);
@@ -542,10 +664,12 @@ public sealed class BlockView
             }
         }
         var limit = content.QuotaLimit;
-        quotaStart.IsEnabled = limit > 0 && !b.QuotaOpen && b.QuotaUsed < limit;
-        quotaEnd.IsEnabled = b.QuotaOpen;
-        quotaRemove.IsEnabled = limit > 0;
-        if (limit > 0 && !Focused(quotaRefill) && !Focused(quotaTime) && !Focused(quotaSessions))
+        // §3.6: without a session limit an allowance opens by itself; only
+        // counted sessions are started and ended by hand.
+        quotaStart.Visibility = Ui.Shown(limit > 0 && content.QuotaSessions > 0 && !b.QuotaOpen && b.QuotaUsed < limit);
+        quotaEnd.Visibility = Ui.Shown(content.QuotaSessions > 0 && b.QuotaOpen);
+        if (!Held("allowance")) quotaSwitch.IsOn = limit > 0;
+        if (limit > 0 && !Held("allowance"))
         {
             Select(quotaPer, content.QuotaPeriod.Length > 0 ? content.QuotaPeriod : "day");
             quotaRefill.Text = content.QuotaRefill.Length > 0 ? content.QuotaRefill : "00:00";
@@ -556,7 +680,9 @@ public sealed class BlockView
             ? $"Used this {(content.QuotaPeriod.Length > 0 ? content.QuotaPeriod : "day")}: {b.QuotaUsed / 60} of {limit / 60} min"
               + (content.QuotaSessions > 0 ? $" · sessions {b.QuotaSessionsUsed} of {content.QuotaSessions}" : "")
               + (b.QuotaOpen ? " · session open" : "")
-            : "No allowance set.";
+            : "";
+        quotaLabel.Visibility = Ui.Shown(limit > 0);
+        breakLabel.Visibility = Ui.Shown(text.Length > 0);
     }
 
     static bool IsInside(DependencyObject focus, DependencyObject container)
@@ -628,7 +754,7 @@ public sealed class BlockView
         if (block is null) return;
         var spec = new LockSpec(["timer"], "stopped") { Timer = TimerMode.For, TimerText = "30m" };
         var field = new TimerLockField(spec, allowNone: false, id: "Extend");
-        var body = Ui.Column(10, Ui.Dim("For a time adds that much to the timer lock; Until a date moves its end later. A timer lock is never shortened. To add a second timer lock instead, use Add locks…."), field);
+        var body = Ui.Column(10, Ui.Gone(), field);
         if (!await C.Dialogs.Ask($"Extend the timer lock of {block.Name}", body, "Extend", () => spec.TimerProblem() is null, w => field.Changed += w)) return;
         var flags = spec.TimerFlags();
         if (flags.Count == 0) return;
@@ -637,9 +763,33 @@ public sealed class BlockView
         if (ok) await C.Run(["extend", block.Name, .. flags, "--yes"]);
     }
 
-    async Task FinishDraft(string how)
+    /// <summary>§4.3: Save edits saves everything changed in the block, the
+    /// waiting fields first; Discard drops it all.</summary>
+    public async Task<bool> FinishDraft(string how)
     {
-        if (block?.Draft.Length > 0) await C.Run(["block", "draft", block.Name, how]);
+        if (block is null) return true;
+        var name = block.Name;
+        if (how == "save")
+        {
+            foreach (var key in pending.ToList())
+            {
+                var commands = await (watched.TryGetValue(key, out var w) ? w.Args : external[key])();
+                if (commands is null) return false;
+                foreach (var c in commands)
+                    if (!await C.Run(c)) return false;
+                pending.Remove(key);
+                external.Remove(key);
+            }
+        }
+        else
+        {
+            pending.Clear();
+            filled.Clear();
+            external.Clear();
+        }
+        if (C.State?.FindBlock(name) is { Draft.Length: > 0 }) return await C.Run(["block", "draft", name, how]);
+        C.Refresh();
+        return true;
     }
 
     async Task Reveal()
@@ -824,46 +974,52 @@ public sealed class BlockView
         return true;
     }
 
-    async Task SetQuota()
+    // Each returns the commands for its changed fields, or null after
+    // saying what is wrong.
+
+    async Task<List<List<string>>?> QuotaArgs()
     {
-        if (!await FieldsOk(("Allowance", quotaTime), ("Sessions", quotaSessions), ("Refill", quotaRefill))) return;
-        await C.Run(["allowance", "set", Name, quotaTime.Arg(), "--per", Key(quotaPer), "--refill", Clock.Text(quotaRefill.Minute ?? 0),
-            "--sessions", (quotaSessions.Value ?? 0).ToString(CultureInfo.InvariantCulture)]);
+        if (quotaSwitch.IsOn != true)
+            return block is { QuotaLimit: > 0 } || DraftContent()?.QuotaLimit > 0 ? [["allowance", "remove", Name]] : [];
+        if (!await FieldsOk(("Allowance", quotaTime), ("Sessions", quotaSessions), ("Refill", quotaRefill))) return null;
+        return [["allowance", "set", Name, quotaTime.Arg(), "--per", Key(quotaPer), "--refill", Clock.Text(quotaRefill.Minute ?? 0),
+            "--sessions", (quotaSessions.Value ?? 0).ToString(CultureInfo.InvariantCulture)]];
     }
 
-    async Task SetPomodoro()
+    async Task<List<List<string>>?> PomodoroArgs()
     {
+        if (pomodoroSwitch.IsOn != true) return [["pomodoro", "off", Name]];
         var longOn = longCheck.IsChecked == true;
-        if (!await FieldsOk(("Work", workTime), ("Break", breakTime), ("Long break", longOn ? longTime : null), ("Work periods", longOn ? longEvery : null))) return;
+        if (!await FieldsOk(("Work", workTime), ("Break", breakTime), ("Long break", longOn ? longTime : null), ("Work periods", longOn ? longEvery : null))) return null;
         List<string> args = ["pomodoro", "set", Name, workTime.Arg(), breakTime.Arg()];
         if (longOn) args.AddRange(["--long", longTime.Arg(), "--every", (longEvery.Value ?? 4).ToString(CultureInfo.InvariantCulture)]);
-        await C.Run(args);
+        return [args];
     }
 
-    async Task SetReward()
+    async Task<List<List<string>>?> RewardArgs()
     {
+        if (rewardSwitch.IsOn != true) return [["break", "reward", Name, "off"]];
         var keep = Key(rewardKeep);
         var kept = keep == "time" ? rewardKeepTime : null;
-        if (!await FieldsOk(("Break", rewardTime), ("Blocking", rewardPer), ("Kept for", kept))) return;
-        await C.Run(["break", "reward", Name, rewardTime.Arg(), "--per", rewardPer.Arg(), "--keep", kept is not null ? kept.Arg() : keep]);
+        if (!await FieldsOk(("Break", rewardTime), ("Blocking", rewardPer), ("Kept for", kept))) return null;
+        return [["break", "reward", Name, rewardTime.Arg(), "--per", rewardPer.Arg(), "--keep", kept is not null ? kept.Arg() : keep]];
     }
 
-    async Task SetRelock()
+    async Task<List<List<string>>?> RelockArgs()
     {
         var on = relockCheck.IsChecked == true;
-        if (!await FieldsOk(("Text break", on ? relockTime : null))) return;
-        await C.Run(["break", "text", Name, on ? relockTime.Arg() : "off"]);
+        if (!await FieldsOk(("Text break", on ? relockTime : null))) return null;
+        return [["break", "text", Name, on ? relockTime.Arg() : "off"]];
     }
 
-    async Task SetDelayBreak()
+    async Task<List<List<string>>?> DelayBreakArgs()
     {
-        if (delayBreakCheck.IsChecked == true)
-        {
-            if (!await FieldsOk(("Delay break", delayBreakTime), ("Waiting", delayWaitTime))) return;
-            await C.Run(["break", "delay", Name, delayBreakTime.Arg(), delayWaitTime.Arg()]);
-        }
-        else await C.Run(["break", "delay", Name, "off"]);
+        if (delayBreakCheck.IsChecked != true) return [["break", "delay", Name, "off"]];
+        if (!await FieldsOk(("Delay break", delayBreakTime), ("Waiting", delayWaitTime))) return null;
+        return [["break", "delay", Name, delayBreakTime.Arg(), delayWaitTime.Arg()]];
     }
+
+    Block? DraftContent() => block?.Draft.Length > 0 ? state?.FindBlock(block.Draft) : null;
 
     // Bypass prevention tab ---------------------------------------------------
 

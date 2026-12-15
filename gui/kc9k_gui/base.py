@@ -131,21 +131,15 @@ OPTIONS = (
 
 # Browser settings (SPEC §4.10), in the order SPEC lists them.
 BROWSER_OPTIONS = (
-    ("safesearch-google", "SafeSearch on Google", "Also keeps Brave, Yahoo and SearXNG searches strict and blocks "
-     "search engines that can't be kept strict (so do Bing's and DuckDuckGo's)."),
-    ("safesearch-bing", "SafeSearch on Bing", ""),
-    ("safesearch-duckduckgo", "SafeSearch on DuckDuckGo", ""),
-    ("safesearch-youtube", "YouTube Restricted Mode", ""),
+    # Owner 2026-12-15: one SafeSearch for every engine (kc9k browser
+    # safesearch: Google, Bing, DuckDuckGo, YouTube Restricted Mode).
+    ("safesearch", "SafeSearch", ""),
     ("force-search", "Force Google as the search engine", ""),
-    ("web-only", "Web results only",
-     "No image, shopping or AI results in Google."),
-    ("block-devtools", "Block developer tools",
-     "In LibreWolf they can switch the extension off. Turn this off only to develop websites; "
-     "it applies when LibreWolf restarts. Chrome never lets them reach the extension."),
-    ("no-private", "Disable private windows",
-     "No private browsing in LibreWolf; it applies when LibreWolf restarts. Chrome's incognito "
-     "windows are always off: the extension can't run in them."),
+    ("web-only", "Web results only", ""),
+    ("block-devtools", "Block developer tools", ""),
+    ("no-private", "Disable private windows", ""),
 )
+SAFESEARCH_ENGINES = ("safesearch-google", "safesearch-bing", "safesearch-duckduckgo", "safesearch-youtube")
 
 # Tamper protection settings (SPEC §4.10) that have a command: key, title,
 # detail, command prefix ("on"/"off" is appended). Block unsupported browsers
@@ -372,6 +366,19 @@ def heading(text, size="large"):
     return label
 
 
+def show_if(widget, on):
+    """Owner 2026-12-15: a button that can't be used is not shown (not
+    greyed out); the window's show_all leaves a hidden one hidden."""
+    widget.set_no_show_all(not on)
+    widget.set_visible(on)
+
+
+def gone():
+    """Where an explanation was: nothing (owner 2026-12-15, no explaining
+    texts in the app)."""
+    return Gtk.Box(no_show_all=True)
+
+
 def dim(text, wrap=True):
     label = Gtk.Label(label=text, xalign=0, wrap=wrap)
     label.get_style_context().add_class("dim-label")
@@ -515,17 +522,32 @@ def card(*children, spacing=10, kind=""):
     return box
 
 
+def switch_section(title, switch, fields, *children):
+    """A card whose title carries an on/off switch; fields show only while
+    it is on (owner 2026-12-15: nothing shown that can't be used)."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    head = Gtk.Box(spacing=8)
+    head.pack_start(heading(title, "medium"), False, False, 0)
+    head.pack_end(switch, False, False, 0)
+    box.pack_start(head, False, False, 0)
+    inner = card()
+    for widget in (*fields, *children):
+        inner.pack_start(widget, False, False, 0)
+    box.pack_start(inner, False, False, 0)
+
+    def shown(*_args):
+        inner.set_no_show_all(not switch.get_active())
+        inner.set_visible(switch.get_active())
+        if switch.get_active():
+            inner.show_all()
+    switch.connect("notify::active", shown)
+    box.connect("map", shown)
+    return box
+
+
 def help_button(text):
-    """A small ? that shows a longer explanation in a popover (progressive
-    disclosure: one line on the page, the rest on demand)."""
-    button = Gtk.MenuButton(valign=Gtk.Align.CENTER, tooltip_text="More about this")
-    button.add(Gtk.Label(label="?"))
-    button.get_style_context().add_class("kc9k-help")
-    popover = Gtk.Popover()
-    label = Gtk.Label(label=text, wrap=True, max_width_chars=56, xalign=0, margin=14, selectable=True)
-    popover.add(label)
-    label.show()
-    button.set_popover(popover)
+    """Was a ? with a longer explanation: none now (owner 2026-12-15)."""
+    button = gone()
     button.kc9k_text = text  # for tests
     return button
 
@@ -539,7 +561,8 @@ def pill(text, kind="off"):
 
 
 def page_header(box, title, subtitle="", help=None):
-    """A page's title and its one-line subtitle (R-GUI-3)."""
+    """A page's title (R-GUI-3); subtitle and help are no longer shown
+    (owner 2026-12-15: no explaining texts)."""
     head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     top = Gtk.Box(spacing=8)
     label = Gtk.Label(label=title, xalign=0)
@@ -548,10 +571,6 @@ def page_header(box, title, subtitle="", help=None):
     if help:
         top.pack_start(help_button(help), False, False, 0)
     head.pack_start(top, False, False, 0)
-    if subtitle:
-        sub = Gtk.Label(label=subtitle, xalign=0, wrap=True)
-        sub.get_style_context().add_class("kc9k-page-subtitle")
-        head.pack_start(sub, False, False, 0)
     box.pack_start(head, False, False, 0)
     return head
 

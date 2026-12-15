@@ -21,15 +21,16 @@ var quotaCmd = &cobra.Command{
 	Long: `Give a block an allowance: time it may be used per period (a day unless
 --per week, month, rolling for the last 24 hours, or window for each opening
 of a block window), refilled at midnight or at --refill HH:MM. 'allowance
-start' opens a session that lifts the block until it ends or the time runs
+start' opens a session (needed with --sessions) that lifts the block until it ends or the time runs
 out. Time in a session is spent only while the block is in use: one of its
 apps is in front, or one of its websites is in the focused tab (not while
 you are idle) or plays sound or video, even muted (address and title lists;
 page text lists don't count). While a session has websites, browsers
 without the extension are closed; without a supported browser the extension
 can't see tabs, so a session with websites spends all its time. Unused time
-is not saved. A lock, an open block window or a Pomodoro work period closes
-a session.
+is not saved. Without a session limit the block is lifted by itself while
+time is left, locked or in a block window too; a Pomodoro work period
+closes a session.
 
 Setting an allowance switches the block on. An allowance protects nothing by
 itself (R-LOCK-1): while the block is unlocked, every change applies at
@@ -220,13 +221,6 @@ var quotaStartCmd = &cobra.Command{
 		}
 		if s.Remaining() == 0 {
 			return fmt.Errorf("the allowance of '%s' is spent for this period", name)
-		}
-		hold, err := blockHold(database, name, now)
-		if err != nil {
-			return err
-		}
-		if hold.held() {
-			return fmt.Errorf("block '%s' is locked or in a scheduled window, so its allowance can't be used now", name)
 		}
 		if enforce.PomodoroWorking(database, name) {
 			return fmt.Errorf("block '%s' is in a Pomodoro work period; its allowance can be used in the break", name)

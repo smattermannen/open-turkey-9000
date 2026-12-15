@@ -214,7 +214,7 @@ required, tamper protection settings can't be turned off.
 | **Allow window** | Weekly time in the schedule of a block **enabled by default**: lifts it. |
 | **Break** | Lifts an enabled block for a while. One per continuous block, or one per block window. |
 | **Pomodoro** | Work (enabled) and rest (lifted) alternate, work first; optional long rest every N rounds. |
-| **Allowance** | N minutes of use per period (rolling 24 h, window, day, week, month; refill time), then enabled. |
+| **Allowance** | N minutes of use per period (rolling 24 h, window, day, week, month; refill time), then enabled. Without a session limit it lifts the block by itself while time is left, locked or in a block window too; with one, each session is opened by hand. *(By claude, owner 2026-12-15)* |
 | **Reward** | Rest time earned by working (blocked, computer in use); saved up to one break, or accumulates until the window/day/week/month ends, or each part kept for a user-picked time (no upper limit on time or amount). |
 | **Text break** | Preset break after typing a challenge; block stays locked. |
 | **Delay break** | Preset break after a countdown; block stays locked. |
@@ -370,19 +370,29 @@ GUI and CLI offer the same functions. Users work in the GUI.
   - Names: blocks, modes and schedules each have their own; a block and a
     mode may share one.
 - **4.3 Block editor**:
-  - Add: type, Enter; focus stays. Remove: button or Delete/Backspace;
+  - Add: type, Enter; focus stays. One line is one entry (`true name`
+    stays whole); a line is split at spaces only when every part is a
+    site, address or pattern. *(By claude, owner 2026-12-15)* Remove: button or Delete/Backspace;
     selection moves to next. Multi-select: Ctrl/Shift-click, Select all,
     Ctrl+A. Edit: double-click moves entry to text box (remove + add).
     Find: Ctrl+F.
-  - Block menu: Start, Stop, Unlock, **Automation** (§4.5; greyed out in a
-    mode: "Automated by *mode*"). Apply at once.
+  - Block menu: Start, Stop, Unlock, Extend timer, **Automation** (§4.5;
+    not shown in a mode), **Breaks & allowance**, **Bypass prevention**
+    (each opens its own view, not a tab; tabs are Websites and Apps).
+    Apply at once. A button shows only when it can be used: Stop once
+    started, Unlock with a lock, Extend timer with a timer lock. *(By
+    claude, owner 2026-12-15)*
   - Save edits/Cancel: an opened block is always a draft; nothing applies
     until *Save edits*, on every tab, Breaks & allowance and Bypass
     prevention too (the last setting of each kind kept, shown as not saved,
     applied through the same checks as when set directly). Locked block:
     Save edits refuses weakening changes and names them. Things done
     rather than set (taking a break, opening/ending an allowance session),
-    like the block menu, apply at once. *(By Opus)*
+    like the block menu, apply at once. *(By Opus)* One *Save edits* at
+    the top saves everything: no other Save button in a block (numbers,
+    thresholds, allowance, Pomodoro, reward, breaks, a changed phrase);
+    typed fields keep what was typed until then. Allowance, Pomodoro and
+    reward each have an on/off switch. *(By claude, owner 2026-12-15)*
   - Import *From KC9K* (other blocks' lists/phrase sets, presets; several)
     or *From file* (`.txt`); also *Whole internet* and *All searches
     containing…*. Export list/phrase set to `.txt`.
@@ -397,12 +407,14 @@ GUI and CLI offer the same functions. Users work in the GUI.
   - Phrase sets: create (unnamed gets a name), rename, delete, scope,
     actions, threshold, test mode. Phrase editor inside the set's card (not
     a pop-up): any number of word sets, each necessary/optional, phrase
-    length; double-click a phrase to load it; saving a loaded phrase
-    changes it (never adds a copy).
+    length; double-click a phrase to load it; a new phrase is added with
+    *Add phrase*; a changed loaded phrase is saved with *Save edits* and
+    changes it (never adds a copy). *(By claude, owner 2026-12-15)*
   - Apps: program, folder, title entry; their actions. The block's own
     ladder.
   - Social media settings: a collapsible section after the blacklists,
-    above the exceptions.
+    above the exceptions; *Apply all* turns every one on. *(By claude,
+    owner 2026-12-15)*
   - *Save as preset*: on a block, on its lists (asks *Blacklists*,
     *Exceptions* or *Both*, and *Include actions?*), on a phrase set, on its
     automation.
@@ -490,9 +502,12 @@ GUI and CLI offer the same functions. Users work in the GUI.
       anything is locked, a background tab is blocked when switched to,
       and frames are left alone (hosts and firewall still block whole
       domains; see §6 2026-11-21 policies).
-  - Browsers: supported browsers found, extension status, one-click install.
-  - **Browser settings**, each lockable: SafeSearch on Google, Bing,
-    DuckDuckGo, YouTube (Restricted Mode), each its own setting;
+  - **Supported browsers**: their names and the extension's status;
+    nothing is installed from KC9K ("not an app store"). *(By claude,
+    owner 2026-12-15)*
+  - **Browser settings**, each lockable: **SafeSearch**, one setting that
+    forces it on Google, Bing, DuckDuckGo and YouTube (Restricted Mode)
+    *(By claude, owner 2026-12-15; each engine keeps its own lock)*;
     *force-search* (Google only, others blocked, browser search box uses
     Google); *web-only* (Google web results only: no images, shopping, AI
     answers); block developer tools; no private windows. While SafeSearch
@@ -508,7 +523,12 @@ GUI and CLI offer the same functions. Users work in the GUI.
     so references stay):
     - automation clips (one set for all days): backlight %, software
       brightness %, colour temperature K; add/move/remove points, bend the
-      curve between them; presets;
+      curve between them; presets; handled as an FL Studio automation
+      clip: right-click adds a point and drags it while held, right-click
+      a point for Delete and its curve to the next point (single curve,
+      double curve, hold, stairs), Alt+click deletes, Alt drags without
+      snapping, right-click a bend handle straightens it *(By claude,
+      owner 2026-12-15)*;
     - wallpapers: picture plus times on a video-editor-like timeline (drag
       a bar to move, an end to resize); no fixed periods; *Override modes*
       = a mode's *Override circadian rhythm wallpapers* the other way round
@@ -674,7 +694,7 @@ Command/flag names follow the glossary; old names stay as aliases for a while.
 **GUI**
 - **R-GUI-1** Every duration field takes days, hours and minutes (or typed text such as `2d 4h`, `300m`); never minutes only. A value outside the allowed range is never changed silently: the field says why and keeps what was typed.
 - **R-GUI-2** Every timer lock is set either for a duration (R-GUI-1) or until a date and time picked on a calendar.
-- **R-GUI-3** Beautiful, intelligent, intuitive; GNOME Human Interface Guidelines and the usual usability heuristics: tasks first (overview shows what is on, until when, how locked; common tasks one or two clicks away); one primary action per view; advanced options behind *More options*; plain glossary words, short sentences; lock state shown wherever a locked thing appears; unusable controls disabled with the reason; input checked where typed; one widget per concept everywhere; everything reachable by keyboard (Enter presses a dialog's OK); the window never freezes while a command runs. The Android app has the same pages and behaviour; tapping never moves the view back to the top.
+- **R-GUI-3** Beautiful, intelligent, intuitive; GNOME Human Interface Guidelines and the usual usability heuristics: tasks first (overview shows what is on, until when, how locked; common tasks one or two clicks away); one primary action per view; plain glossary words, short sentences, no explaining texts or help buttons *(By claude, owner 2026-12-15)*; lock state shown wherever a locked thing appears; a button that can't be used is not shown, never greyed out *(By claude, owner 2026-12-15)*; input checked where typed; one widget per concept everywhere; everything reachable by keyboard (Enter presses a dialog's OK); the window never freezes while a command runs. The Android app has the same pages and behaviour; tapping never moves the view back to the top.
 
 **Browsing**
 - **R-PAGE-1** No flashing: a page that a list or phrase set will block, replace or give a look action never shows its content without it, also when moving within a site. Content stays hidden until judged, at most 3 s (then shown and judged as usual).
@@ -719,6 +739,7 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-17 *(By Opus, to confirm with owner)*: Place unknown (R-MODE-5): at once at boot and after waking, else after a minute without networks; the wallpaper default also replaces circadian rhythm's picture when a places-switched mode would override it; a mode by time alone still shows; with a picture or circadian rhythm as default it also goes on before sleep; the default's own picture is kept when another default is chosen.
 - 2026-11-18: Clock check may ask internet time (§4.10). SafeSearch lockable per engine (§4.10). When Linux is finished, the owner's brothers test it.
 - 2026-11-20: Lock stacking, no exceptions; re-lock optional, restores the whole configuration (§3.4, §4.6). Project presets optional, backup always (§3.13).
+- 2026-12-15 (recorded By claude): Allowance lifts locked blocks by itself (§3.6); hidden, not greyed, buttons and no explaining texts (R-GUI-3); one *Save edits* (§4.3); Breaks & allowance and Bypass prevention beside Automation (§4.3); Supported browsers without install, one SafeSearch (§4.10); FL Studio clip (§4.10); every lock shown at once in the lock dialog, no *More locks* (§4.6).
 - 2026-11-20 (By Opus): Text lock challenge read by the command itself (§4.6).
 - 2026-11-21 (By Opus): Draft tabs (§4.3); `file://` blocking (§4.10); firmware lock (§4.10); tamper protection defaults (§4.10); setting locks stack (§4.6); freeze extension (§4.8); guided setup (§4.10); SafeSearch on other engines (§4.10).
 - 2026-11-21: Android app planned (§8); the built Nokia mode becomes an ordinary block (All apps; phone and SMS apps as app exceptions) automated by a Home place, monk mode for the network.
@@ -891,8 +912,9 @@ same unless said here.
 - Blocks: modes above blocks; two-line card (name and switch; then
   *Continuous/Automated block*, breaks, lock state, each opening its
   part). Into a mode by long-press and drag, or *Move to mode…*.
-- Block editor: tabs Websites · Apps · Breaks & allowance · Bypass
-  prevention; *Save edits* bar shows once something changed. Lists full
+- Block editor: tabs Websites · Apps; Breaks & allowance and Bypass
+  prevention from the block's buttons (§4.3); *Save edits* bar shows once
+  something changed. Lists full
   screen, add field on top; long-press selects several.
 - Automation: calendar-like week view (long-press and drag adds a window,
   tap edits) and a list of windows for exact times.

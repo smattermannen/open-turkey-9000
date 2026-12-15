@@ -67,6 +67,11 @@ def settle():
     win.show_block()
 
 
+def save():
+    """Save edits: a change to a loaded phrase waits for it (owner 2026-12-15)."""
+    win.finish_draft("save"); settle()
+
+
 def phrases():
     return [p["text"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"]]
 
@@ -95,40 +100,41 @@ check(phrases() == ["[eat, nice] [hello, grandpa]", "[red] [car]", "[old] [row]"
 # 1. Change a phrase twice in a row: always one phrase, the editor follows.
 c = card(); c.edit_phrase("[eat, nice] [hello, grandpa]")
 fill([("eat, tasty", True), ("hello, grandpa", True)])
-c.commit_phrase(); settle()
+check(not c.save_phrase.get_visible() and win.has_edits(), "a change to a loaded phrase waits for Save edits")
+save()
 check(phrases().count("[eat, tasty] [hello, grandpa]") == 1 and "[eat, nice] [hello, grandpa]" not in phrases(),
       "first change replaced it: %s" % phrases())
 c = card()
-check(c.save_phrase.get_label() == "Save changes" and c.editing and c.editing["text"] == "[eat, tasty] [hello, grandpa]",
-      "still editing the new phrase: %s / %s" % (c.save_phrase.get_label(), c.editing and c.editing["text"]))
+check(not c.save_phrase.get_visible() and c.editing and c.editing["text"] == "[eat, tasty] [hello, grandpa]",
+      "still editing the new phrase: %s" % (c.editing and c.editing["text"]))
 fill([("eat, tasty", True), ("hello, grandpa, grandma", True)])
-c.commit_phrase(); settle()
+save()
 check(len(phrases()) == 3 and "[eat, tasty] [hello, grandpa, grandma]" in phrases(), "second change, no copy: %s" % phrases())
 
 # 2. Only letter case: nothing to save, nothing lost.
 c = card(); c.edit_phrase("[red] [car]")
 fill([("RED", True), ("Car", True)])
-check(not c.save_phrase.get_sensitive(), "a case-only change can't be saved")
-c.commit_phrase(); settle()
+check(not win.has_edits(), "a case-only change is no edit")
+save()
 check("[red] [car]" in phrases(), "the phrase is still there: %s" % phrases())
 
 # 3. The old row with a written-out default length: changed, not doubled,
 # no "has no such phrase".
 c = card(); c.edit_phrase("[old] [row]")
 fill([("old", True), ("rows", True)])
-c.commit_phrase(); settle()
+save()
 check("[old] [rows]" in phrases() and "[old] [row]" not in phrases(), "old row changed: %s" % phrases())
 check(not msgs, "no error: %s" % msgs)
 
 # 4. A new phrase equal to one there: Add is off.
 c = card(); c.edit_phrase(None)
 fill([("Red", True), ("car", True)])
-check(not c.save_phrase.get_sensitive(), "a phrase the set has can't be added again")
+check(not c.save_phrase.get_visible(), "a phrase the set has can't be added again")
 # And a new one: added, and it stays loaded for more changes.
 fill([("blue", True), ("car", True)])
 c.commit_phrase(); settle()
 check("[blue] [car]" in phrases() and card().editing and card().editing["text"] == "[blue] [car]"
-      and card().save_phrase.get_label() == "Save changes",
+      and not card().save_phrase.get_visible(),
       "added, then loaded: %s" % (card().editing and card().editing["text"]))
 
 # 5. A refresh while typing keeps the card, the loaded phrase and the text.
@@ -142,7 +148,7 @@ check(card() is before and card().editor.get_text() == "[blue, green] [car]" and
 r = cli("phrase-set", "rename", "b", "P", "Grandpa words"); check(r.returncode == 0, "renamed: " + r.stderr)
 settle()
 check(card() is before and card().editor.get_text() == "[blue, green] [car]", "rename mid-edit keeps the edit")
-card().commit_phrase(); settle()
+save()
 check("[blue, green] [car]" in phrases() and "[blue] [car]" not in phrases(), "saved after the rename: %s" % phrases())
 
 # 6. Unicode terms, and a bridge.
@@ -166,10 +172,10 @@ msgs.clear()
 # 7. Word sets: never fewer than two; up to 100; the length follows.
 c = card(); c.edit_phrase(None)
 ed = c.editor
-check(all(not r.remove.get_sensitive() for r in ed.rows.get_children()), "two word sets can't be removed")
+check(all(not r.remove.get_visible() for r in ed.rows.get_children()), "two word sets can't be removed")
 for _ in range(98):
     ed.add_row()
-check(len(ed.rows.get_children()) == 100 and not ed.add_set.get_sensitive(), "at most 100 word sets")
+check(len(ed.rows.get_children()) == 100 and not ed.add_set.get_visible(), "at most 100 word sets")
 fill([("a", True), ("b", True), ("c", False)])
 check(ed.length.get_value_as_int() == 2 and ed.get_text() == "[a] [b] [c]?", "length follows the necessary sets")
 ed.rows.get_children()[2].check.set_active(True)
@@ -184,13 +190,12 @@ settle()
 msgs.clear()
 c = card(); c.edit_phrase("[red] [car]")
 fill([("red", True), ("truck", True)])
-c.commit_phrase(); settle()
+save()
 check("[red] [car]" in phrases() and "[red] [truck]" not in phrases(), "locked: refused whole: %s" % phrases())
 check(msgs and "locked" in msgs[-1], "locked: the refusal is shown: %s" % msgs[-1:])
-check(card().editing and card().editing["text"] == "[red] [car]" and card().editor.get_text() == "[red] [truck]",
-      "locked: the edit stays in the editor")
+check(card().editor.get_text() == "[red] [truck]", "locked: the edit stays in the editor")
 fill([("red", True), ("car, truck", True)])
-card().commit_phrase(); settle()
+save()
 check("[red] [car, truck]" in phrases() and "[red] [car]" not in phrases(), "locked: adding terms is free: %s" % phrases())
 
 # 9. Export and import: the same phrases come back.

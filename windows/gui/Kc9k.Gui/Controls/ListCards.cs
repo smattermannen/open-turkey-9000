@@ -50,7 +50,6 @@ public abstract partial class ActionCard : UserControl
         foreach (var (key, title) in scopes)
         {
             var check = new CheckBox { Content = title, MinWidth = 0 }.Named($"{title}: where {(Kind == "list" ? "the list" : "the phrase set")} looks", $"{id}_Where_{key}");
-            if (key == "ads") check.Tip("The ad networks a page loads: entries are ad network domains or adult, crypto, dating, gambling");
             check.Click += (_, _) => { if (!Filling) _ = Window.Controller.Run(Command("scope", key, check.IsChecked == true ? "on" : "off")); };
             PlaceChecks[key] = check;
             places.Children.Add(check);
@@ -212,6 +211,18 @@ public abstract partial class ActionCard : UserControl
         foreach (var command in commands)
             if (!await Window.Controller.Run(command)) return;
     }
+
+    /// <summary>§4.3 (owner 2026-12-15): changed numbers wait for the
+    /// block's Save edits.</summary>
+    protected BlockView Edits => Window.Blocks.Block;
+    protected string NumbersKey => "numbers:" + Id;
+    protected abstract List<List<string>> NumbersArgs();
+
+    protected void NumbersEdited()
+    {
+        if (Filling) return;
+        Edits.FormEdit(NumbersKey, NumbersArgs().Count > 0 ? () => Task.FromResult<List<List<string>>?>(NumbersArgs()) : null);
+    }
 }
 
 /// <summary>One website list (blacklist or exceptions).</summary>
@@ -234,11 +245,10 @@ public sealed partial class ListCard : ActionCard
         : base(window, block, "List_" + list.Name.Replace(' ', '_'), list.IsExceptions)
     {
         data = list;
-        thresholds = Ui.Column(6, Ui.Dim("What a page's text needs for each action: different words, and how many times they occur in all (both must be met). Rate: the share of a page's words (pages of 200 words or more); 0 for none."));
+        thresholds = Ui.Column(6);
         numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         for (var i = 0; i < 3; i++) numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         thresholds.Children.Add(numbers);
-        thresholds.Children.Add(Ui.Button("Save numbers", () => _ = SaveNumbers(), Id + "_SaveNumbers"));
         if (!list.IsExceptions) Body.Children.Add(thresholds);
         entries = new EditableList("", "reddit.com  *casino*  nsfw",
             values => Window.Controller.Run(CliArgs.Typed(Command("add"), values)),
@@ -277,7 +287,7 @@ public sealed partial class ListCard : ActionCard
     {
         var actions = data.Actions.Where(a => Tables.SiteActions.Any(s => s.Key == a.Action)).ToList();
         var key = string.Join("|", actions.Select(a => $"{a.Action}:{a.Distinct}:{a.Hits}:{a.Rate}"));
-        if ((string?)numbers.Tag == key) return;
+        if ((string?)numbers.Tag == key || Edits.IsPending(NumbersKey)) return;
         numbers.Tag = key;
         numbers.Children.Clear();
         numbers.RowDefinitions.Clear();
@@ -302,6 +312,7 @@ public sealed partial class ListCard : ActionCard
             {
                 var b = new NumberBox { Value = value, Minimum = min, Maximum = max, SmallChange = step, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 110 };
                 b.Named($"{title}: {what}", $"{Id}_{what}_{a.Action}");
+                b.ValueChanged += (_, _) => NumbersEdited();
                 Grid.SetRow(b, row);
                 Grid.SetColumn(b, col);
                 numbers.Children.Add(b);
@@ -313,7 +324,7 @@ public sealed partial class ListCard : ActionCard
         }
     }
 
-    async Task SaveNumbers()
+    protected override List<List<string>> NumbersArgs()
     {
         var current = data.Actions.ToDictionary(a => a.Action);
         var changes = new List<List<string>>();
@@ -328,7 +339,7 @@ public sealed partial class ListCard : ActionCard
             if (tenths != a.Rate)
                 changes.Add(Command("rate", name, tenths > 0 ? (tenths / 10.0).ToString("0.#", CultureInfo.InvariantCulture) : "off"));
         }
-        await RunAll(changes);
+        return changes;
     }
 }
 
@@ -360,8 +371,7 @@ public sealed partial class PhraseSetCard : ActionCard
         data = set;
         numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        thresholds = Ui.Column(6, Ui.Dim("Threshold: how many different phrases each action needs."), numbers,
-            Ui.Button("Save thresholds", () => _ = SaveNumbers(), Id + "_SaveNumbers"));
+        thresholds = Ui.Column(6, numbers);
         Body.Children.Add(thresholds);
         entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), value)),
             () => ImportInto(),
@@ -370,13 +380,12 @@ public sealed partial class PhraseSetCard : ActionCard
             sizeKey: "phrase set", id: Id + "_Phrases", showTitle: false);
         entries.Activated += text => _ = EditPhrase(text);
         Body.Children.Add(entries);
-        Body.Children.Add(Ui.Note("Double-click a phrase (or press Enter on it) to load it into the editor below."));
         Body.Children.Add(editorTitle);
         editor = new PhraseEditor(Id);
         editor.Changed += EditorChanged;
         Body.Children.Add(editor);
         save = Ui.Button("Add phrase", () => _ = Commit(), Id + "_Save", accent: true);
-        cancel = Ui.Button("Cancel", () => _ = EditPhrase(null), Id + "_Cancel").Tip("Stop editing; the saved phrases stay as they are");
+        cancel = Ui.Button("New phrase", () => _ = EditPhrase(null), Id + "_Cancel");
         deleteButton = Ui.Button("Delete phrase", () => _ = RemoveLoaded(), Id + "_DeletePhrase");
         Body.Children.Add(Ui.Row(6, save, cancel, deleteButton));
         Update(set);
@@ -433,7 +442,7 @@ public sealed partial class PhraseSetCard : ActionCard
     {
         var actions = data.Actions.Where(a => Tables.SiteActions.Any(s => s.Key == a.Action)).ToList();
         var key = string.Join("|", actions.Select(a => $"{a.Action}:{a.Distinct}"));
-        if ((string?)numbers.Tag == key) return;
+        if ((string?)numbers.Tag == key || Edits.IsPending(NumbersKey)) return;
         numbers.Tag = key;
         numbers.Children.Clear();
         numbers.RowDefinitions.Clear();
@@ -449,6 +458,7 @@ public sealed partial class PhraseSetCard : ActionCard
             numbers.Children.Add(label);
             var b = new NumberBox { Value = Math.Max(a.Distinct, 1), Minimum = 1, Maximum = 1000, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 110 };
             b.Named($"{title}: different phrases", $"{Id}_Different_{a.Action}");
+            b.ValueChanged += (_, _) => NumbersEdited();
             Grid.SetRow(b, row);
             Grid.SetColumn(b, 1);
             numbers.Children.Add(b);
@@ -458,17 +468,15 @@ public sealed partial class PhraseSetCard : ActionCard
         thresholds.Visibility = actions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    async Task SaveNumbers()
+    protected override List<List<string>> NumbersArgs()
     {
         var current = data.Actions.ToDictionary(a => a.Action);
-        await RunAll(spins.Where(s => current.ContainsKey(s.Key) && !double.IsNaN(s.Value.Value) && (int)s.Value.Value != Math.Max(current[s.Key].Distinct, 1))
-            .Select(s => Command("threshold", s.Key, ((int)s.Value.Value).ToString(CultureInfo.InvariantCulture))));
+        return [.. spins.Where(s => current.ContainsKey(s.Key) && !double.IsNaN(s.Value.Value) && (int)s.Value.Value != Math.Max(current[s.Key].Distinct, 1))
+            .Select(s => Command("threshold", s.Key, ((int)s.Value.Value).ToString(CultureInfo.InvariantCulture)))];
     }
 
     /// <summary>Whether the editor holds work that isn't saved.</summary>
-    bool Unsaved() => editing is not null
-        ? !string.Equals(editor.Text, editing.Text, StringComparison.OrdinalIgnoreCase)
-        : editor.WordSets().Any(s => s.Terms.Count > 0);
+    bool Unsaved() => editing is null && editor.WordSets().Any(s => s.Terms.Count > 0);
 
     /// <summary>Loads a phrase into the editor to change it, or empties it for
     /// a new one (null). Unsaved work is dropped only after asking.</summary>
@@ -488,17 +496,25 @@ public sealed partial class PhraseSetCard : ActionCard
     void ShowMode()
     {
         editorTitle.Text = editing is not null ? "Change phrase" : "New phrase";
-        save.Content = editing is not null ? "Save changes" : "Add phrase";
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(save, (string)save.Content);
-        deleteButton.Visibility = editing is not null ? Visibility.Visible : Visibility.Collapsed;
+        deleteButton.Visibility = cancel.Visibility = editing is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void EditorChanged(string text)
     {
         var same = editing is not null && PhraseText.Key(text) == PhraseText.Key(editing.Text);
         var known = editing is null && data.Phrases.Any(p => PhraseText.Key(p.Text) == PhraseText.Key(text));
-        save.IsEnabled = text.Length > 0 && !same && !known && !saving;
-        ToolTipService.SetToolTip(save, known ? "The set has this phrase already." : null);
+        // Owner 2026-12-15: a new phrase is added with Add phrase; a change
+        // to a loaded one waits for the block's Save edits.
+        save.Visibility = editing is null && text.Length > 0 && !known && !saving ? Visibility.Visible : Visibility.Collapsed;
+        if (editing is null || Filling) return;
+        var old = editing.Text;
+        var key = $"phrase:{Id}:{PhraseText.Key(old)}";
+        if (same || text.Length == 0) Edits.FormEdit(key, null);
+        else
+        {
+            savedAs = PhraseText.Key(text);
+            Edits.FormEdit(key, () => Task.FromResult<List<List<string>>?>([CliArgs.Typed(Command("change"), old, text)]));
+        }
     }
 
     /// <summary>Adds the editor's phrase, or changes the loaded one in one step
@@ -507,11 +523,11 @@ public sealed partial class PhraseSetCard : ActionCard
     {
         var text = editor.Text;
         var old = editing;
-        if (text.Length == 0 || saving || (old is not null && PhraseText.Key(text) == PhraseText.Key(old.Text))) return;
+        if (text.Length == 0 || saving || old is not null) return;
         saving = true;
-        save.IsEnabled = false;
+        save.Visibility = Visibility.Collapsed;
         savedAs = PhraseText.Key(text);
-        var ok = old is null ? await Window.Controller.Run(CliArgs.Typed(Command("add"), text)) : await Window.Controller.Run(CliArgs.Typed(Command("change"), old.Text, text));
+        var ok = await Window.Controller.Run(CliArgs.Typed(Command("add"), text));
         // The command and its state read are done: Save works again even if
         // the state showed nothing new (savedAs still follows the phrase).
         saving = false;
@@ -586,7 +602,7 @@ public sealed partial class PhraseEditor : StackPanel
     {
         this.id = id;
         Spacing = 8;
-        Children.Add(Ui.Dim("A page counts when it has one term of each necessary word set, directly after each other in any order, in one sentence (no punctuation between). Separate a set's terms with commas; * matches inside a word (porn*). A term ending in - (big-) and one starting with - (-gorilla) in another set make a bridge: up to 20 words may stand between them. Any word set may be necessary or optional; the phrase length (at least 2) says how many terms a match needs."));
+        Children.Add(Ui.Gone());
         Children.Add(rows);
         addSet = Ui.Button("Add word set", () => AddRow([], true), id + "_AddSet", glyph: Glyphs.Add);
         Children.Add(addSet);
@@ -677,7 +693,7 @@ public sealed partial class PhraseEditor : StackPanel
         if (loading) return;
         var count = rows.Children.Count;
         foreach (var r in rows.Children)
-            if (r is Grid { Tag: (TextBox, CheckBox, Button remove) }) remove.IsEnabled = count > 2;
+            if (r is Grid { Tag: (TextBox, CheckBox, Button remove) }) remove.Visibility = Ui.Shown(count > 2);
         // The length follows the necessary word sets until it is set apart.
         int low = Math.Max(Necessary(), 2), high = Math.Max(count, 2);
         var follow = double.IsNaN(length.Value) || (int)length.Value == lastNecessary;
@@ -686,7 +702,7 @@ public sealed partial class PhraseEditor : StackPanel
         length.Maximum = high;
         if (follow || length.Value < low) length.Value = low;
         if (length.Value > high) length.Value = high;
-        addSet.IsEnabled = count < MaxWordSets;
+        addSet.Visibility = Ui.Shown(count < MaxWordSets);
         var text = Text;
         preview.Text = text.Length > 0 ? $"Phrase: {text}" : WordSets().Count < 2 ? "A phrase needs at least two word sets." : "Every word set needs at least one term.";
         Changed?.Invoke(text);

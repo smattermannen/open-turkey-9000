@@ -46,15 +46,15 @@ public sealed class CircadianPage : IPage
         preset.SelectionChanged += (_, _) => presetDetail.Text = view?.Presets.FirstOrDefault(p => p.Name == Key(preset))?.Detail ?? "";
         var clipsSection = Ui.Section("Automation clips",
             "Each clip is a curve over 24 hours. Right-click adds a point (on a point: removes it). Drag a point to move it (Shift: to the minute), drag the small handle on the curve to bend it, double-click a point to type exact values; Points… does the same from the keyboard. While you drag a point, the screen shows its value.",
-            Ui.Dim("A curve over 24 hours for each level; right-click adds a point."),
+            Ui.Gone(),
             Ui.Wrap(8, Ui.Text("Start from a preset:"), preset, Ui.Button("Use it", () => _ = UsePreset(), "CircadianUsePreset")), presetDetail, clips);
 
         wallpapers = new WallpaperEditor(window, () => ["circadian", "wallpaper"], "Circadian");
         overrideModes = Ui.Switch("Override modes", false, on => { if (!filling) _ = C.Run(["wallpaper", "priority", on ? "circadian" : "modes"], then: _ => Read()); }, "OverrideModes");
         var wallpaperSection = Ui.Section("Wallpapers",
             "Drag a bar to move it, or an end to change when it starts or stops (Shift: to the minute). Where times overlap, the one that started last shows. A wallpaper you pick yourself stays until the next one starts. Modes have wallpapers too: while one is enabled its wallpaper shows, unless Override modes is on (the same setting as a mode's Override circadian rhythm wallpapers, the other way round). What shows when neither has one is the wallpaper default, in Settings.",
-            Ui.Dim("Each picture is the wallpaper between its two times."), wallpapers,
-            Ui.SettingRow("Override modes", "Its wallpapers over a mode's.", overrideModes));
+            Ui.Gone(), wallpapers,
+            Ui.SettingRow("Override modes", "", overrideModes));
 
         dark = new RadioButtons().Named("Dark mode", "DarkMode");
         foreach (var (key, label) in new[] { ("system", "Use Windows' own setting (Killer Chicken leaves it alone)"), ("light", "Always light"), ("dark", "Always dark"), ("scheduled", "Light mode between the two times below") })
@@ -64,7 +64,7 @@ public sealed class CircadianPage : IPage
         lightFrom.Named("Light from", "LightFrom");
         lightTo = new ClockField(20 * 60, width: 80);
         lightTo.Named("Light until", "LightTo");
-        var darkSection = Ui.Section("Dark mode", Ui.Dim("The dark mode of Windows and its apps, like a phone's."), dark,
+        var darkSection = Ui.Section("Dark mode", Ui.Gone(), dark,
             Ui.Wrap(8, Ui.Text("Light between"), lightFrom, Ui.Text("and"), lightTo, Ui.Button("Set", () => _ = SetDarkTimes(), "DarkTimesSet")));
 
         darkPages = Ui.Switch("Show dark web pages while dark mode is on", false, on => { if (!filling) _ = C.Run(["circadian", "dark-pages", on ? "on" : "off"], then: _ => Read()); }, "DarkPages");

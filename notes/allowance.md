@@ -16,7 +16,12 @@
   Session with websites closes extension-less browsers.
 - Protects nothing by itself (R-LOCK-1, `held`): unlocked, every change at
   once; locked, only less time or fewer sessions; removing always free.
-- A lock, window or Pomodoro work period closes a session. Day follows the
+- Without a session limit (`--sessions 0`) `reconcileQuotas` opens the
+  session by itself while time is left and the block counts by use (an
+  app, or sites with an extension browser): it lifts the block, locked or
+  in a block window too (owner 2026-12-15, `TestAllowanceOpensByItself`).
+  With a limit, `allowance start` opens one (allowed while locked or in a
+  window). Only a Pomodoro work period closes a session. Day follows the
   system clock.
 
 ## Pomodoro

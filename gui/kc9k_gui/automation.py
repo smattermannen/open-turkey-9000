@@ -334,8 +334,8 @@ class PlaceRules(Gtk.Box):
             self.combo.append_text(n)
         if saved:
             self.combo.set_active(saved.index(chosen) if chosen in saved else 0)
-        self.combo.set_sensitive(bool(saved))
-        self.add_button.set_sensitive(bool(saved))
+        show_if(self.combo, bool(saved))
+        show_if(self.add_button, bool(saved))
 
 
 class AutomationEditor(Gtk.Box):
@@ -379,8 +379,7 @@ class AutomationEditor(Gtk.Box):
             self.pack_start(self.need_row, False, False, 0)
         self.calendar = WeekCalendar(self.create_window, self.edit_window, self.move_window)
         intro = Gtk.Box(spacing=6)
-        intro.pack_start(dim("Drag down a day to add a window; click one to change or remove it; drag it "
-                             "to move it."), False, False, 0)
+        intro.pack_start(gone(), False, False, 0)
         self.pack_start(intro, False, False, 0)
         self.pack_start(self.calendar, False, False, 0)
         presets = Gtk.Box(spacing=6)
@@ -398,7 +397,7 @@ class AutomationEditor(Gtk.Box):
             row.pack_start(Gtk.Label(label="Schedules:"), False, False, 0)
             row.pack_start(self.applied, False, False, 0)
             apply = Gtk.Button(label="Apply schedule…")
-            apply.set_tooltip_text("Evening, Weekend…: made on the Schedules page; changing it there changes this too")
+            apply.set_tooltip_text(None)
             apply.connect("clicked", self.apply_schedule)
             row.pack_start(apply, False, False, 0)
             self.pack_start(flow_row(row), False, False, 0)
@@ -497,7 +496,7 @@ class AutomationEditor(Gtk.Box):
             check = Gtk.CheckButton(label=DAY_NAMES[day].capitalize(), active=bool(w["days"] & bit))
             checks[bit] = check
             days_row.pack_start(check, False, False, 0)
-        box.pack_start(dim("Tick more days to copy the window to them."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         box.pack_start(days_row, False, False, 0)
         times = Gtk.Box(spacing=6)
         start = Gtk.Entry(text=clock_text(w["start"]), width_chars=5)

@@ -80,8 +80,8 @@ try:
     check(st.get("available") and not st.get("email"), f"signed out at first: {st}")
     check(win.account_signed_out.get_visible() and not win.account_logout.get_visible(),
           "email, Log in and Sign up shown; Log out hidden")
-    check(not win.sync_upload.get_sensitive() and not win.sync_download.get_sensitive(),
-          "Upload all and Download all greyed out while signed out")
+    check(not win.sync_upload.get_visible() and not win.sync_download.get_visible(),
+          "Upload all and Download all not shown while signed out")
 
     # Sign up on computer A: the password asked twice.
     win.account_email.set_text("me@example.org")
@@ -91,7 +91,7 @@ try:
     texts[:] = ["secret123", "secret123"]
     win.account_sign_in(new=True)
     check(pump(lambda: (win.account_state or {}).get("email") == "me@example.org"), "signed up and in")
-    check(not win.sync_download.get_sensitive(), "Download all greyed out: nothing uploaded yet")
+    check(not win.sync_download.get_visible(), "Download all not shown: nothing uploaded yet")
 
     for a in (["block", "create", "work"], ["block", "add", "work", "reddit.com"],
               ["start", "work", "--for", "2h", "--yes"]):
@@ -118,7 +118,7 @@ try:
     texts[:] = ["secret123"]
     win.account_sign_in(new=False)
     check(pump(lambda: (win.account_state or {}).get("email") == "me@example.org"), "logged in on B")
-    check(win.sync_download.get_sensitive(), "Download all usable once there is an upload")
+    check(win.sync_download.get_visible(), "Download all usable once there is an upload")
 
     confirms.clear()
     answers["confirm"] = False

@@ -111,6 +111,8 @@
 
 ## Social media (`db/social.go`, `cli/social.go`, `social.js`)
 
+- `kc9k social B NAME|all on|off` (`all`: every preset at once, owner
+  2026-12-15; off weakens, in the weakening audit).
 - `block_social`; `rules.social` → `KC9K_SOCIAL`. YouTube (no Shorts, home
   feed → Subscriptions, no recommendations, no comments);
   Instagram/Facebook/X (messages only, no Reels/Explore); Reddit (no

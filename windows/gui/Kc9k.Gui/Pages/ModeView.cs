@@ -37,7 +37,7 @@ public sealed class ModeView
         this.page = page;
         toggle = Ui.Switch("Mode on", false, on => { if (!filling && C.State?.FindMode(name) is { } m) _ = page.ToggleMode(m, on); }, "ModeViewSwitch");
         lockButton = Ui.Button("Lock…", () => _ = LockMode(), "ModeLock", glyph: Glyphs.Lock)
-            .Tip("Lock every block of the mode: it then can't be switched off or weakened until they are unlocked");
+            ;
         var menu = new MenuFlyout();
         void Item(string text, Func<Task> act)
         {
@@ -57,19 +57,19 @@ public sealed class ModeView
                 "They share the mode's automation below: changing it changes all of them, and a change that weakens one of them while it is locked is refused for all. Each keeps its own lists, apps, breaks and locks. Take out… takes one out again.", "its blocks")),
             blockCards, Ui.Wrap(6, Ui.Button("Add blocks…", () => _ = AddBlocks(), "ModeAddBlocks", glyph: Glyphs.Add), takeOutButton));
         monkBox = Ui.Card(Ui.Column(10,
-            Ui.Dim("Every website is blocked and the internet connection is cut. Switch it on like any mode: with windows or places below it runs in them by itself, without them until you switch it off. Started for a time it is locked: it can't be switched off until then. While its places decide, Wi-Fi stays on to see where you are; the firewall still cuts it."),
+            Ui.Gone(),
             Ui.Button("Run now, locked for a time…", () => _ = Actions.MonkMode(window), "MonkRunNow")));
         device = new Device(window);
         freezeSection = Ui.Column(10, freezeLocked, device.View);
         custom = new CustomEditor(window, id: "ModeCustom");
         custom.Changed += items => _ = SetCustom(items);
-        customSection = Ui.Section("When it becomes enabled", Ui.Dim("Open sites, files and folders, or run programs, each time the mode becomes enabled (also once at sign-in, when it is enabled then)."), custom);
+        customSection = Ui.Section("When it becomes enabled", Ui.Gone(), custom);
         // R-MODE-5: the mode's wallpapers, laid out as circadian rhythm's.
         wallpapers = new WallpaperEditor(window, () => ["mode", "wallpaper", name], "Mode");
         overrideCircadian = Ui.Switch("Override circadian rhythm wallpapers", false, on => { if (!filling) _ = C.Run(["wallpaper", "priority", on ? "modes" : "circadian"]); }, "OverrideCircadian");
         wallpaperSection = Ui.Section("Wallpapers",
             "Drag a bar to move it, or an end to change when it starts or stops (Shift: to the minute). Of several enabled modes, the one enabled last shows its wallpaper. Override circadian rhythm wallpapers is one setting for all modes, the same as Override modes on the circadian rhythm page the other way round. A mode switched by places shows its wallpaper once Killer Chicken knows where you are; until then the wallpaper default in Settings shows.",
-            Ui.Dim("While the mode is enabled, each picture is the wallpaper between its two times."), wallpapers,
+            Ui.Gone(), wallpapers,
             Ui.SettingRow("Override circadian rhythm wallpapers", "", overrideCircadian));
         modeEditor = new AutomationEditor(window, "mode");
         monkEditor = new AutomationEditor(window, "monk");
@@ -130,8 +130,8 @@ public sealed class ModeView
         }
         else
         {
-            lockButton.IsEnabled = m.Blocks.Count > 0;
-            takeOutButton.IsEnabled = m.Blocks.Count > 0;
+            Shown(lockButton, m.Blocks.Count > 0);
+            takeOutButton.Visibility = Ui.Shown(m.Blocks.Count > 0);
             status.Text = (m.RunLeft > 0 ? $"Run by a Mode action: locked for {Words.Seconds(m.RunLeft)} more. " : "") +
                           (m.Blocks.Count > 0 ? $"{m.On} of {Words.Plural(m.Blocks.Count, "block")} on" + (m.Locked > 0 ? $", {m.Locked} locked" : "") + "."
                               : "No blocks yet: drag blocks onto its card, or add them here.");

@@ -130,8 +130,7 @@ check("Schedule & places" not in tabs and win.automation_button.get_label() == "
 win.nav.emit("row-activated", win.nav_rows["blocks"]); settle()
 check(win.blocks_stack.get_visible_child_name() == "cards", "Blocks in the sidebar comes back to the list")
 cards()["work"][2]["Breaks: 10 min every hour"].clicked(); settle()
-check(win.block_tabs.get_tab_label_text(win.block_tabs.get_nth_page(win.block_tabs.get_current_page())) == "Breaks & allowance",
-      "the breaks open Breaks & allowance")
+check(win.blocks_stack.get_visible_child_name() == "breaks", "the breaks open Breaks & allowance")
 win.blocks_stack.set_visible_child_name("cards")
 cards()["plain"][2]["plain"].clicked(); settle()
 check(win.selected == "plain" and win.blocks_stack.get_visible_child_name() == "detail", "the name opens the block")

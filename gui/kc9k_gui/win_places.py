@@ -42,8 +42,7 @@ class _SchedulesPlacesPages:
             for sc in schedules:
                 self.schedule_cards.pack_start(self.schedule_card(sc), False, False, 0)
             if not schedules:
-                self.schedule_cards.pack_start(dim("No schedules yet. Make Evening, Weekend or Work hours "
-                                                   "once, then apply them to any block or mode."), False, False, 0)
+                self.schedule_cards.pack_start(gone(), False, False, 0)
             self.schedule_cards.show_all()
         chosen = next((sc for sc in schedules if sc["name"] == self.shown_schedule), None)
         self.schedule_editor_box.set_visible(chosen is not None)
@@ -130,8 +129,7 @@ class _SchedulesPlacesPages:
         for p in places:
             self.place_cards.pack_start(self.place_card(p), False, False, 0)
         if not places:
-            self.place_cards.pack_start(dim("No places yet. Save where the computer is now: home, the "
-                                            "library, work."), False, False, 0)
+            self.place_cards.pack_start(gone(), False, False, 0)
         self.place_cards.show_all()
 
     def place_card(self, p):

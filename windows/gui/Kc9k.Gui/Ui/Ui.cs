@@ -94,9 +94,7 @@ public static class Ui
     /// <summary>A titled group: the title (with a ? for the long text), then a card.</summary>
     public static StackPanel Section(string title, string? help, params UIElement[] children)
     {
-        var head = Wrap(6, Heading(title));
-        if (help is not null) head.Children.Add(HelpButton(help, title));
-        return Column(8, head, Card(children));
+        return Column(8, Wrap(6, Heading(title)), Card(children));
     }
 
     public static StackPanel Section(string title, params UIElement[] children) => Section(title, null, children);
@@ -109,23 +107,13 @@ public static class Ui
         return p;
     }
 
-    /// <summary>A small ? that shows a longer explanation (progressive disclosure).</summary>
-    public static Button HelpButton(string text, string about = "this")
-    {
-        var flyout = new Flyout
-        {
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, IsTextSelectionEnabled = true },
-        };
-        var b = new Button
-        {
-            Content = new FontIcon { Glyph = Glyphs.Help, FontSize = 12 },
-            Padding = new Thickness(6, 4, 6, 4),
-            VerticalAlignment = VerticalAlignment.Center,
-            Flyout = flyout,
-        };
-        b.Named($"More about {about}").Tip("More about this");
-        return b;
-    }
+    /// <summary>Kept for callers: the app shows no explanations.</summary>
+    public static Button HelpButton(string text, string about = "this") => new() { Visibility = Visibility.Collapsed };
+
+    public static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Nothing shown: the app has no explaining texts.</summary>
+    public static TextBlock Gone() => new() { Visibility = Visibility.Collapsed };
 
     /// <summary>A page's title and its one-line subtitle.</summary>
     public static StackPanel PageHeader(string title, string subtitle = "", string? help = null)
@@ -133,10 +121,7 @@ public static class Ui
         var titleText = Text(title, "Kc9kPageTitle").Id("PageTitle");
         AutomationProperties.SetHeadingLevel(titleText, AutomationHeadingLevel.Level1);
         var top = Wrap(8, titleText);
-        if (help is not null) top.Children.Add(HelpButton(help, title));
-        var p = Column(2, top);
-        if (subtitle.Length > 0) p.Children.Add(Dim(subtitle));
-        return p;
+        return Column(2, top);
     }
 
     /// <summary>A status pill: on, locked, lifted, off or warn.</summary>
@@ -196,7 +181,6 @@ public static class Ui
     public static SidePanel SettingRow(string title, string detail, UIElement control, UIElement? under = null)
     {
         var texts = Column(2, Text(title));
-        if (detail.Length > 0) texts.Children.Add(Note(detail));
         if (under is not null) texts.Children.Add(under);
         return Side(texts, control);
     }

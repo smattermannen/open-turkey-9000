@@ -119,6 +119,23 @@ public class CircadianTests
             Assert.True((1 - Clips.Shape(1 - 1e-6, t, true)) / 1e-6 < 7, "no corner at the end");
         }
     }
+    // The curve modes, as circadian.TestCurveModes (owner 2026-12-15: FL
+    // Studio's single curve, double curve, hold and stairs).
+    [Fact]
+    public void ClipsCurveModes()
+    {
+        List<ClipPoint> points =
+        [
+            new() { Minute = 360, Value = 20, Mode = "hold" },
+            new() { Minute = 720, Value = 80, Tension = 0.5, Mode = "stairs" },
+            new() { Minute = 1080, Value = 40, Mode = "double" },
+        ];
+        Assert.Equal("06:00=20.0@hold 12:00=80.0~0.50@stairs 18:00=40.0@double", Clips.Text(points));
+        Assert.Equal(20, Clips.Value(points, 11 * 60));
+        var (a, b) = (Clips.Value(points, 13 * 60)!.Value, Clips.Value(points, 13 * 60 + 10)!.Value);
+        Assert.True(a == b && a < 80 && a > 40, $"stairs are steps, not a line: {a}, {b}");
+        Assert.InRange(Clips.ModeShape("double", 0.5, 0.8, true), 0.49, 0.51);
+    }
 }
 
 public class SeriesTests

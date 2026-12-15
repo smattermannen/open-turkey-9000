@@ -59,7 +59,7 @@ def titles(page):
     return out
 
 settings = titles("settings")
-want = ["Preferences", "No weakening during active locks", "Tamper protection", "Browsers",
+want = ["Preferences", "No weakening during active locks", "Tamper protection", "Supported browsers",
         "Browser settings", "DNS", "Device protection", "Passwords",
         "Bypass prevention", "Project", "Behaviour settings"]
 check([t for t in settings if t in want] == want, "Settings groups in §4.10 order: " + ", ".join(settings))
@@ -76,33 +76,20 @@ r = cli("freeze", "apps", "remove", "libreoffice"); settle()
 
 check("Strict mode" not in device and "No-escape" not in device, "Device Blocks keeps only Frozen Chicken: " + ", ".join(device))
 check("Recording" in titles("stats"), "statistics recording on the Statistics page")
-check([n for n, *_ in gui.BROWSER_OPTIONS] == ["safesearch-google", "safesearch-bing", "safesearch-duckduckgo", "safesearch-youtube",
-                                               "force-search", "web-only", "block-devtools", "no-private"],
-      "browser settings in §4.10 order")
+check([n for n, *_ in gui.BROWSER_OPTIONS] == ["safesearch", "force-search", "web-only", "block-devtools", "no-private"],
+      "browser settings in §4.10 order, one SafeSearch for every engine")
 check("force-librewolf" not in win.browser_switches and "unsupported-browsers" not in win.browser_switches,
       "block unsupported browsers not among browser settings")
 check("unsupported-browsers" in win.setting_locks and "strict" in win.setting_locks,
       "lock lines for block unsupported browsers and strict mode")
 
-# Browsers list (§4.10): every supported browser, installed or not, Install
-# shown only where missing. Never clicked: it would install for real.
+# Supported browsers (§4.10, owner 2026-12-15): each by name, nothing to
+# install ("not an app store").
 ids = [b["id"] for b in win.state["browsers"]]
 check(ids == ["librewolf", "chrome", "chromium", "edge", "firefox"], "supported browsers listed: " + ", ".join(ids))
 for b in win.state["browsers"]:
-    status, install = win.browser_rows[b["id"]]
-    check(status.get_text().startswith("Installed" if b["installed"] or b.get("found") else "Not installed"),
-          f"{b['name']} status: {status.get_text()}")
-    check(install.get_visible() == (not b["installed"] and not b.get("waiting")),
-          f"{b['name']} Install button only when missing and ready")
-# 2.12: Edge and Firefox wait (the listing, Mozilla's signature).
-waits = {b["id"]: b.get("waiting") for b in win.state["browsers"]}
-check(waits.get("edge") == "chrome-web-store" and waits.get("firefox") in ("mozilla-signature", None),
-      f"Edge and Firefox wait: {waits}")
-# W60 (12): each line is the CLI's (gui-state's status; its wording is
-# TestGUIWordsBrowsersAndSettingLocks').
-for b in win.state["browsers"]:
-    check(win.browser_rows[b["id"]][0].get_text() == b["status"] and b["status"],
-          f"{b['name']} shows the CLI's line: {b['status']}")
+    check(win.browser_rows[b["id"]].get_text() == b["name"], f"{b['name']} listed by name")
+check(all(isinstance(w, Gtk.Label) for w in win.browser_list.get_children()), "no Install buttons")
 # A fresh setup: only what KC9K always did is on (§4.10, 2026-11-21 By Opus).
 check(win.tamper_summary.get_text() == "On: Close browsers if the extension stops; Block inactive tabs; Block embedded content",
       "tamper summary of a fresh setup: " + win.tamper_summary.get_text())
@@ -135,10 +122,10 @@ check(not msgs, "no error so far: " + "; ".join(msgs))
 answer(Gtk.ResponseType.OK, {"clock": True}); win.tamper_dialog(); settle()
 r = cli("browser", "safesearch-bing", "on", "--for", "1h", "--yes"); check(r.returncode == 0, "safesearch-bing locked: " + r.stderr)
 settle()
-status, _unlock = win.setting_locks["safesearch-bing"]
-check(status.get_text().startswith("Locked: for"), "browser setting lock shown: " + status.get_text())
-check(not win.browser_switches["safesearch-bing"].get_sensitive(), "locked browser setting can't be switched")
-check(win.browser_switches["safesearch-google"].get_sensitive(), "another engine's SafeSearch keeps its own switch")
+status, _unlock = win.setting_locks["safesearch"]
+check(status.get_text().startswith("Locked: for"), "SafeSearch's lock shown (Bing's): " + status.get_text())
+check(not win.browser_switches["safesearch"].get_sensitive(), "locked browser setting can't be switched")
+check(cli("browser", "safesearch-google", "off").returncode == 0, "another engine keeps its own lock")
 answer(Gtk.ResponseType.OK, {"clock": False}); win.tamper_dialog(); settle()
 check(clock() == "clock on", "clock stays on while something is locked")
 check(any("locked" in m for m in msgs), "refusal shown: " + "; ".join(msgs))

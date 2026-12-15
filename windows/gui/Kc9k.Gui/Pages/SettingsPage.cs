@@ -57,34 +57,33 @@ public sealed class SettingsPage : IPage
             Ui.SettingRow("Darkness (dark theme): grey to black", "", darkness),
             Ui.SettingRow("Clock", "", clock),
             Ui.SettingRow("First day of the week", "", firstDay),
-            Ui.SettingRow("Open at sign-in", "Start this window, in the notification area, when you sign in.", login),
-            Ui.SettingRow("Show in the notification area", "An icon by the clock shows what is on; closing the window keeps it there.", tray),
-            Ui.SettingRow("Open on", "The page the window opens on. Its size and place are kept too.", openOn));
+            Ui.SettingRow("Open at sign-in", "", login),
+            Ui.SettingRow("Show in the notification area", "", tray),
+            Ui.SettingRow("Open on", "", openOn));
 
         noWeakening = Ui.Switch("Keep every setting while anything is locked", false, on => _ = NoWeakening(on), "NoWeakening");
         var noWeak = Ui.Section("No weakening during active locks",
-            Ui.SettingRow("Keep every setting while anything is locked", "While any block or setting is locked, no setting can be weakened: strict mode, browser settings, bypass prevention, the settings password. Blocks without a lock stay free to edit. It can't be turned off while anything is locked.", noWeakening));
+            Ui.SettingRow("Keep every setting while anything is locked", "", noWeakening));
 
         var tamper = Ui.Section("Tamper protection",
-            Ui.Dim("Closes the ways around your blocks from inside the computer. Once on, a tamper protection setting can't be turned off while anything is locked."),
+            Ui.Gone(),
             tamperSummary, Ui.Button("Change…", () => _ = TamperDialog(), "TamperChange"),
             LockLine("unsupported-browsers", "Block unsupported browsers"));
 
-        browsersSection = Ui.Section("Browsers",
-            Ui.Dim("The Killer Chicken extension runs in the supported browsers, which install it themselves. Other browsers can't run it. The extension is always on: it enforces wildcards, page titles and text, greyscale, images and web-only, and while a block has websites, browsers without it are closed."),
-            browserList, extensionStatus);
+        // Owner 2026-12-15: a list of the supported browsers, nothing to install.
+        browsersSection = Ui.Section("Supported browsers", browserList, extensionStatus);
 
-        var browserRows = Ui.Column(14, Ui.Dim("Each browser setting can be locked on its own with Lock…, independently of your blocks. A locked setting can't be turned off until its lock ends or is unlocked. Blocking developer tools also can't be turned off while a block is locked."));
+        var browserRows = Ui.Column(14);
         foreach (var o in Tables.BrowserOptions)
         {
             var sw = Ui.Switch(o.Title, false, on => _ = C.Run(["browser", o.Key, on ? "on" : "off"]), "Browser_" + o.Key);
             browserSwitches[o.Key] = sw;
-            browserRows.Children.Add(LockedRow(o.Key, o.Title, o.Help, sw));
+            browserRows.Children.Add(LockedRow(o.Key, o.Title, sw));
         }
         var browserSettings = Ui.Plain("Browser settings", Ui.Card(browserRows));
 
         strictUse = Ui.Switch("Strict use counting", false, on => _ = C.Run(["use-counting", on ? "strict" : "normal"]), "StrictUse");
-        var use = Ui.Section("Use counting", Ui.SettingRow("Strict use counting", "An allowance is spent while any tab of its sites is open and while its apps run, even in the background or minimised. Turning it off weakens your allowances.", strictUse));
+        var use = Ui.Section("Use counting", Ui.SettingRow("Strict use counting", "", strictUse));
 
         var noticeRow = Ui.Wrap(14);
         foreach (var (key, title) in Tables.NoticeKinds)
@@ -95,13 +94,13 @@ public sealed class SettingsPage : IPage
             noticeRow.Children.Add(check);
         }
         advance = new TextBox { PlaceholderText = "2,5", Width = 100 }.Named("Minutes ahead", "NoticeAdvance");
-        var notifications = Ui.Section("Notifications", Ui.Dim("Notifications before things happen. A scheduled Frozen Chicken is always announced."),
+        var notifications = Ui.Section("Notifications", Ui.Gone(),
             noticeRow, Ui.Wrap(6, Ui.Text("Minutes ahead:"), advance, Ui.Button("Apply", () => _ = C.Run(["notifications", "advance", advance.Text.Replace(" ", "")]), "NoticeApply")));
 
         dnsChoice = Combo("DNS server", "DnsChoice", [("network", "The network's own server, then Quad9"), ("quad9", "Quad9 only"), ("own", "My own servers")], "network");
         dnsServers = new TextBox { PlaceholderText = "e.g. 192.168.1.1, 9.9.9.9", MinWidth = 200, MaxWidth = 240 }.Named("My own DNS servers", "DnsServers");
         dnsChoice.SelectionChanged += (_, _) => dnsServers.Visibility = Key(dnsChoice) == "own" ? Visibility.Visible : Visibility.Collapsed;
-        var dns = Ui.Section("DNS", Ui.Dim("The firewall needs the real addresses of blocked sites, so Killer Chicken 9000 asks a DNS server for them. By default that is the server the computer already uses, so nobody new learns which sites are blocked."),
+        var dns = Ui.Section("DNS", Ui.Gone(),
             Ui.Wrap(6, dnsChoice, dnsServers, Ui.Button("Apply", () => _ = ApplyDns(), "DnsApply")));
 
         strict = Ui.Switch("Strict mode", false, on => _ = Strict(on), "Strict");
@@ -117,13 +116,13 @@ public sealed class SettingsPage : IPage
         foreach (var (title, detail, _) in Words.ProtectionLevels(false, false, false, false))
             levels.Children.Add(Ui.Text($"{title}: {detail}", "CaptionTextBlockStyle"));
         var device = Ui.Section("Device protection",
-            Ui.Dim("How far Killer Chicken 9000 holds against you is your choice: nothing here is on until you turn it on. The guided setup goes through the strictest setup in order."),
+            Ui.Gone(),
             levelsNow, levels,
-            LockedRow("strict", "Strict mode: deny the administrator account what would stop Killer Chicken", "While anything is locked or Frozen Chicken runs, the administrator account is denied what would stop Killer Chicken: its service, files and registry keys, and the boot and recovery settings. It holds again each minute. Strict mode itself can be turned off at any time unless you lock it.", strict),
+            LockedRow("strict", "Strict mode: deny the administrator account what would stop Killer Chicken", strict),
             strictExempt,
-            Ui.SettingRow("No-escape: close the ways out", "During a lock, Safe Mode and the recovery environment are off, so the only way past a lock is booting other media or reinstalling. It can't be turned off during a lock.", noEscape),
-            Ui.SettingRow("Factory reset protection: installer media guard", "While anything is locked, the download pages of operating systems and USB image writers are blocked and image writers (Rufus, balenaEtcher, the Media Creation Tool, …) are closed. It can't be turned off during a lock.", resetGuard),
-            Ui.SettingRow("Factory reset protection: firmware lock", "USB and network boot off, the boot order locked, and a firmware password a trusted person keeps. The guided setup lists every step of the strictest setup, in order.",
+            Ui.SettingRow("No-escape: close the ways out", "", noEscape),
+            Ui.SettingRow("Factory reset protection: installer media guard", "", resetGuard),
+            Ui.SettingRow("Factory reset protection: firmware lock", "",
                 Ui.Wrap(6, Ui.Button("Firmware lock…", () => _ = Firmware(), "FirmwareLock"), Ui.Button("Guided setup…", () => _ = Guided(), "GuidedSetup")),
                 firmwareStatus));
 
@@ -131,7 +130,7 @@ public sealed class SettingsPage : IPage
         wallpaperDefault.SelectionChanged += (_, _) => { if (!filling) _ = WallpaperDefaultChanged(); };
         wallpaperCustom = Ui.Wrap(10, wallpaperName, Ui.Button("Choose a picture…", () => _ = ChooseWallpaper(), "WallpaperChoose"));
         var wallpaper = Ui.Section("Wallpaper default",
-            Ui.Dim("What the desktop shows when no mode and no circadian rhythm wallpaper does, and while Killer Chicken can't tell where you are for a mode switched by places (no Wi-Fi, the first seconds after starting or waking)."),
+            Ui.Gone(),
             Ui.SettingRow("Default to", "", wallpaperDefault), wallpaperCustom, wallpaperNote);
 
         passwordSet = Ui.Button("Set password…", () => _ = SetPassword(), "PasswordSet");
@@ -144,20 +143,20 @@ public sealed class SettingsPage : IPage
         idle.Changed += () => { if (idle.IsValid) { prefs.AccessIdleMinutes = (int)idle.Minutes; prefs.Save(); } };
         var passwords = Ui.Section("Passwords",
             Ui.Strong("Settings password"),
-            Ui.Dim("Guards Killer Chicken 9000 against anything running as you, and lets someone else decide when your blocks may be weakened: weakening, stopping, unlocking, turning browser settings off, strict mode, no-escape and uninstalling all ask for it. Starting a block and adding sites don't."),
+            Ui.Gone(),
             passwordStatus, Ui.Wrap(6, passwordSet, passwordRemove), passwordLocks,
             Ui.Strong("Access passwords"),
-            Ui.Dim("Optional passwords to open Killer Chicken 9000 and each of its pages: Overview, Blocks, Frozen Chicken, Statistics and Settings. Use the same one for several, or a different one for each. A locked page shows nothing until its password is given; Lock in the sidebar locks them again. Changing or removing one asks for the one it has."),
+            Ui.Gone(),
             accessStatus, Ui.Wrap(6, Ui.Button("Set a password…", () => _ = AccessPassword(remove: false), "AccessSet"), accessRemove),
             Ui.Wrap(8, Ui.Text("Lock the pages again after"), idle, Ui.Text("without using this window")));
 
         nepsisOff = Ui.Button("Turn off…", () => _ = NepsisOff(), "NepsisOff");
         var nepsis = Ui.Section("Bypass prevention",
-            Ui.Dim("When Killer Chicken stops many things in a short time (blocked pages, closed apps and windows, browsers without the extension, wrong access passwords), you are likely hunting for a loophole. It then takes the consequence you choose, so you really step away. Each block can have its own too."),
+            Ui.Gone(),
             nepsisLabel, Ui.Wrap(6, Ui.Button("Change…", () => _ = ChangeNepsis(), "NepsisChange", accent: true), nepsisOff));
 
         var project = Ui.Section("Project",
-            Ui.Dim("Save every block and setting to one file. A backup also holds every preset, your places (the Wi-Fi networks they are known by), running locks, passwords (as hashes), hotkeys and statistics; a file to share leaves those out and asks about presets. Importing shows what it adds first, only adds, and gives a block or preset whose name is taken a new name."),
+            Ui.Gone(),
             Ui.Wrap(6, Ui.Button("Back up…", () => _ = ExportProject(false), "ProjectBackup"), Ui.Button("Share…", () => _ = ExportProject(true), "ProjectShare"),
                 Ui.Button("Import project…", () => _ = Files.ImportProject(window), "ProjectImport")));
 
@@ -198,7 +197,7 @@ public sealed class SettingsPage : IPage
             aboutCli,
             licenseLabel,
             licenseRow,
-            Ui.Dim("The core is free. No telemetry; a license key is checked on this computer, and nothing is sent anywhere.")).Id("About");
+            Ui.Gone()).Id("About");
     }
 
     // The key goes on standard input, so it doesn't show among running programs.
@@ -272,16 +271,14 @@ public sealed class SettingsPage : IPage
 
     // Setting locks (browser settings, strict mode, block unsupported browsers) ---
 
-    UIElement LockedRow(string name, string title, string detail, ToggleSwitch sw)
+    UIElement LockedRow(string name, string title, ToggleSwitch sw)
     {
         var status = Ui.Note("");
         status.Visibility = Visibility.Collapsed;
         var unlock = Ui.Button("Unlock…", () => _ = UnlockSetting(name, title), "Unlock_" + name);
         unlock.Visibility = Visibility.Collapsed;
         settingLocks[name] = (status, unlock);
-        var texts = Ui.Column(2, Ui.Text(title));
-        if (detail.Length > 0) texts.Children.Add(Ui.Note(detail));
-        texts.Children.Add(status);
+        var texts = Ui.Column(2, Ui.Text(title), status);
         // W54: Lock… and the switch in the page's right column.
         return Ui.Side(texts, Ui.Row(6, unlock, Ui.Button("Lock…", () => _ = LockSetting(name, title), "Lock_" + name), sw));
     }
@@ -302,14 +299,21 @@ public sealed class SettingsPage : IPage
         {
             "strict" => s.StrictLock,
             "unsupported-browsers" => s.UnsupportedBrowsersLock,
+            // One row for every engine: the first engine still locked.
+            "safesearch" => Tables.SafeSearchEngines.Select(e => s.BrowserLocks.GetValueOrDefault(e)).FirstOrDefault(l => l is { Parts.Count: > 0 }) ?? new SettingLock(),
             _ => s.BrowserLocks.GetValueOrDefault(name) ?? new SettingLock(),
         };
     }
 
-    static List<string> SettingCommand(string name, string verb) => name switch
+    string SafeSearchLocked() => C.State is { } s
+        ? Tables.SafeSearchEngines.FirstOrDefault(e => s.BrowserLocks.GetValueOrDefault(e) is { Parts.Count: > 0 }) ?? "safesearch-google"
+        : "safesearch-google";
+
+    List<string> SettingCommand(string name, string verb) => name switch
     {
         "strict" => ["strict", verb],
         "unsupported-browsers" => verb == "unlock" ? ["tamper", "unlock", name] : ["tamper", name, verb],
+        "safesearch" when verb == "unlock" => ["browser", "unlock", SafeSearchLocked()],
         _ => verb == "unlock" ? ["browser", "unlock", name] : ["browser", name, verb],
     };
 
@@ -362,7 +366,8 @@ public sealed class SettingsPage : IPage
             Ui.Set(strict, s.Strict);
             Ui.Set(noEscape, s.NoEscape);
             Ui.Set(resetGuard, s.ResetGuard);
-            foreach (var (key, sw) in browserSwitches) Ui.Set(sw, s.Browser.GetValueOrDefault(key));
+            foreach (var (key, sw) in browserSwitches)
+                Ui.Set(sw, key == "safesearch" ? Tables.SafeSearchEngines.All(e => s.Browser.GetValueOrDefault(e)) : s.Browser.GetValueOrDefault(key));
             foreach (var (key, check) in notices) check.IsChecked = s.Notifications.IsOn(key);
             if (advance.FocusState == FocusState.Unfocused)
                 advance.Text = string.Join(",", s.Notifications.Advance.Count > 0 ? s.Notifications.Advance : [5]);
@@ -375,9 +380,9 @@ public sealed class SettingsPage : IPage
                 if (info.RelockIn > 0) text = (text.Length > 0 ? text + "; " : "") + $"unlocked, locks on again in {Words.Seconds(info.RelockIn)}";
                 status.Text = text.Length > 0 ? text : name == "unsupported-browsers" ? "not locked" : "";
                 status.Visibility = status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                unlock.Visibility = info.CharLocked || info.PasswordLocked ? Visibility.Visible : Visibility.Collapsed;
-                // R-LOCK-6: only the first lock still on can be unlocked.
-                unlock.IsEnabled = info.LockOrder.Count > 0 && info.LockOrder[0] is "text" or "password";
+                // R-LOCK-6: only the first lock still on can be unlocked; owner
+                // 2026-12-15: Unlock… shows only then.
+                unlock.Visibility = Ui.Shown((info.CharLocked || info.PasswordLocked) && info.LockOrder.Count > 0 && info.LockOrder[0] is "text" or "password");
                 if (browserSwitches.TryGetValue(name, out var sw)) sw.IsEnabled = parts.Count == 0;
             }
             strict.IsEnabled = !SettingLocked("strict");
@@ -426,35 +431,9 @@ public sealed class SettingsPage : IPage
     void UpdateBrowsers(GuiState s)
     {
         browserList.Children.Clear();
-        foreach (var b in s.Browsers)
-        {
-            var g = new Grid { ColumnSpacing = 12 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(Ui.Strong(b.Name));
-            var status = Ui.Dim(b.Status);
-            Grid.SetColumn(status, 1);
-            g.Children.Add(status);
-            if (!b.Installed && !b.Found)
-            {
-                var install = Ui.Button("Install", () => _ = InstallBrowser(b), "InstallBrowser_" + b.Id);
-                Grid.SetColumn(install, 2);
-                g.Children.Add(install);
-            }
-            browserList.Children.Add(g);
-        }
-        extensionStatus.Text = s.Browsers.Any(b => b.Installed) ? "Extension: " + s.ExtensionStatus
-            : "No supported browser is installed, so the extension can't run: wildcards, rendered terms, greyscale, images and web-only aren't enforced in the browser, and no browser is closed. Install one above.";
-    }
-
-    // On Windows, kc9k doesn't download browsers: 'browsers install' says
-    // where to get one, shown as information, not as a refusal (W30).
-    async Task InstallBrowser(BrowserInfo b)
-    {
-        if (await C.Dialogs.Confirm($"Install {b.Name}?", "Killer Chicken 9000 installs it or says where to get it. The extension is added the next time it starts.", "Continue"))
-            await C.Run(["browsers", "install", b.Id], timeout: TimeSpan.FromMinutes(15), then: o => C.Dialogs.Message(o, "Installed"),
-                refusalTitle: $"Getting {b.Name}");
+        foreach (var b in s.Browsers) browserList.Children.Add(Ui.Text(b.Name));
+        extensionStatus.Text = s.Browsers.Any(b => b.Installed) ? "Extension: " + s.ExtensionStatus : "";
+        extensionStatus.Visibility = Ui.Shown(extensionStatus.Text.Length > 0);
     }
 
     // Commands ---------------------------------------------------------------------------
@@ -499,7 +478,7 @@ public sealed class SettingsPage : IPage
     {
         var s = C.State;
         if (s is null) return;
-        var body = Ui.Column(10, Ui.Dim("Once on, a tamper protection setting can't be turned off while any block or setting is locked. Turning one off asks for the settings password."));
+        var body = Ui.Column(10, Ui.Gone());
         var hasSupported = s.Browsers.Any(b => b.Installed);
         var checks = new Dictionary<string, CheckBox>();
         foreach (var (key, title, help, _, _) in Tables.Tamper)
@@ -508,7 +487,7 @@ public sealed class SettingsPage : IPage
             var check = new CheckBox { Content = title, IsChecked = current }.Named(title, "Tamper_" + key);
             var note = help;
             if (key == "unsupported-browsers" && SettingLocked(key)) { check.IsEnabled = false; note += " It has its own lock now."; }
-            else if (key == "unsupported-browsers" && !current && !hasSupported) { check.IsEnabled = false; note += " Install a supported browser first (Browsers, below)."; }
+            else if (key == "unsupported-browsers" && !current && !hasSupported) { check.IsEnabled = false; note += " No supported browser is installed."; }
             else if (current && s.AnythingLocked) { check.IsEnabled = false; note += " Something is locked, so it stays on."; }
             checks[key] = check;
             var n = Ui.Note(note);
@@ -736,7 +715,7 @@ public sealed class SettingsPage : IPage
     async Task Guided()
     {
         if (await CliJson(["guided-setup", "--json"]) is not { ValueKind: JsonValueKind.Array } steps) return;
-        var body = Ui.Column(12, Ui.Dim("The strictest setup, step by step: what protects the setup first, no-escape last. Each step says whether it is done."));
+        var body = Ui.Column(12, Ui.Gone());
         Func<Task>? chosen = null;
         var marks = new Dictionary<string, string> { ["done"] = "✓", ["todo"] = "○", ["by-hand"] = "○", ["info"] = "ℹ" };
         var d = new ContentDialog { Title = "Guided setup", CloseButtonText = "Close" };

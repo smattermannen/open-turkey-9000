@@ -83,8 +83,10 @@ class Ui(private val c: Context, theme: String = SYSTEM, darkness: Int = 0) {
             LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, dp(6), 0) }
     }
 
+    /** Owner 2026-12-15: a button that can't be used is not shown, never greyed out. */
     fun button(label: String, enabled: Boolean = true, onClick: () -> Unit) = Button(c).apply {
-        text = label; isEnabled = enabled; isAllCaps = false; setOnClickListener { onClick() }
+        text = label; isAllCaps = false; setOnClickListener { onClick() }
+        visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
     /** Takes the rest of a row's width. */

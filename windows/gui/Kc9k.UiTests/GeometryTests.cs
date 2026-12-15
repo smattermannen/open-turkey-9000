@@ -239,7 +239,7 @@ public class GeometryTests(ITestOutputHelper output)
                 }
                 foreach (var tab in Tabs)
                 {
-                    gui.Invoke("Tab_" + tab);
+                    gui.Invoke(GuiApp.TabId(tab));
                     Thread.Sleep(400);
                     problems.AddRange(Problems(gui, probe, $"{at}, block tab {tab}", pageLeft));
                 }

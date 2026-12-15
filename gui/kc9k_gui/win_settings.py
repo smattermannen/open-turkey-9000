@@ -131,34 +131,20 @@ class _SettingsPages:
         tamper_change = Gtk.Button(label="Change…", halign=Gtk.Align.START)
         tamper_change.connect("clicked", self.tamper_dialog)
         tamper_rows = [
-            dim("Closes the ways around your blocks from inside the computer. Once on, a tamper "
-                "protection setting can't be turned off while anything is locked."),
+            gone(),
             self.tamper_summary, tamper_change]
         # Block unsupported browsers keeps its own lock until the group has one.
         tamper_rows.append(self.setting_lock_line("unsupported-browsers", "Block unsupported browsers"))
         box.pack_start(section("Tamper protection", *tamper_rows), False, False, 0)
 
-        # Browsers (§4.10): supported browsers found, extension status,
-        # one-click install. Rows are made once the state names them.
+        # Owner 2026-12-15: the browsers the extension runs in, named.
         self.browser_rows = {}
         self.browser_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.extension_status = dim("")
-        box.pack_start(section(
-            "Browsers",
-            dim("The Killer Chicken extension runs in the supported browsers: LibreWolf (a "
-                "privacy-focused Firefox), Google Chrome and Chromium, which install it themselves. "
-                "Firefox and other browsers can't run it. The extension is always on: it enforces "
-                "wildcards, page titles and text, greyscale, images and web-only, and while a block "
-                "has websites, browsers without it are closed."),
-            self.browser_list, self.extension_status), False, False, 0)
+        box.pack_start(section("Supported browsers", self.browser_list, self.extension_status), False, False, 0)
 
         rows = [self.setting_row(name, title, detail) for name, title, detail in BROWSER_OPTIONS]
-        box.pack_start(section(
-            "Browser settings", dim("Each browser setting can be locked on its own with Lock…, "
-                                    "independently of your blocks. A locked setting can't be turned "
-                                    "off until its lock ends or is unlocked. Blocking developer "
-                                    "tools also can't be turned off while a block is locked."), *rows),
-            False, False, 0)
+        box.pack_start(section("Browser settings", *rows), False, False, 0)
 
         # §3.7 use counting.
         self.strict_use_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -188,8 +174,7 @@ class _SettingsPages:
         advance_row.pack_start(advance_apply, False, False, 0)
         box.pack_start(section(
             "Notifications",
-            dim("Desktop notifications before things happen. A scheduled Frozen Chicken is "
-                "always announced."),
+            gone(),
             notice_flow, advance_row), False, False, 0)
 
         dns_row = Gtk.Box(spacing=6)
@@ -206,9 +191,7 @@ class _SettingsPages:
         dns_row.pack_end(dns_apply, False, False, 0)
         box.pack_start(section(
             "DNS",
-            dim("The firewall needs the real addresses of blocked sites, so Killer Chicken 9000 "
-                "asks a DNS server for them. By default that is the server the computer already "
-                "uses, so nobody new learns which sites are blocked."),
+            gone(),
             dns_row), False, False, 0)
 
         self.strict_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -257,9 +240,7 @@ class _SettingsPages:
         self.wallpaper_default_note = dim("")
         box.pack_start(section(
             "Wallpaper default",
-            dim("What the desktop shows when no mode and no circadian rhythm wallpaper does, and while "
-                "Killer Chicken can't tell where you are for a mode switched by places (no Wi-Fi, the "
-                "first seconds after starting or waking)."),
+            gone(),
             default_row, self.wallpaper_custom_row, self.wallpaper_default_note), False, False, 0)
         self.wallpaper_default_shown = None
 
@@ -270,8 +251,7 @@ class _SettingsPages:
         self.password_remove_button = Gtk.Button(label="Remove password…")
         self.password_remove_button.connect("clicked", self.remove_settings_password)
         self.password_partner_button = Gtk.Button(label="Partner holds it…")
-        self.password_partner_button.set_tooltip_text(
-            "Killer Chicken makes the password up and sends it only to your accountability partners (§4.15)")
+        self.password_partner_button.set_tooltip_text(None)
         self.password_partner_button.connect("clicked", self.partner_settings_password)
         password_row.pack_start(self.password_set_button, False, False, 0)
         password_row.pack_start(self.password_partner_button, False, False, 0)
@@ -308,17 +288,10 @@ class _SettingsPages:
         box.pack_start(section(
             "Passwords",
             Gtk.Label(label="Settings password", xalign=0, margin_top=6),
-            dim("Guards Killer Chicken 9000 against anything running as you, and lets someone "
-                "else decide when your blocks may be weakened: weakening, stopping, unlocking, "
-                "turning browser settings off, strict mode, no-escape and uninstalling all ask "
-                "for it. Starting a block and adding sites don't."),
+            gone(),
             self.password_status, password_row, self.password_locks,
             Gtk.Label(label="Access passwords", xalign=0, margin_top=6),
-            dim("Optional passwords to open Killer Chicken 9000 and each of its pages: "
-                f"{', '.join(AREA_TITLES[a] for a in AREAS[1:-1])} and {AREA_TITLES[AREAS[-1]]}. Use the same one "
-                "for several, or a different one for each. A locked page shows nothing until "
-                "its password is given; the Lock button at the top locks them again. "
-                "Changing or removing one asks for the one it has."),
+            gone(),
             self.access_status, access_row, idle_row), False, False, 0)
 
         self.nepsis_label = Gtk.Label(xalign=0, wrap=True)
@@ -332,10 +305,7 @@ class _SettingsPages:
         nepsis_row.pack_start(off, False, False, 0)
         box.pack_start(section(
             "Bypass prevention",
-            dim("When Killer Chicken stops many things in a short time (blocked pages, closed apps "
-                "and windows, browsers without the extension, wrong access "
-                "passwords), you are likely hunting for a loophole. It then takes the consequence you "
-                "choose, so you really step away. Each block can have its own too."),
+            gone(),
             self.nepsis_label, nepsis_row), False, False, 0)
 
 
@@ -347,11 +317,7 @@ class _SettingsPages:
             project_row.pack_start(button, False, False, 0)
         box.pack_start(section(
             "Project",
-            dim("Save every block and setting to one file. A backup also holds every preset, your "
-                "places (the Wi-Fi networks they are known by), running locks, passwords (as hashes), "
-                "hotkeys and statistics; a file to share leaves those out and asks about presets. "
-                "Importing shows what it adds first, only adds, and gives a block or preset whose "
-                "name is taken a new name."),
+            gone(),
             project_row), False, False, 0)
 
         self.option_switches = {}
@@ -377,9 +343,7 @@ class _SettingsPages:
         box.set_spacing(12)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, f"set_margin_{side}")(16)
-        box.pack_start(dim("Once on, a tamper protection setting can't be turned off while any "
-                           "block or setting is locked. Turning one off asks for the settings "
-                           "password."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         has_supported = any(b.get("installed") for b in self.state.get("browsers") or [])
         checks = {}
         for key, title, detail, _command in TAMPER_SETTINGS:
@@ -460,15 +424,23 @@ class _SettingsPages:
             return self.state.get("strict_lock") or {}
         if name == "unsupported-browsers":
             return self.state.get("unsupported_browsers_lock") or {}
-        return (self.state.get("browser_locks") or {}).get(name) or {}
+        locks = self.state.get("browser_locks") or {}
+        if name == "safesearch":
+            # One row for every engine: the first engine still locked.
+            for engine in SAFESEARCH_ENGINES:
+                if (locks.get(engine) or {}).get("parts"):
+                    return dict(locks[engine], engine=engine)
+            return {}
+        return locks.get(name) or {}
 
-    @staticmethod
-    def setting_command(name, verb):
+    def setting_command(self, name, verb):
         """The command that turns a lockable setting on, or unlocks it."""
         if name == "strict":
             return ["strict", verb]
         if name == "unsupported-browsers":
             return ["tamper", "unlock", name] if verb == "unlock" else ["tamper", name, verb]
+        if name == "safesearch" and verb == "unlock":
+            name = self.setting_lock_info(name).get("engine", "safesearch-google")
         return ["browser", "unlock", name] if verb == "unlock" else ["browser", name, verb]
 
     def setting_locked(self, name):
@@ -637,7 +609,7 @@ class _SettingsPages:
             box.set_spacing(10)
             box.set_border_width(14)
             keys = Gtk.Entry(placeholder_text="ctrl+alt+s", width_chars=18)
-            note = dim("ctrl, alt, shift or super with a key; F1 to F24 also work alone.")
+            note = dim("")
             box.pack_start(heading("Keys", "medium"), False, False, 0)
             box.pack_start(keys, False, False, 0)
             box.pack_start(note, False, False, 0)
@@ -676,8 +648,7 @@ class _SettingsPages:
                 problem = hotkey_problem(keys.get_text())
                 typed = bool(keys.get_text().strip())
                 mark_problem(keys, problem if typed else None)
-                note.set_text(problem if typed and problem else
-                              "ctrl, alt, shift or super with a key; F1 to F24 also work alone.")
+                note.set_text(problem if typed and problem else "")
                 ok.set_sensitive(not problem and bool(actions))
             keys.connect("changed", check)
             self.hotkey_dialog = (dialog, keys, actions, unasked, add_action)  # for tests
@@ -832,7 +803,9 @@ class _SettingsPages:
         self.nepsis_label.set_text(text)
         self.nepsis_off_button.set_visible(bool((self.state.get("nepsis") or {}).get("steps")))
         for name, switch in self.browser_switches.items():
-            set_switch(switch, self.state["browser"].get(name, False))
+            on = (all(self.state["browser"].get(e, False) for e in SAFESEARCH_ENGINES) if name == "safesearch"
+                  else self.state["browser"].get(name, False))
+            set_switch(switch, on)
         notices = self.state.get("notifications") or {}
         off = set(notices.get("off") or [])
         was, self.updating = self.updating, True
@@ -853,10 +826,10 @@ class _SettingsPages:
                     f"unlocked, locks on again in {fmt_seconds(info['relock_in'])}"
             label.set_text(text)
             label.set_visible(bool(text))
-            unlock.set_visible(info.get("char_locked", False) or info.get("password_locked", False))
             order = info.get("lock_order") or []
-            # R-LOCK-6: only the first lock still on can be unlocked.
-            unlock.set_sensitive(bool(order) and order[0] in ("text", "password"))
+            # R-LOCK-6: only the first lock still on can be unlocked; a
+            # button shows only when it can be used (owner 2026-12-15).
+            unlock.set_visible(bool(order) and order[0] in ("text", "password"))
             # A locked setting is on and stays on, so its switch can't be used.
             if name in self.browser_switches:
                 self.browser_switches[name].set_sensitive(not parts)
@@ -897,45 +870,19 @@ class _SettingsPages:
             for h in hotkeys])
 
     def update_browsers(self):
-        """The Browsers list: each supported browser, installed or not, its
-        extension's last check-in, and Install."""
+        """Supported browsers: each by name."""
         browsers = self.state.get("browsers") or []
         for b in browsers:
             if b["id"] not in self.browser_rows:
-                row = Gtk.Box(spacing=12)
                 name = Gtk.Label(xalign=0)
-                name.set_markup(f"<b>{GLib.markup_escape_text(b['name'])}</b>")
-                name.set_size_request(140, -1)
-                status = dim("")
-                install = Gtk.Button(label="Install", valign=Gtk.Align.CENTER)
-                install.set_no_show_all(True)
-                install.connect("clicked", self.install_browser, b["id"], b["name"])
-                row.pack_start(name, False, False, 0)
-                row.pack_start(status, True, True, 0)
-                row.pack_end(install, False, False, 0)
-                self.browser_list.pack_start(row, False, False, 0)
-                row.show_all()
-                self.browser_rows[b["id"]] = (status, install)
-            status, install = self.browser_rows[b["id"]]
-            status.set_text(b.get("status") or "")
-            install.set_visible(not b.get("installed") and not b.get("waiting"))  # KC9K installs only ready ones
+                self.browser_list.pack_start(name, False, False, 0)
+                name.show()
+                self.browser_rows[b["id"]] = name
+            self.browser_rows[b["id"]].set_text(b["name"])
         any_installed = any(b.get("installed") for b in browsers)
-        if any_installed:
-            self.extension_status.set_text("Extension: " + self.state.get("extension_status", ""))
-        else:
-            self.extension_status.set_text(
-                "No supported browser is installed, so the extension can't run: wildcards, rendered terms, "
-                "greyscale, images and web-only aren't enforced in the browser, and no browser is "
-                "closed. Install one above.")
-
-    def install_browser(self, _button, browser_id, name):
-        if self.confirm(f"Install {name}?",
-                        BROWSER_INSTALL_NOTES.get(browser_id, "") +
-                        " This needs an internet connection and can take a few minutes.",
-                        "Install"):
-            self.browser_rows[browser_id][0].set_text("Installing, this can take a few minutes…")
-            self.run(["browsers", "install", browser_id], timeout=900,
-                     then=lambda output: self.message(output, Gtk.MessageType.INFO))
+        self.extension_status.set_text("Extension: " + self.state.get("extension_status", "")
+                                       if any_installed else "")
+        self.extension_status.set_visible(any_installed)
 
     def setting_row(self, name, title, detail):
         """A browser setting: its switch, plus its lock state and buttons."""
@@ -974,6 +921,7 @@ class _SettingsPages:
         protection window)."""
         line = Gtk.Box(spacing=8)
         status, lock, unlock = self.setting_lock_parts(name, title)
+        line.pack_start(Gtk.Label(label=title, xalign=0), False, False, 0)
         line.pack_start(status, False, False, 0)
         line.pack_end(unlock, False, False, 0)
         line.pack_end(lock, False, False, 0)
@@ -1060,6 +1008,10 @@ class _SettingsPages:
         """Builds the social media boxes once, from the state's list, and ticks
         the block's."""
         if not self.social_checks:
+            self.social_all = Gtk.Button(label="Apply all", halign=Gtk.Align.START, no_show_all=True)
+            self.social_all.connect("clicked", lambda _b: self.selected and self.run(
+                ["social", self.selected, "all", "on"]))
+            self.social_box.pack_start(self.social_all, False, False, 0)
             site = None
             for preset in self.state.get("social_presets") or []:
                 if preset["site"] != site:
@@ -1074,6 +1026,7 @@ class _SettingsPages:
         for name, check in self.social_checks.items():
             check.set_active(name in on)
         count = sum(1 for name in self.social_checks if name in on)
+        self.social_all.set_visible(count < len(self.social_checks))
         self.social_expander.set_label("<b>Social media</b>" + (
             f"  <small>{count} {'setting' if count == 1 else 'settings'} on</small>" if count else ""))
 
@@ -1090,8 +1043,7 @@ class _SettingsPages:
         box.set_spacing(10)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, f"set_margin_{side}")(18)
-        box.pack_start(dim("A name for where the computer is now, such as home or library. Saving under a "
-                           "name that exists adds the networks seen now."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         entry = Gtk.Entry(activates_default=True)
         box.pack_start(entry, False, False, 0)
         rule = None

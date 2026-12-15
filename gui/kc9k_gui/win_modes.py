@@ -26,8 +26,7 @@ class _ModesAndBlockView:
             left = mode.get("freeze_left") or 0
             switch.set_active(bool(mode.get("running")))
             switch.set_sensitive(not mode.get("running"))
-            switch.set_tooltip_text(f"Frozen for {fmt_seconds(left)} more: it can't end early" if left else
-                                    "Freeze the computer until a time you choose (at most a week)")
+            switch.set_tooltip_text(None)
             state_text = f"On, {fmt_seconds(left)} left" if left else "Off"
         elif mode.get("monk"):
             # R-MONK-3 (owner 2026-11-17, later): switched like any mode;
@@ -35,9 +34,7 @@ class _ModesAndBlockView:
             left = mode.get("monk_left") or 0
             switch.set_active(bool(mode.get("active")) or bool(left))
             switch.set_sensitive(not left)
-            switch.set_tooltip_text(f"Locked for {fmt_seconds(left)} more: it was started for a time" if left else
-                                    "Switch monk mode off" if mode.get("active") else
-                                    "Switch monk mode on: no websites and no internet while it runs")
+            switch.set_tooltip_text(None)
             state_text = (f"Locked, {fmt_seconds(left)} left" if left else
                           ("Running" if mode.get("running") else "On, waiting for its windows or places")
                           if mode.get("active") else "Off")
@@ -46,9 +43,7 @@ class _ModesAndBlockView:
             run_left = mode.get("run_left") or 0
             switch.set_active(total > 0 and on == total)
             switch.set_sensitive(total > 0 and not run_left)
-            switch.set_tooltip_text(f"Run by a Mode action, locked for {fmt_seconds(run_left)} more" if run_left else
-                                    "Switch its blocks off (locked ones stay on)" if on == total and total else
-                                    "Switch its blocks on (without locks)")
+            switch.set_tooltip_text(None)
             state_text = (f"Running, locked, {fmt_seconds(run_left)} left" if run_left else
                           "No blocks yet" if not total else "On" if on == total else "Off" if not on else
                           f"{on} of {total} on")
@@ -167,8 +162,7 @@ class _ModesAndBlockView:
         # R-MODE-3 (owner 2026-11-17, later): a mode of blocks is locked by
         # locking all its blocks at once.
         self.mode_lock_button = Gtk.Button(label="Lock…", valign=Gtk.Align.CENTER)
-        self.mode_lock_button.set_tooltip_text("Lock every block of the mode: it then can't be switched off or "
-                                               "weakened until they are unlocked")
+        self.mode_lock_button.set_tooltip_text(None)
         self.mode_lock_button.connect("clicked", lambda _b: self.lock_mode())
         head.pack_end(self.mode_lock_button, False, False, 0)
         self.mode_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -196,12 +190,7 @@ class _ModesAndBlockView:
         box.pack_start(self.mode_blocks_section, False, False, 0)
         # Monk mode: what it is, and starting it for a time.
         self.mode_monk_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.mode_monk_box.pack_start(dim(
-            "Every website is blocked and the internet connection is cut (Wi-Fi off, Ethernet down, firewall "
-            "closed). Switch it on like any mode: with windows or places below it runs in them by itself, "
-            "without them until you switch it off. Started for a time it is locked: it can't be switched off "
-            "until then. While its places decide, Wi-Fi stays on to see where you are; the firewall still "
-            "cuts it."), False, False, 0)
+        self.mode_monk_box.pack_start(gone(), False, False, 0)
         monk_now = Gtk.Button(label="Run now, locked for a time…", halign=Gtk.Align.START)
         monk_now.connect("clicked", self.monk_mode)
         self.mode_monk_box.pack_start(monk_now, False, False, 0)
@@ -217,8 +206,7 @@ class _ModesAndBlockView:
         # each time it becomes enabled.
         self.mode_custom = CustomEditor(self, on_change=self.set_mode_custom)
         self.mode_custom_section = section(
-            "When it becomes enabled", dim("Open sites, files and folders, or run programs, each time the mode "
-                                           "becomes enabled (also once at sign-in, when it is enabled then)."),
+            "When it becomes enabled", gone(),
             self.mode_custom)
         box.pack_start(self.mode_custom_section, False, False, 0)
         # R-MODE-5 (owner 2026-11-17): the mode's wallpapers, laid out as
@@ -231,7 +219,7 @@ class _ModesAndBlockView:
         self.mode_override.connect("state-set", self.toggle_mode_override)
         override_row.pack_end(self.mode_override, False, False, 0)
         self.mode_wallpaper_section = section(
-            "Wallpapers", dim("While the mode is enabled, each picture is the wallpaper between its two times."),
+            "Wallpapers", gone(),
             self.mode_wallpapers, override_row,
             help="Drag a bar to move it, or an end to change when it starts or stops (Shift: to the minute). "
                  "Of several enabled modes, the one enabled last shows its wallpaper. Override circadian "
@@ -294,8 +282,7 @@ class _ModesAndBlockView:
             self.mode_switch.set_sensitive(bool(blocks) and not mode.get("run_left"))
         self.updating = was
         self.mode_menu.set_visible(not monk)
-        self.mode_lock_button.set_visible(not monk)
-        self.mode_lock_button.set_sensitive(bool(mode.get("blocks")))
+        show_if(self.mode_lock_button, not monk and bool(mode.get("blocks")))
         self.mode_blocks_section.set_visible(not monk)
         self.mode_monk_box.set_visible(monk)
         if monk:
@@ -307,7 +294,7 @@ class _ModesAndBlockView:
                  "Switched off."))
         else:
             blocks = mode.get("blocks") or []
-            self.mode_take_out_button.set_sensitive(bool(blocks))
+            show_if(self.mode_take_out_button, bool(blocks))
             self.mode_status.set_text((f"Run by a Mode action: locked for {fmt_seconds(mode['run_left'])} more. "
                                        if mode.get("run_left") else "") +
                                       (f"{mode.get('on', 0)} of {len(blocks)} blocks on" +
@@ -345,8 +332,7 @@ class _ModesAndBlockView:
         box = dialog.get_content_area()
         box.set_spacing(8)
         box.set_border_width(12)
-        box.pack_start(dim("They get the mode's automation; their own windows and places give way to it."
-                           if names else "Every block is in this mode already."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         checks = {}
         for n in names:
             other = self.blocks[n].get("mode")
@@ -514,14 +500,18 @@ class _ModesAndBlockView:
         if tab in ("Automation", "Schedule & places"):
             self.open_automation(name)
             return
-        if (self.selected != name and self.blocks_stack.get_visible_child_name() == "detail"
+        views = {"Breaks & allowance": "breaks", "Bypass prevention": "nepsis"}
+        if (self.selected != name and self.blocks_stack.get_visible_child_name() in (
+                "detail", "breaks", "nepsis", "automation")
                 and not self.leave_block(to_cards=False)):
             return
         self.selected = self.blocks.get(name, {}).get("draft_of") or name
         self.blocks_stack.set_visible_child_name("detail")
         self.stack.set_visible_child_name("blocks")
         self.update_block_list()
-        if tab is not None:
+        if tab in views:
+            self.open_block_view(views[tab])
+        elif tab is not None:
             for number in range(self.block_tabs.get_n_pages()):
                 if self.block_tabs.get_tab_label_text(self.block_tabs.get_nth_page(number)) == tab:
                     self.block_tabs.set_current_page(number)
@@ -544,12 +534,11 @@ class _ModesAndBlockView:
         (self.unlock_block if block.get("held") else self.add_locks)(None)
 
     def build_quota_tab(self):
-        """Breaks & allowance (R-GUI-3, redesigned 2026-11-17): a card each,
-        a line saying what it is (the rest behind ?), rows of a label and its
-        fields, one primary button."""
+        """Breaks & allowance (R-GUI-3): a card each, rows of a label and
+        its fields; what is typed applies with Save edits (owner
+        2026-12-15), things done (a session, a break) at once."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin=12)
         labels = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-        # §4.3: what was set here is kept in the draft until Save edits.
         self.quota_kept_label = Gtk.Label(xalign=0, wrap=True, no_show_all=True)
         box.pack_start(self.quota_kept_label, False, False, 0)
 
@@ -562,10 +551,10 @@ class _ModesAndBlockView:
                 row.pack_start(widget, False, False, 0)
             return row
 
-        def buttons(primary, *others):
+        def buttons(*shown):
             row = Gtk.Box(spacing=6)
-            primary.get_style_context().add_class("suggested-action")
-            for button in (primary, *others):
+            for button in shown:
+                button.set_no_show_all(True)
                 row.pack_start(button, False, False, 0)
             return row
 
@@ -584,47 +573,34 @@ class _ModesAndBlockView:
                              Gtk.Label(label="refill at", valign=Gtk.Align.START, margin_top=6), self.quota_refill)
         self.quota_sessions = NumberField(0, 0, 100, width=4, hint="0: any number")
         sessions_row = form_row("Sessions", self.quota_sessions)
-        self.quota_set = Gtk.Button(label="Save allowance")
-        self.quota_set.connect("clicked", self.set_quota)
-        self.quota_start = Gtk.Button(label="Use allowance now")
+        self.quota_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.form_watch("allowance", (self.quota_switch, self.quota_minutes, self.quota_per, self.quota_refill,
+                                      self.quota_sessions), self.quota_args)
+        self.quota_start = Gtk.Button(label="Start a session")
         self.quota_start.connect("clicked", self.start_quota)
         self.quota_end = Gtk.Button(label="End session")
         self.quota_end.connect("clicked", self.end_quota)
-        self.quota_remove = Gtk.Button(label="Remove")
-        self.quota_remove.connect("clicked", self.remove_quota)
         self.quota_label = dim("")
-        box.pack_start(section(
-            "Allowance", dim("Time to use what the block blocks, in sessions you open."),
-            quota_row, sessions_row, buttons(self.quota_set, self.quota_start, self.quota_end, self.quota_remove),
-            self.quota_label,
-            help="Sessions you open lift the block until the period's time is spent. A session only "
-                 "spends time while the block is in use: its app in front, its site in the focused "
-                 "tab, or playing sound or video. An allowance protects nothing by itself: changes "
-                 "apply at once until the block is locked; then it only takes less time or fewer "
-                 "sessions. Per window: each opening of a block window is a period."), False, False, 0)
+        self.quota_fields = [quota_row, sessions_row]
+        box.pack_start(switch_section("Allowance", self.quota_switch, self.quota_fields,
+                                      buttons(self.quota_start, self.quota_end), self.quota_label), False, False, 0)
 
         self.work_minutes = DurationField(25 * 60, minimum=60, maximum=86400, width=8)
         self.break_minutes = DurationField(5 * 60, minimum=60, maximum=86400, width=8)
         pomodoro_row = form_row("Work", self.work_minutes,
                                 Gtk.Label(label="then a break of", valign=Gtk.Align.START, margin_top=6),
                                 self.break_minutes)
-        set_pomodoro = Gtk.Button(label="Save")
-        set_pomodoro.connect("clicked", self.set_pomodoro)
-        clear_pomodoro = Gtk.Button(label="Turn off")
-        clear_pomodoro.connect("clicked", self.clear_pomodoro)
-        self.long_check = Gtk.CheckButton(valign=Gtk.Align.START, margin_top=6,
-                                          tooltip_text="A long break now and then, instead of the short one")
+        self.long_check = Gtk.CheckButton(valign=Gtk.Align.START, margin_top=6)
         self.long_minutes = DurationField(15 * 60, minimum=60, maximum=86400, width=8)
         self.long_every = NumberField(4, 2, 20, width=4)
         long_row = form_row("Long break", self.long_check, self.long_minutes,
                             Gtk.Label(label="every", valign=Gtk.Align.START, margin_top=6), self.long_every,
                             Gtk.Label(label="work periods", valign=Gtk.Align.START, margin_top=6))
-        box.pack_start(section(
-            "Pomodoro", dim("Work and break take turns while the block is on, work first."),
-            pomodoro_row, long_row, buttons(set_pomodoro, clear_pomodoro),
-            help="While the block is on, it pauses for the break after each work period; its rhythm "
-                 "starts again each time the block is enabled (R-SCHED-3). During a work period the "
-                 "block's allowance can't be used. Locks stay on through the breaks."), False, False, 0)
+        self.pomodoro_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.form_watch("pomodoro", (self.pomodoro_switch, self.work_minutes, self.break_minutes, self.long_check,
+                                     self.long_minutes, self.long_every), self.pomodoro_args)
+        self.pomodoro_fields = [pomodoro_row, long_row]
+        box.pack_start(switch_section("Pomodoro", self.pomodoro_switch, self.pomodoro_fields), False, False, 0)
 
         # §3.6 reward: saved up to one break, accumulating until a period
         # ends, or each part kept for a time the user picks (no upper limit).
@@ -645,53 +621,88 @@ class _ModesAndBlockView:
         self.reward_keep.connect("changed", lambda combo: self.reward_keep_time.set_visible(
             combo.get_active_id() == "time"))
         keep_row = form_row("Keep it", self.reward_keep, self.reward_keep_time)
-        save_reward = Gtk.Button(label="Save reward")
-        save_reward.connect("clicked", self.set_allowance)
-        remove_reward = Gtk.Button(label="Remove")
-        remove_reward.connect("clicked", self.clear_allowance)
+        self.reward_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.form_watch("reward", (self.reward_switch, self.allowance_minutes, self.allowance_per, self.reward_keep,
+                                   self.reward_keep_time), self.reward_args)
         self.break_start = Gtk.Button(label="Take a break now")
         self.break_start.connect("clicked", self.start_break)
         self.break_end = Gtk.Button(label="End break")
         self.break_end.connect("clicked", self.end_break)
         self.break_label = dim("")
-        box.pack_start(section(
-            "Reward", dim("Break time earned while the block works, to take when you choose."),
-            allowance_row, keep_row, buttons(save_reward, remove_reward, self.break_start, self.break_end),
-            self.break_label,
-            help="Break time is earned while the block is on and the computer is in use, and kept as "
-                 "chosen: up to one break, until the window, day, week or month ends, or each part "
-                 "for as long as you choose. Take it when you choose, also while the block is locked; "
-                 "the block comes back by itself. Allowing more breaks weakens the block, so decide "
-                 "before locking it."), False, False, 0)
+        self.reward_fields = [allowance_row, keep_row]
+        box.pack_start(switch_section("Reward", self.reward_switch, self.reward_fields,
+                                      buttons(self.break_start, self.break_end), self.break_label), False, False, 0)
 
         self.relock_check = Gtk.CheckButton(label="Unlocking gives a break of")
         self.relock_minutes = DurationField(5 * 60, minimum=60, maximum=4 * 3600, width=8)
-        relock_save = Gtk.Button(label="Save")
-        relock_save.connect("clicked", self.set_relock)
         relock_row = form_row("Text break", self.relock_check, self.relock_minutes,
                               Gtk.Label(label="then the block is back with its locks", valign=Gtk.Align.START,
-                                        margin_top=6), relock_save)
+                                        margin_top=6))
+        self.form_watch("relock", (self.relock_check, self.relock_minutes), self.relock_args)
         # §3.6 delay break: asked for, it begins after a countdown.
         self.delay_break_check = Gtk.CheckButton(label="Delay break of")
         self.delay_break_minutes = DurationField(600, minimum=60, maximum=4 * 3600, width=8)
         self.delay_wait_minutes = DurationField(1800, minimum=60, maximum=86400, width=8)
-        delay_save = Gtk.Button(label="Save")
-        delay_save.connect("clicked", self.set_delay_break)
-        self.delay_request = Gtk.Button(label="Request break")
+        self.form_watch("delay", (self.delay_break_check, self.delay_break_minutes, self.delay_wait_minutes),
+                        self.delay_break_args)
+        self.delay_request = Gtk.Button(label="Request break", no_show_all=True)
         self.delay_request.connect("clicked", lambda _b: self.selected and self.run(["break", "request", self.selected]))
         delay_row = form_row("Delay break", self.delay_break_check, self.delay_break_minutes,
                              Gtk.Label(label="after waiting", valign=Gtk.Align.START, margin_top=6),
-                             self.delay_wait_minutes, delay_save, self.delay_request)
-        box.pack_start(section(
-            "Breaks that keep the locks", dim("A break after a challenge or a countdown; the block stays locked."),
-            relock_row, delay_row,
-            help="Text break: passing the text lock's challenge or giving the password doesn't end the "
-                 "block's lock, it lifts the block for a while; unlocking again during that break ends "
-                 "it. Delay break: asked for, it begins after the wait you chose."), False, False, 0)
+                             self.delay_wait_minutes, self.delay_request)
+        box.pack_start(section("Breaks that keep the locks", relock_row, delay_row), False, False, 0)
         for row in (quota_row, sessions_row, pomodoro_row, long_row, allowance_row, keep_row, relock_row, delay_row):
             top_align(row)
             flow_row(row)
         return box
+
+    # One Save edits (owner 2026-12-15) ------------------------------------
+    def form_watch(self, key, widgets, build):
+        """What is typed into widgets is kept as key's edit of the opened
+        block until Save edits runs build (its commands, or None)."""
+        def edited(*_args):
+            self.form_edit(key, build)
+        for widget in widgets:
+            if hasattr(widget, "on_change"):
+                widget.on_change(edited)
+            elif isinstance(widget, Gtk.Switch):
+                widget.connect("notify::active", edited)
+            elif isinstance(widget, Gtk.SpinButton):
+                widget.connect("value-changed", edited)
+            elif isinstance(widget, Gtk.ComboBox):
+                widget.connect("changed", edited)
+            elif isinstance(widget, Gtk.ToggleButton):
+                widget.connect("toggled", edited)
+            elif isinstance(widget, Gtk.Entry):
+                widget.connect("changed", edited)
+
+    def form_edit(self, key, build):
+        if getattr(self, "form_filling", False) or self.updating or not self.selected:
+            return
+        pending = self.__dict__.setdefault("form_pending", {})
+        pending[(self.selected, key)] = build
+        self.show_draft_bars(self.blocks.get(self.selected) or {})
+
+    def form_held(self, key, name=None):
+        """Whether key has an edit waiting for Save edits: a refresh leaves
+        its fields as typed."""
+        return (name or self.selected, key) in self.__dict__.get("form_pending", {})
+
+    def form_drop(self, key=None, name=None):
+        pending = self.__dict__.get("form_pending", {})
+        name = name or self.selected
+        for k in [k for k in pending if k[0] == name and (key is None or k[1] == key)]:
+            del pending[k]
+
+    def form_edits(self, name=None):
+        name = name or self.selected
+        return [(k[1], build) for k, build in self.__dict__.get("form_pending", {}).items() if k[0] == name]
+
+    def show_draft_bars(self, block):
+        editing = bool(block.get("draft")) or bool(self.form_edits(block.get("name")))
+        for bar, label in self.draft_bars:
+            bar.set_visible(editing)
+            label.set_text("Unsaved edits" if editing else "")
 
     def update_block_list(self):
         # §4.3: a draft shows in its block's place, never in the list; the
@@ -717,7 +728,8 @@ class _ModesAndBlockView:
                 self.block_list.add(row)
             self.block_list.show_all()
         if self.selected not in self.blocks:
-            if self.selected is not None and self.blocks_stack.get_visible_child_name() == "detail":
+            if self.selected is not None and self.blocks_stack.get_visible_child_name() in (
+                    "detail", "breaks", "nepsis", "automation"):
                 # The opened block is gone (deleted elsewhere): back to the
                 # list rather than opening another block (§4.2).
                 self.blocks_stack.set_visible_child_name("cards")
@@ -751,23 +763,50 @@ class _ModesAndBlockView:
         self.run(["block", "draft", name], password + "\n" if password else None, then=then)
 
     def has_edits(self, name=None):
-        """Whether a block (the opened one) has unsaved edits: a draft."""
+        """Whether a block (the opened one) has unsaved edits: a draft, or
+        fields typed into and not saved yet."""
         name = name or self.selected
-        return bool(name and (self.blocks.get(name) or {}).get("draft"))
+        return bool(name and ((self.blocks.get(name) or {}).get("draft") or self.form_edits(name)))
 
     def finish_draft(self, how, name=None):
-        """§4.3: Save edits applies the draft to its block (weakening parts
-        refused on a locked block, and named); Discard drops it."""
+        """§4.3: Save edits applies the typed fields and the draft to the
+        block (weakening parts refused on a locked block, and named);
+        Discard drops both."""
         name = name or self.selected
-        if self.has_edits(name):
+        if not name:
+            return
+        if how == "save" and self.form_edits(name):
+            commands = []
+            for _key, build in self.form_edits(name):
+                built = build()
+                if built is None:
+                    return
+                commands.extend(built)
+            self.form_drop(name=name)
+
+            # Commands go to the draft only while the block is opened (to_draft).
+            drafted = bool((self.blocks.get(name) or {}).get("draft")) or (self.opened_block() == name and any(
+                draft_position(c, DRAFT_EDITS) is not None for c in commands))
+
+            def run_from(i):
+                if i < len(commands):
+                    self.run(commands[i], then=lambda _o: run_from(i + 1))
+                elif drafted:
+                    self.run(["block", "draft", name, "save"])
+            run_from(0)
+            return
+        self.form_drop(name=name)
+        if (self.blocks.get(name) or {}).get("draft"):
             self.run(["block", "draft", name, how])
+        else:
+            self.state_json = None
+            self.refresh()
 
     def ask_unsaved(self, name):
         """Leaving a block with unsaved edits: "save", "cancel" (discard)
         or None (stay)."""
         dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
-                                   text=f"Save the edits to {name}?",
-                                   secondary_text="Its websites and apps change only when you save them.")
+                                   text=f"Save the edits to {name}?")
         dialog.add_button("Discard", 2)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
         save = dialog.add_button("Save edits", Gtk.ResponseType.OK)
@@ -780,7 +819,8 @@ class _ModesAndBlockView:
         """Leaves the opened block (back to the list unless to_cards is
         False); unsaved edits are asked about first. False: stay."""
         name = self.selected
-        if self.has_edits(name) and self.blocks_stack.get_visible_child_name() == "detail":
+        if self.has_edits(name) and self.blocks_stack.get_visible_child_name() in (
+                "detail", "breaks", "nepsis", "automation"):
             answer = self.ask_unsaved(name)
             if answer is None:
                 return False
@@ -790,6 +830,13 @@ class _ModesAndBlockView:
         return True
 
     def show_block(self):
+        self.form_filling = True
+        try:
+            self.fill_block()
+        finally:
+            self.form_filling = False
+
+    def fill_block(self):
         block = self.blocks.get(self.selected)
         self.detail.set_sensitive(block is not None)
         if block is None:
@@ -819,11 +866,7 @@ class _ModesAndBlockView:
         # and Apps tabs show the draft once there is one (made at the first
         # edit); Save edits applies it, Discard drops it.
         content = self.blocks.get(block.get("draft") or "") or block
-        editing = content is not block
-        self.draft_bar.set_visible(editing)
-        self.draft_label.set_text("Unsaved edits to its websites and apps: they apply when you save them."
-                                  + (" What would weaken it while it is locked is refused then, and named."
-                                     if block.get("held") else "") if editing else "")
+        self.show_draft_bars(block)
         self.update_lists(content.get("lists", []), content.get("phrase_sets", []))
         self.apps.set_items(content["apps"], owner=block["name"])
         self.titles.set_items(content.get("titles", []), owner=block["name"])
@@ -837,9 +880,7 @@ class _ModesAndBlockView:
         self.block_mode_label.set_text(f"In the mode {in_mode}: it has the mode's automation, changed on the "
                                        f"mode for all its blocks. Its own is kept for when it is taken out."
                                        if in_mode else "")
-        self.automation_button.set_sensitive(not in_mode)
-        self.automation_button.set_tooltip_text(f"Automated by '{in_mode}'" if in_mode else
-                                                "What switches it by itself: its windows and places")
+        self.automation_button.set_visible(not in_mode)
         self.automation_title.set_text(f"Automation of {block['name']}")
         if in_mode and self.blocks_stack.get_visible_child_name() == "automation":
             self.blocks_stack.set_visible_child_name("detail")
@@ -879,71 +920,88 @@ class _ModesAndBlockView:
         self.place_to_show = None
         self.block_places.show_places(block.get("places") or [], "this block", bool(settings.get("default_on")),
                                       bool(settings.get("need_both")), bool(block.get("schedules")))
-        if not self.schedule_lead.has_focus():
+        if not self.form_held("schedule_lock") and not self.schedule_lead.has_focus():
             self.schedule_lock.set_active(block.get("schedule_lock", False))
             self.schedule_lead.set_value(block.get("schedule_lead", 0))
         allowance, balance = block.get("break_allowance", 0), block.get("break_balance", 0)
-        if allowance and not self.reward_keep.has_focus() and not self.reward_keep_time.entry.has_focus():
+        if not self.form_held("reward"):
+            set_switch(self.reward_switch, bool(allowance))
+            if allowance:
+                self.allowance_minutes.set_value(allowance // 60)
+                self.allowance_per.set_value(max(block.get("break_per", 3600), 300) // 60)
             keep = block.get("break_keep") or "one"
             if keep.isdigit():
                 self.reward_keep_time.set_seconds(int(keep))
                 keep = "time"
             self.reward_keep.set_active_id(keep)
         paused = block.get("paused_seconds", 0)
-        self.break_start.set_sensitive(block["active"] and allowance > 0 and balance >= 60 and not paused)
-        self.break_end.set_sensitive(bool(paused))
+        self.break_start.set_visible(block["active"] and allowance > 0 and balance >= 60 and not paused)
+        self.break_end.set_visible(bool(paused))
         if paused:
             text = f"On a break for {fmt_seconds(paused)} more."
         elif allowance:
-            text = (f"Reward: {allowance // 60} min per {block.get('break_per', 0) // 60} min of blocking. "
-                    f"Earned: {balance // 60} min.")
+            text = f"Earned: {balance // 60} min."
         else:
-            text = "No reward."
-        if block.get("relock"):
-            text += f" Unlocking gives a break of {block['relock'] // 60} min."
+            text = ""
         if block.get("delay_break_in"):
             text += f" Its delay break begins in {fmt_seconds(block['delay_break_in'])}."
-        self.break_label.set_text(text)
-        if not self.delay_break_minutes.has_focus() and not self.delay_wait_minutes.has_focus():
+        self.break_label.set_text(text.strip())
+        if not self.form_held("relock"):
+            self.relock_check.set_active(bool(block.get("relock")))
+            if block.get("relock"):
+                self.relock_minutes.set_value(block["relock"] // 60)
+        if not self.form_held("delay"):
             self.delay_break_check.set_active(bool(block.get("delay_break")))
             if block.get("delay_break"):
                 self.delay_break_minutes.set_value(block["delay_break"] // 60)
                 self.delay_wait_minutes.set_value(block.get("delay_wait", 0) // 60)
-        self.delay_request.set_sensitive(bool(block.get("delay_break")) and not block.get("delay_break_in") and not paused)
+        self.delay_request.set_visible(bool(block.get("delay_break")) and not block.get("delay_break_in")
+                                       and not paused)
+        if not self.form_held("pomodoro"):
+            set_switch(self.pomodoro_switch, bool(block.get("pomodoro_on")))
+        if not self.form_held("pomodoro") and block.get("pomodoro_on"):
+            self.work_minutes.set_value(block["pomodoro_on"] // 60)
+            self.break_minutes.set_value(block.get("pomodoro_off", 300) // 60)
+            self.long_check.set_active(bool(block.get("pomodoro_long")))
+            if block.get("pomodoro_long"):
+                self.long_minutes.set_value(block["pomodoro_long"] // 60)
+                self.long_every.set_value(block.get("pomodoro_every") or 4)
 
         self.start_button.set_label("Add locks…" if block["active"] else "Start")
-        self.start_button.set_sensitive(True)
+        # Owner 2026-12-15: a button shows only when it can be used.
         # §3.4: unlocking lifts locks (a delay lock starts counting down) and
         # leaves the block on; stopping needs every lock lifted.
-        self.stop_button.set_sensitive(block["active"] and not block["held"])
-        self.unlock_button.set_sensitive(
-            (block["char_locked"] or block["password_locked"]
-             or (block["delay_seconds"] > 0 and not block.get("delay_left")))
+        self.stop_button.set_visible(block["active"] and not block["held"])
+        self.unlock_button.set_visible(
+            bool(block["char_locked"] or block["password_locked"]
+                 or (block["delay_seconds"] > 0 and not block.get("delay_left")))
             and not block["lock_seconds"] and not block["restart_locked"])
-        self.extend_button.set_sensitive(block["active"] and "timer" in (block.get("lock_order") or []))
-        self.delete_button.set_sensitive(not block["active"] and not block["held"])
+        self.extend_button.set_visible(block["active"] and "timer" in (block.get("lock_order") or []))
+        self.delete_button.set_visible(not block["active"] and not block["held"])
 
         limit = block["quota_limit"]
-        self.quota_start.set_sensitive(limit > 0 and not block["quota_open"] and block["quota_used"] < limit)
-        self.quota_end.set_sensitive(block["quota_open"])
-        self.quota_remove.set_sensitive(limit > 0)
-        if limit and not self.quota_refill.has_focus() and not self.quota_minutes.has_focus():
+        sessions = block.get("quota_sessions", 0)
+        self.quota_start.set_visible(limit > 0 and sessions > 0 and not block["quota_open"]
+                                     and block["quota_used"] < limit)
+        self.quota_end.set_visible(sessions > 0 and block["quota_open"])
+        if not self.form_held("allowance"):
+            set_switch(self.quota_switch, bool(limit))
+        if limit and not self.form_held("allowance"):
             self.quota_per.set_active_id(block.get("quota_period") or "day")
             self.quota_refill.set_text(block.get("quota_refill") or "00:00")
-            self.quota_sessions.set_value(block.get("quota_sessions", 0))
+            self.quota_sessions.set_value(sessions)
             self.quota_minutes.set_value(limit // 60)
         self.quota_label.set_text(
             f"Used this {block.get('quota_period') or 'day'}: {block['quota_used'] // 60} of {limit // 60} min"
-            + (f" · sessions {block.get('quota_sessions_used', 0)} of {block['quota_sessions']}"
-               if block.get("quota_sessions") else "")
-            + (" · session open" if block["quota_open"] else "") if limit else "No allowance set.")
+            + (f" · sessions {block.get('quota_sessions_used', 0)} of {sessions}" if sessions else "")
+            if limit else "")
         self.block_nepsis_label.set_text(words(block, "nepsis"))
         self.block_nepsis_off_button.set_visible(bool((block.get("nepsis") or {}).get("steps")))
-        # §4.3: settings of these two tabs kept in the draft until Save edits.
+        # §4.3: settings of these two views kept in the draft until Save edits.
         kept = block.get("draft_kept") or []
         for label, items in ((self.quota_kept_label, [k for k in kept if not k.startswith("Bypass prevention")]),
                              (self.nepsis_kept_label, [k for k in kept if k.startswith("Bypass prevention")])):
-            label.set_markup("<b>Not saved yet</b> (applies with Save edits): " +
+            label.set_markup("<b>Not saved yet</b>: " +
                              GLib.markup_escape_text("; ".join(items)) if items else "")
             label.set_visible(bool(items))
 

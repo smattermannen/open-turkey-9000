@@ -1,9 +1,11 @@
-// §4.10 one automation clip of circadian rhythm (the GTK GUI's ClipEditor):
-// a 24-hour curve of points. Right-click adds a point (on a point: removes
-// it); drag a point to move it (Shift: to the minute); drag the small
-// handle in the middle of a stretch to bend it; double-click a point or
-// handle to type exact values. The keyboard's way: Points…, a list of the
-// points to add, change and remove.
+// §4.10 one automation clip of circadian rhythm (the GTK GUI's ClipEditor),
+// handled as an FL Studio automation clip (owner 2026-12-15): right-click
+// on the clip adds a point and keeps dragging it while held; right-click a
+// point for its menu (Delete, the curve to the next point); Alt+click a
+// point deletes it; drag a point to move it (Alt or Shift: no snapping);
+// drag the handle in the middle of a stretch up or down to bend it,
+// right-click it to straighten; double-click a point or handle to type
+// exact values. The keyboard's way: Points…, a list of the points.
 using System.Globalization;
 using Kc9k.Core;
 using Microsoft.UI;
@@ -29,7 +31,8 @@ public sealed partial class ClipEditor : Grid
     double minute;
     bool active;
     public double? Playhead { get; set; }
-    (string Kind, int Index, double StartY, double StartTension)? drag;
+    (string Kind, int Index, double StartY, double StartTension, bool Right)? drag;
+    MenuFlyout? menu;
     bool moved;
 
     /// <summary>After an edit: whether a point was dragged (its preview then ends).</summary>
@@ -45,7 +48,7 @@ public sealed partial class ClipEditor : Grid
         Points = Copy(lane.Points);
         Height = 200;
         Children.Add(canvas);
-        AutomationProperties.SetName(this, $"{lane.Title}: right-click adds a point; Points… edits them by keyboard");
+        AutomationProperties.SetName(this, lane.Title);
         AutomationProperties.SetAutomationId(this, "Clip_" + lane.Name);
         SizeChanged += (_, _) => Draw();
         ActualThemeChanged += (_, _) => Draw();
@@ -53,10 +56,10 @@ public sealed partial class ClipEditor : Grid
         canvas.PointerMoved += MovedPointer;
         canvas.PointerReleased += Released;
         canvas.DoubleTapped += OnDoubleTap;
-        canvas.RightTapped += OnRightTap;
+        canvas.RightTapped += (_, e) => e.Handled = true;
     }
 
-    static List<ClipPoint> Copy(IEnumerable<ClipPoint> p) => [.. p.Select(x => new ClipPoint { Minute = x.Minute, Value = x.Value, Tension = x.Tension })];
+    static List<ClipPoint> Copy(IEnumerable<ClipPoint> p) => [.. p.Select(x => new ClipPoint { Minute = x.Minute, Value = x.Value, Tension = x.Tension, Mode = x.Mode })];
 
     /// <summary>Takes the stored clip over, unless a drag is under way.</summary>
     public void SetData(Lane l, double now, bool on)
@@ -167,11 +170,7 @@ public sealed partial class ClipEditor : Grid
             canvas.Children.Add(new Line { X1 = px, X2 = px, Y1 = y, Y2 = y + h, Stroke = faint, StrokeThickness = 1 });
             Label(Clock.Hour(hour), Math.Clamp(px - 16, x - 10, x + w - 30), y + h + 11, soft);
         }
-        if (Points.Count == 0)
-        {
-            Label("No points yet: right-click to add one.", x + w / 2 - 110, y + h / 2 - 8, soft);
-            return;
-        }
+        if (Points.Count == 0) return;
         var samples = new List<(double X, double V)>();
         for (var step = 0.0; step <= w; step += 2) samples.Add((x + step, Clips.Value(Points, Math.Min(step / w * 1440, 1439.999)) ?? 0));
         var baseY = y + h;
@@ -225,35 +224,85 @@ public sealed partial class ClipEditor : Grid
 
     string Describe(double v) => lane.Unit == "K" ? $"{v:0} K" : $"{v:0} %";
 
-    static bool Shift() => InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+    static bool Down(VirtualKey key) => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
-    void OnRightTap(object sender, RightTappedRoutedEventArgs e)
-    {
-        var p = e.GetPosition(canvas);
-        if (PointAt(p) is int i) Points.RemoveAt(i);
-        else
-        {
-            var m = MinuteOf(p.X, Shift());
-            Points.RemoveAll(q => q.Minute == m);
-            Points.Add(new ClipPoint { Minute = m, Value = ValueOf(p.Y) });
-            Points.Sort((a, b) => a.Minute.CompareTo(b.Minute));
-        }
-        Draw();
-        Changed?.Invoke(this, false);
-        e.Handled = true;
-    }
+    /// <summary>As FL Studio: Alt (or Shift) moves without snapping.</summary>
+    static bool Shift() => Down(VirtualKey.Shift) || Down(VirtualKey.Menu);
 
     void Pressed(object sender, PointerRoutedEventArgs e)
     {
         var pt = e.GetCurrentPoint(canvas);
-        if (!pt.Properties.IsLeftButtonPressed) return;
         var p = pt.Position;
         moved = false;
-        if (PointAt(p) is int i) drag = ("point", i, 0, 0);
-        else if (HandleAt(p) is int s) drag = ("tension", s, p.Y, Points[s].Tension);
+        if (pt.Properties.IsRightButtonPressed)
+        {
+            if (PointAt(p) is int at) PointMenu(at, p);
+            else if (HandleAt(p) is int bent)
+            {
+                Points[bent].Tension = 0;
+                Draw();
+                Changed?.Invoke(this, false);
+            }
+            else
+            {
+                // A new point, dragged on while the button is held.
+                var m = MinuteOf(p.X, Shift());
+                Points.RemoveAll(q => q.Minute == m);
+                var point = new ClipPoint { Minute = m, Value = ValueOf(p.Y) };
+                Points.Add(point);
+                Points.Sort((a, b) => a.Minute.CompareTo(b.Minute));
+                drag = ("point", Points.IndexOf(point), 0, 0, true);
+                moved = true;
+                canvas.CapturePointer(e.Pointer);
+                Draw();
+            }
+            e.Handled = true;
+            return;
+        }
+        if (!pt.Properties.IsLeftButtonPressed) return;
+        if (PointAt(p) is int i)
+        {
+            if (Down(VirtualKey.Menu))
+            {
+                Delete(i);
+                e.Handled = true;
+                return;
+            }
+            drag = ("point", i, 0, 0, false);
+        }
+        else if (HandleAt(p) is int s) drag = ("tension", s, p.Y, Points[s].Tension, false);
         else return;
         canvas.CapturePointer(e.Pointer);
         e.Handled = true;
+    }
+
+    void Delete(int index)
+    {
+        Points.RemoveAt(index);
+        Draw();
+        Changed?.Invoke(this, false);
+    }
+
+    /// <summary>A point's menu: Delete, and the curve to the next point.</summary>
+    void PointMenu(int index, Point at)
+    {
+        menu = new MenuFlyout();
+        var delete = new MenuFlyoutItem { Text = "Delete" };
+        delete.Click += (_, _) => Delete(index);
+        menu.Items.Add(delete);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var (key, title) in Clips.Modes)
+        {
+            var item = new RadioMenuFlyoutItem { Text = title, GroupName = "curve", IsChecked = Points[index].Mode == key };
+            item.Click += (_, _) =>
+            {
+                Points[index].Mode = key;
+                Draw();
+                Changed?.Invoke(this, false);
+            };
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(canvas, at);
     }
 
     void MovedPointer(object sender, PointerRoutedEventArgs e)
@@ -263,8 +312,8 @@ public sealed partial class ClipEditor : Grid
         {
             var (x, _, w, _) = Plot();
             string? tip = null;
-            if (PointAt(p) is int i) tip = $"{Clock.Show(Points[i].Minute)}  {Describe(Points[i].Value)}\nDrag to move · right-click to remove · double-click to type";
-            else if (HandleAt(p) is int s) tip = $"Bend {Points[s].Tension:+0.00;-0.00;0}\nDrag up or down to bend this stretch · double-click to type";
+            if (PointAt(p) is int i) tip = $"{Clock.Show(Points[i].Minute)}  {Describe(Points[i].Value)}";
+            else if (HandleAt(p) is int s) tip = $"Bend {Points[s].Tension:+0.00;-0.00;0}";
             else if (Points.Count > 0 && p.X >= x && p.X <= x + w) tip = $"{Clock.Show((p.X - x) / w * 1440)}  {Describe(Clips.Value(Points, (p.X - x) / w * 1440) ?? 0)}";
             ToolTipService.SetToolTip(canvas, tip);
             return;
@@ -289,8 +338,11 @@ public sealed partial class ClipEditor : Grid
 
     void Released(object sender, PointerRoutedEventArgs e)
     {
-        canvas.ReleasePointerCapture(e.Pointer);
         if (drag is not { } d) return;
+        // Only the button that started the drag ends it.
+        var kind = e.GetCurrentPoint(canvas).Properties.PointerUpdateKind;
+        if (d.Right ? kind != Microsoft.UI.Input.PointerUpdateKind.RightButtonReleased : kind == Microsoft.UI.Input.PointerUpdateKind.RightButtonReleased) return;
+        canvas.ReleasePointerCapture(e.Pointer);
         drag = null;
         if (moved) Changed?.Invoke(this, d.Kind == "point");
         Draw();
@@ -312,8 +364,12 @@ public sealed partial class ClipEditor : Grid
         var value = new NumberBox { Minimum = lane.Min, Maximum = lane.Max, Value = point.Value, SmallChange = lane.Unit == "K" ? 50 : 1, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline }
             .Named($"Value ({(lane.Unit == "K" ? "K" : "%")})", "PointValue");
         var bend = new NumberBox { Minimum = -1, Maximum = 1, Value = point.Tension, SmallChange = 0.05, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline }
-            .Named("Bend to the next point", "PointBend").Tip("0 is straight, above 0 bulges it up, below 0 down.");
-        var body = Ui.Column(8, Ui.Text("Time"), time, Ui.Text($"Value ({(lane.Unit == "K" ? "K" : "%")})"), value, Ui.Text("Bend to the next point"), bend);
+            .Named("Bend to the next point", "PointBend");
+        var curve = new ComboBox { MinWidth = 180 }.Named("Curve to the next point", "PointCurve");
+        foreach (var (key, title) in Clips.Modes) curve.Items.Add(new ComboBoxItem { Content = title, Tag = key });
+        curve.SelectedIndex = Math.Max(0, Array.FindIndex(Clips.Modes, m => m.Key == point.Mode));
+        var body = Ui.Column(8, Ui.Text("Time"), time, Ui.Text($"Value ({(lane.Unit == "K" ? "K" : "%")})"), value, Ui.Text("Bend to the next point"), bend,
+            Ui.Text("Curve to the next point"), curve);
         if (!await window.Controller.Dialogs.Ask($"{lane.Title}: point", body, "Save", () => time.IsValid, w => time.Changed += w)) return;
         var m = time.Minute ?? 0;
         if (isNew) Points.Add(point);
@@ -321,6 +377,7 @@ public sealed partial class ClipEditor : Grid
         point.Minute = m;
         point.Value = double.IsNaN(value.Value) ? point.Value : value.Value;
         point.Tension = double.IsNaN(bend.Value) ? 0 : Math.Round(bend.Value, 2);
+        point.Mode = (curve.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         Points.Sort((a, b) => a.Minute.CompareTo(b.Minute));
         Draw();
         Changed?.Invoke(this, false);
@@ -333,7 +390,9 @@ public sealed partial class ClipEditor : Grid
         void Fill()
         {
             list.Items.Clear();
-            foreach (var p in Points) list.Items.Add($"{Clock.Show(p.Minute)}  {Describe(p.Value)}" + (p.Tension != 0 ? $"  bend {p.Tension:+0.00;-0.00}" : ""));
+            foreach (var p in Points)
+                list.Items.Add($"{Clock.Show(p.Minute)}  {Describe(p.Value)}" + (p.Tension != 0 ? $"  bend {p.Tension:+0.00;-0.00}" : "")
+                    + (p.Mode.Length > 0 ? "  " + Clips.Modes.First(m => m.Key == p.Mode).Title.ToLowerInvariant() : ""));
         }
         Fill();
         var body = Ui.Column(8, list, Ui.Row(6,

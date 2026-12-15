@@ -107,7 +107,7 @@ card.place_checks["title"].set_active(True); settle()
 check(lists()["Blocked"]["where"] == ["url", "title"], "Blocked ticks title from its card")
 # §3.9 rate from the card of a text list: saved through 'kc9k list rate'.
 card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Mixed")
-card.rates["block"].set_value(2.5); card.save_numbers(None); settle()
+card.rates["block"].set_value(2.5); win.finish_draft("save"); settle()
 rate = [a for a in lists()["Mixed"]["actions"] if a["action"] == "block"][0].get("rate")
 check(rate == 25, "rate saved from the card: %s" % rate)
 # §3.11 block password: contents hidden until it is typed.
@@ -159,11 +159,11 @@ win.autostarts.on_remove("at 08:00 weekdays", 1); settle()
 check(win.blocks["b"]["autostarts"] == [], "autostart removed")
 # §3.6 delay break from the Breaks section.
 win.selected = "b"; win.delay_break_check.set_active(True); win.delay_break_minutes.set_value(10)
-win.delay_wait_minutes.set_value(30); win.set_delay_break(None); settle(); win.show_block()
+win.delay_wait_minutes.set_value(30); win.finish_draft("save"); settle(); win.show_block()
 check(win.blocks["b"].get("delay_break") == 600 and win.blocks["b"].get("delay_wait") == 1800, "delay break saved")
 # §3.6 allowance per week, refilled at 04:00, from the block page.
-win.selected = "b"; win.quota_minutes.set_value(300); win.quota_per.set_active_id("week")
-win.quota_refill.set_text("04:00"); win.set_quota(None); settle(); win.show_block()
+win.selected = "b"; win.quota_switch.set_active(True); win.quota_minutes.set_value(300); win.quota_per.set_active_id("week")
+win.quota_refill.set_text("04:00"); win.finish_draft("save"); settle(); win.show_block()
 blk = win.blocks["b"]
 check(blk["quota_limit"] == 18000 and blk.get("quota_period") == "week" and blk.get("quota_refill") == "04:00",
       "allowance per week saved: %s %s %s" % (blk["quota_limit"], blk.get("quota_period"), blk.get("quota_refill")))
@@ -245,10 +245,9 @@ check(win.blocks_stack.get_visible_child_name() == "cards" and "b (draft)" not i
 def block_state(name):
     return next(b for b in json.loads(cli("gui-state").stdout)["blocks"] if b["name"] == name)
 win.open_block("b"); settle()
-win.quota_minutes.set_value(45); win.set_quota(None); settle(); settle(); win.show_block()
-check("b (draft)" in win.blocks and block_state("b").get("quota_limit") != 45 * 60, "an allowance set in the tab waits for Save edits: %s" % block_state("b").get("quota_limit"))
-check(win.quota_kept_label.get_visible() and "Allowance: 45m" in win.quota_kept_label.get_text(),
-      "the tab says what is kept: %r" % win.quota_kept_label.get_text())
+win.quota_switch.set_active(True); win.quota_minutes.set_value(45); settle(); settle(); win.show_block()
+check(win.has_edits() and block_state("b").get("quota_limit") != 45 * 60, "an allowance typed in waits for Save edits: %s" % block_state("b").get("quota_limit"))
+check(win.quota_minutes.minutes == 45, "a state read keeps what was typed")
 win.run(["bypass", "set", "--block", "b", "--count", "3", "--within", "10m", "--then", "warning"]); settle(); settle(); win.show_block()
 check(win.nepsis_kept_label.get_visible() and not (block_state("b").get("nepsis") or {}).get("steps"),
       "bypass prevention waits too, said in its tab: %r" % win.nepsis_kept_label.get_text())

@@ -1,5 +1,5 @@
 """GUI smoke test for Extend timer… (§3.4, §4.6: extending a timer lock is
-its own action): the button is greyed out without a timer lock, and on a
+its own action): the button is not shown without a timer lock, and on a
 timer-locked block its dialog runs 'kc9k extend' after the lock
 confirmation; the lock ends 30 minutes later and no lock is added. Builds
 kc9k into a scratch folder, a wrapper with KC9K_DB = scratch file, loads
@@ -71,10 +71,10 @@ def settle():
 
 settle()
 win.open_block("plain"); settle()
-check(not win.extend_button.get_sensitive(), "Extend timer… greyed out on a block with no timer lock")
+check(not win.extend_button.get_visible(), "no Extend timer… on a block with no timer lock")
 
 win.open_block("timed"); settle()
-check(win.extend_button.get_sensitive(), "Extend timer… offered on a timer-locked block")
+check(win.extend_button.get_visible(), "Extend timer… offered on a timer-locked block")
 before, queue = lock_row("timed")
 real_run = Gtk.Dialog.run
 Gtk.Dialog.run = lambda d: Gtk.ResponseType.OK  # the dialog's 30 minutes, as it opens

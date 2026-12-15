@@ -26,6 +26,7 @@ block stricter and is always allowed; turning one off weakens it.
   kc9k social                              the settings there are
   kc9k social <block>                      what the block has on
   kc9k social <block> <setting> on|off
+  kc9k social <block> all on|off           every setting at once
   kc9k social <block> playlist <id or address> on|off
 
 A YouTube playlist is let through by its address in an exception list
@@ -70,6 +71,19 @@ page may then miss it until Killer Chicken 9000 is updated.`,
 			return fmt.Errorf("usage: kc9k social <block> <setting> on|off")
 		}
 		preset := strings.ToLower(args[1])
+		if preset == "all" {
+			on := args[2] == "on"
+			if err := ensureEditable(database, block, on); err != nil {
+				return err
+			}
+			for _, p := range db.SocialPresets {
+				if err := database.SetSocial(block, p.Name, on); err != nil {
+					return err
+				}
+			}
+			fmt.Printf("every social media setting %s for block '%s'\n", args[2], block)
+			return settle(database, block)
+		}
 		if !db.IsSocialPreset(preset) {
 			return fmt.Errorf("unknown setting %q ('kc9k social' lists them)", args[1])
 		}

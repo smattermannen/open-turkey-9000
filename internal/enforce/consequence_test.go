@@ -576,3 +576,49 @@ func TestAllowanceSessionLifts(t *testing.T) {
 		t.Errorf("not enabled after the session: %+v", got)
 	}
 }
+
+// §3.6: an allowance without a session limit lifts its block by itself
+// while time is left, locked too; a session limit waits for its opening.
+func TestAllowanceOpensByItself(t *testing.T) {
+	d := testDB(t)
+	for _, name := range []string{"games", "limited"} {
+		if err := d.CreateBlock(name); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.AddApps(name, []string{"steam"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	if err := d.ActivateBlock("games", true, 0, now.Add(time.Hour).Unix(), false); err != nil {
+		t.Fatal(err)
+	}
+	s := quota.New(3600, now.Unix(), quota.DayOf(now))
+	if err := d.SaveQuota("games", s); err != nil {
+		t.Fatal(err)
+	}
+	s.MaxSessions = 2
+	if err := d.SaveQuota("limited", s); err != nil {
+		t.Fatal(err)
+	}
+	if err := reconcileQuotas(d, now, now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if q, _ := d.GetQuota("games"); !q.Open {
+		t.Fatalf("a locked block's allowance stayed closed: %+v", q)
+	}
+	if q, _ := d.GetQuota("limited"); q.Open {
+		t.Fatalf("a session limit opened by itself: %+v", q)
+	}
+	// Spent: the block is enabled again and stays so.
+	spent, _ := d.GetQuota("games")
+	spent.Used = 3600
+	spent.Open = false
+	_ = d.SaveQuota("games", *spent)
+	if err := reconcileQuotas(d, now.Add(time.Second), now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if q, _ := d.GetQuota("games"); q.Open {
+		t.Fatalf("a spent allowance opened: %+v", q)
+	}
+}

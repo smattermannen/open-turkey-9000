@@ -300,13 +300,23 @@ public class ParityRealTests
 
     static void Type(GuiApp gui, int n, string text) => gui.Find($"Phrases_Gossip_Set{n}").AsTextBox().Text = text;
 
-    static AutomationElement Save(GuiApp gui) => gui.Find("Phrases_Gossip_Save");
+    /// <summary>Owner 2026-12-15: Add phrase shows only for a new phrase it can add.</summary>
+    static bool CanAdd(GuiApp gui) => gui.ById("Phrases_Gossip_Save") is { IsOffscreen: false, IsEnabled: true };
 
-    /// <summary>Presses the card's Save once what was typed has been read.</summary>
+    static bool Loaded(GuiApp gui) => gui.ById("Phrases_Gossip_DeletePhrase") is { IsOffscreen: false };
+
+    /// <summary>Presses Add phrase once what was typed has been read.</summary>
     static void SaveWhenReady(GuiApp gui)
     {
-        gui.WaitFor(() => Save(gui).IsEnabled, "Save can be used");
+        gui.WaitFor(() => CanAdd(gui), "Add phrase can be used");
         gui.Invoke("Phrases_Gossip_Save");
+    }
+
+    /// <summary>A change to a loaded phrase is saved with the block's Save edits.</summary>
+    static void SaveBlockEdits(GuiApp gui)
+    {
+        gui.WaitFor(() => gui.ById("SaveEdits") is { IsOffscreen: false }, "Save edits shown");
+        gui.Invoke("SaveEdits");
     }
 
     static List<string> Phrases(GuiApp gui) =>
@@ -325,7 +335,7 @@ public class ParityRealTests
         var r = item.BoundingRectangle;
         FlaUI.Core.Input.Mouse.DoubleClick(new System.Drawing.Point(r.Left + r.Width / 2, r.Top + r.Height / 2));
         FlaUI.Core.Input.Wait.UntilInputIsProcessed();
-        gui.WaitFor(() => Save(gui).Name == "Save changes", "the phrase loaded: Save changes");
+        gui.WaitFor(() => Loaded(gui), "the phrase loaded");
     }
 
     static readonly string[][] Gossip =
@@ -355,15 +365,15 @@ public class ParityRealTests
         Load(gui, GossipPhrase);
         Assert.Equal("celebrity, star", Editor(gui, 1));
         Assert.Equal("divorce, scandal", Editor(gui, 2));
-        Assert.False(Save(gui).IsEnabled, "an unchanged phrase can't be saved");
-        Assert.False(gui.FindButton("Remove word set 1").IsEnabled, "two word sets can't be removed");
+        Assert.False(CanAdd(gui), "a loaded phrase has no Add phrase");
+        Assert.True(gui.ByName("Remove word set 1") is null or { IsOffscreen: true }, "two word sets can't be removed");
         Type(gui, 2, "divorce, scandal, breakup");
-        gui.WaitFor(() => Save(gui).IsEnabled, "Save on after a change");
-        gui.Find("Phrases_Gossip_DeletePhrase");
+        gui.WaitFor(() => gui.ById("SaveEdits") is { IsOffscreen: false }, "Save edits after a change");
+        Type(gui, 2, "divorce, scandal");
         gui.Invoke("Phrases_Gossip_Cancel");
-        gui.FindName("Drop the unsaved phrase?");
-        gui.Invoke(gui.FindButton("Drop changes"));
-        gui.WaitFor(() => Editor(gui, 1) == "" && Save(gui).Name == "Add phrase" && !Save(gui).IsEnabled, "a cleared editor can't be saved");
+        Thread.Sleep(800);
+        Assert.Null(gui.DesktopByName("Drop the unsaved phrase?"));
+        gui.WaitFor(() => Editor(gui, 1) == "" && !CanAdd(gui), "a cleared editor can't be added");
         Assert.True(gui.ById("Phrases_Gossip_DeletePhrase") is null or { IsOffscreen: true }, "no Delete phrase for a new phrase");
 
         Type(gui, 1, "red");
@@ -374,24 +384,24 @@ public class ParityRealTests
         gui.WaitFor(() => gui.Window.FindAllDescendants().Any(e => (e.Properties.Name.ValueOrDefault ?? "") == "Phrase: [red] [car, truck] [big]?"), "the phrase built");
         for (var i = 0; i < 10; i++) gui.Invoke("Phrases_Gossip_AddSet");
         gui.Find("Phrases_Gossip_Set13");
-        Assert.True(gui.Find("Phrases_Gossip_AddSet").IsEnabled, "more than nine word sets");
+        gui.Find("Phrases_Gossip_AddSet"); // more than nine word sets
         for (var n = 13; n > 3; n--) gui.Invoke($"Phrases_Gossip_RemoveSet{n}");
         gui.Shot("built");
         SaveWhenReady(gui);
         gui.WaitFor(() => gui.Ran("phrase-set", "add", "Work (draft)", "Gossip", "[red] [car, truck] [big]?"), "kc9k phrase-set add … [red] [car, truck] [big]?");
         if (real)
         {
-            gui.WaitFor(() => Save(gui).Name == "Save changes", "the added phrase stays loaded");
+            gui.WaitFor(() => Loaded(gui), "the added phrase stays loaded");
             gui.Invoke("Phrases_Gossip_DeletePhrase");
             gui.Invoke(gui.FindButton("Delete"));
             gui.WaitFor(() => gui.Ran("phrase-set", "remove", "Work (draft)", "Gossip", "[red] [car, truck] [big]?"), "Delete phrase");
-            gui.WaitFor(() => Editor(gui, 1) == "" && Save(gui).Name == "Add phrase", "the editor empty after Delete phrase");
+            gui.WaitFor(() => Editor(gui, 1) == "" && !Loaded(gui), "the editor empty after Delete phrase");
             Assert.Null(gui.DesktopByName("Drop the unsaved phrase?"));
         }
 
         // A one-ended bridge: refused with a message, the editor keeps it.
-        gui.Invoke("Phrases_Gossip_Cancel");
-        if (gui.ById("Phrases_Gossip_Set3") is not null) gui.Invoke(gui.FindButton("Drop changes"));
+        if (Loaded(gui)) gui.Invoke("Phrases_Gossip_Cancel");
+        if (gui.ById("Phrases_Gossip_Set3") is not null) gui.Invoke("Phrases_Gossip_RemoveSet3");
         Type(gui, 1, "-gorilla");
         Type(gui, 2, "x");
         SaveWhenReady(gui);
@@ -427,18 +437,19 @@ public class ParityRealTests
         gui.Invoke("BlockCard_Work");
         Load(gui, GossipPhrase);
         Type(gui, 2, "divorce, scandal, breakup");
-        SaveWhenReady(gui);
+        SaveBlockEdits(gui);
         gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", GossipPhrase, "[celebrity, star] [divorce, scandal, breakup]"),
             "kc9k phrase-set change … (one step)");
         if (real)
         {
-            gui.WaitFor(() => Save(gui).Name == "Save changes" && !Save(gui).IsEnabled, "the changed phrase stays loaded");
+            gui.WaitFor(() => Loaded(gui) && Editor(gui, 2) == "divorce, scandal, breakup" && gui.ById("SaveEdits") is null, "the changed phrase stays loaded");
             Type(gui, 1, "celebrity, star, idol");
-            SaveWhenReady(gui);
+            SaveBlockEdits(gui);
             gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", "[celebrity, star] [divorce, scandal, breakup]", "[celebrity, star, idol] [divorce, scandal, breakup]"),
                 "the second change of the same phrase");
             Type(gui, 1, "CELEBRITY, STAR, IDOL");
-            gui.WaitFor(() => !Save(gui).IsEnabled, "a case-only change can't be saved");
+            Thread.Sleep(800);
+            Assert.True(gui.ById("SaveEdits") is null, "a case-only change is no edit");
             // Letter case alone is no unsaved change: Cancel asks nothing.
             gui.Invoke("Phrases_Gossip_Cancel");
             Thread.Sleep(800);
@@ -452,7 +463,7 @@ public class ParityRealTests
         // A new phrase equal to one there: Add is off.
         Type(gui, 1, real ? "celebrity, star, idol" : "celebrity, star");
         Type(gui, 2, real ? "divorce, scandal, breakup" : "divorce, scandal");
-        gui.WaitFor(() => !Save(gui).IsEnabled, "a phrase the set has can't be added again");
+        gui.WaitFor(() => !CanAdd(gui), "a phrase the set has can't be added again");
         // Unicode terms; a state read while typing (every 5 s) keeps the text.
         Type(gui, 1, "café, naïve");
         Type(gui, 2, "日本");
@@ -472,9 +483,8 @@ public class ParityRealTests
         const string locked = "[celebrity, star, idol] [divorce, scandal, breakup]";
         Load(gui, locked);
         Type(gui, 2, "divorce, scandal");
-        SaveWhenReady(gui);
+        SaveBlockEdits(gui);
         gui.WaitFor(() => gui.Ran("phrase-set", "change", "Work (draft)", "Gossip", locked, "[celebrity, star, idol] [divorce, scandal]"), "the change in the draft");
-        gui.Invoke(gui.Find("SaveEdits", 30));
         gui.FindName("Not done", 30);
         Assert.Contains("locked", gui.Find("MessageText").Name);
         gui.Invoke(gui.FindButton("OK"));

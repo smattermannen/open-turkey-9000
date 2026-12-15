@@ -1,5 +1,5 @@
 // Locks (§3.4, §4.6, R-GUI-2): the timer lock for a length or until a date
-// picked on a calendar, every other kind behind More locks, the unlock order
+// picked on a calendar, every other kind under it, the unlock order
 // (R-LOCK-6), and the one confirmation (R-LOCK-12) before --yes. What each
 // lock means as flags is Kc9k.Core's LockSpec; these only show it.
 using Kc9k.Core;
@@ -81,7 +81,7 @@ public sealed partial class TimerLockField : StackPanel
 }
 
 /// <summary>Every lock kind for a block or a setting (§3.4), the timer lock
-/// first (R-GUI-2), the rest behind More locks (the GTK GUI's LockPicker).</summary>
+/// first (R-GUI-2), every other kind under it (the GTK GUI's LockPicker).</summary>
 public sealed partial class LockPicker : StackPanel
 {
     public LockSpec Spec { get; }
@@ -100,17 +100,17 @@ public sealed partial class LockPicker : StackPanel
         Spacing = 12;
         var timer = new TimerLockField(Spec, id: id + "_Timer");
         timer.Changed += Fire;
-        Children.Add(Field("Timer lock", timer, $"Can't be {done} at all until then. Time the computer is off doesn't count."));
+        Children.Add(Field("Timer lock", timer));
 
-        var more = Ui.Column(14);
-        var others = new[] { "password", "text", "restart", "delay", "range" }.Where(Spec.Kinds.Contains).ToList();
+        // Owner 2026-12-15: every kind of lock shown at once, no More locks.
+        var more = this;
 
         password = new PasswordBox { PlaceholderText = "Password", Width = 200 }.Named("Lock password", id + "_Password");
         again = new PasswordBox { PlaceholderText = "Repeat it", Width = 200 }.Named("Repeat the lock password", id + "_PasswordAgain");
         password.PasswordChanged += (_, _) => { Spec.Password = password.Password; Fire(); };
         again.PasswordChanged += (_, _) => { Spec.PasswordAgain = again.Password; Fire(); };
         if (Spec.Kinds.Contains("password"))
-            more.Children.Add(Field("Password lock", Ui.Wrap(6, password, again), $"Needed to {verb} it. Give it to someone else to keep."));
+            more.Children.Add(Field("Password lock", Ui.Wrap(6, password, again)));
 
         var typing = new CheckBox { Content = "Type a text to unlock" }.Named("Text lock: type a text to unlock", id + "_Typing");
         textStyle = new ComboBox { MinWidth = 180 }.Named("Text lock kind", id + "_TextStyle");
@@ -129,9 +129,7 @@ public sealed partial class LockPicker : StackPanel
         chars.Changed += () => { Spec.CharsText = chars.Text; Fire(); };
         customText.TextChanged += (_, _) => { Spec.CustomText = customText.Text; Fire(); };
         if (Spec.Kinds.Contains("text"))
-            more.Children.Add(Field("Text lock", Ui.Wrap(8, typing, textStyle, chars, customText),
-                "Length in characters: about 300 take a few minutes to type, 5000 about an hour. Pasting is refused; the challenge opens in its own window." +
-                (Spec.OnlyChars ? " A text lock already on can only get longer." : "")));
+            more.Children.Add(Field("Text lock", Ui.Wrap(8, typing, textStyle, chars, customText)));
 
         var restart = new CheckBox { Content = "Stays on until the computer restarts" }.Named("Restart lock", id + "_Restart");
         restart.Click += (_, _) => { Spec.Restart = restart.IsChecked == true; Fire(); };
@@ -142,7 +140,7 @@ public sealed partial class LockPicker : StackPanel
             var delay = new DurationField(Spec.DelayRule, 0, [3600, 86400]);
             delay.Named("Delay lock", id + "_Delay");
             delay.Changed += () => { Spec.DelayText = delay.Text; Fire(); };
-            more.Children.Add(Field("Delay lock", delay, "Unlocking only takes effect after this long."));
+            more.Children.Add(Field("Delay lock", delay));
         }
 
         var rangeOn = new CheckBox { Content = "On at set times on set days" }.Named("Range lock", id + "_Range");
@@ -168,48 +166,33 @@ public sealed partial class LockPicker : StackPanel
         invert.Click += (_, _) => { Spec.RangeInvert = invert.IsChecked == true; Fire(); };
         rangeBits = Ui.Column(6, days, Ui.Wrap(8, Ui.Text("from"), from, Ui.Text("to"), to, invert));
         if (Spec.Kinds.Contains("range"))
-            more.Children.Add(Field("Range lock", Ui.Column(6, rangeOn, rangeBits), "Can't be unlocked at these times, only waited out."));
+            more.Children.Add(Field("Range lock", Ui.Column(6, rangeOn, rangeBits)));
 
         relock = new DurationField(Spec.RelockRule, 0, [1800, 3600]);
         relock.Named("Re-lock", id + "_Relock");
         relock.Changed += () => { Spec.RelockText = relock.Text; Fire(); };
         if (Spec.Kinds.Contains("relock"))
-            more.Children.Add(Field("Re-lock", relock, relockAny
-                ? "This long after it is unlocked, all its locks come on again, in their order."
-                : "With a password or text lock: unlocking lifts them only this long; then they come on again."));
-
-        if (more.Children.Count > 0)
         {
-            var expander = new Expander
-            {
-                Header = "More locks: " + string.Join(", ", others),
-                Content = more,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            }.Named("More locks", id + "_More");
-            Children.Add(expander);
+            relockField = Field("Re-lock", relock);
+            more.Children.Add(relockField);
         }
         Children.Add(problem);
         Fire();
     }
 
-    static UIElement Field(string title, UIElement field, string note = "")
-    {
-        var p = Ui.Column(4, Ui.Strong(title), field);
-        if (note.Length > 0) p.Children.Add(Ui.Note(note));
-        return p;
-    }
+    static UIElement Field(string title, UIElement field) => Ui.Column(4, Ui.Strong(title), field);
+
+    UIElement? relockField;
 
     void Fire()
     {
         var custom = Spec.TextStyle == "custom";
-        textStyle.IsEnabled = Spec.Typing;
-        chars.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
-        chars.Enabled = Spec.Typing;
-        customText.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
-        customText.IsEnabled = Spec.Typing;
-        if (rangeBits is not null) rangeBits.Opacity = Spec.RangeOn ? 1 : 0.5;
-        relock.Enabled = Spec.RelockAllowed();
+        // Owner 2026-12-15: what can't be used yet is not shown.
+        textStyle.Visibility = Ui.Shown(Spec.Typing);
+        chars.Visibility = Ui.Shown(Spec.Typing && !custom);
+        customText.Visibility = Ui.Shown(Spec.Typing && custom);
+        if (rangeBits is not null) rangeBits.Visibility = Ui.Shown(Spec.RangeOn);
+        if (relockField is not null) relockField.Visibility = Ui.Shown(Spec.RelockAllowed());
         var why = Spec.Problem();
         problem.Text = why ?? "";
         problem.Visibility = why is null ? Visibility.Collapsed : Visibility.Visible;
@@ -229,7 +212,7 @@ public static class LockDialogs
         MainWindow window, string title, string intro, string button, LockPicker picker, UIElement? extra = null,
         Func<string?>? extraProblem = null, Action<Action>? watchExtra = null, bool needLock = false)
     {
-        var body = Ui.Column(14, Ui.Dim(intro));
+        var body = Ui.Column(14);
         if (extra is not null) body.Children.Add(extra);
         body.Children.Add(picker);
         bool Valid() => picker.IsValid && extraProblem?.Invoke() is null && (!needLock || picker.Spec.Chosen().Count > 0);
@@ -263,7 +246,7 @@ public static class LockDialogs
         }
         Fill(0);
         var body = Ui.Column(10,
-            Ui.Dim("The locks are unlocked one at a time, top first. A timer lock below another counts from when the one above is unlocked."),
+            Ui.Gone(),
             list,
             Ui.Row(6, Ui.Button("Up", () => Move(-1), "LockOrderUp", glyph: ""), Ui.Button("Down", () => Move(1), "LockOrderDown", glyph: "")));
         if (!await window.Controller.Dialogs.Ask("Unlock order", body)) return null;

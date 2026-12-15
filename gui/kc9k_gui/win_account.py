@@ -39,11 +39,10 @@ class _AccountPage:
 
         self.sync_status = Gtk.Label(xalign=0, wrap=True)
         self.sync_upload = Gtk.Button(label="Upload all")
-        self.sync_upload.set_tooltip_text("Send this computer's whole setup to your account, "
-                                          "in place of the last upload")
+        self.sync_upload.set_tooltip_text(None)
         self.sync_upload.connect("clicked", self.upload_all)
         self.sync_download = Gtk.Button(label="Download all…")
-        self.sync_download.set_tooltip_text("Replace this computer's setup with the last upload")
+        self.sync_download.set_tooltip_text(None)
         self.sync_download.connect("clicked", self.download_all)
         buttons = Gtk.Box(spacing=6)
         buttons.pack_start(self.sync_upload, False, False, 0)
@@ -66,13 +65,13 @@ class _AccountPage:
             self.partner_reports.append(kind, label)
         self.partner_reports.connect("changed", self.partner_reports_changed)
         ask = Gtk.Button(label="Ask to unlock…")
-        ask.set_tooltip_text("Ask your partners to unlock a block's password lock or the settings password they hold")
+        ask.set_tooltip_text(None)
         ask.connect("clicked", self.partner_ask)
         inbox = Gtk.Button(label="Inbox…")
-        inbox.set_tooltip_text("As a partner: the reports, alerts and passwords of the people you partner")
+        inbox.set_tooltip_text(None)
         inbox.connect("clicked", self.partner_inbox)
         send = Gtk.Button(label="Send now")
-        send.set_tooltip_text("Send waiting alerts, a due report and this computer's sign of life now")
+        send.set_tooltip_text(None)
         send.connect("clicked", lambda _b: self.run(["partner", "send"], then=self.account_done, timeout=120))
         actions = Gtk.Box(spacing=6)
         for widget in (self.partner_reports, ask, inbox, send):
@@ -157,8 +156,8 @@ class _AccountPage:
                                       f"from {upload.get('device') or 'a device'}.")
         else:
             self.sync_status.set_text("Nothing uploaded yet.")
-        self.sync_upload.set_sensitive(signed_in)
-        self.sync_download.set_sensitive(signed_in and bool(upload))
+        show_if(self.sync_upload, signed_in)
+        show_if(self.sync_download, signed_in and bool(upload))
         # no_show_all keeps the window's show_all off it; shown here.
         self.partner_section.set_visible(signed_in)
         if signed_in:

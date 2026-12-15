@@ -27,7 +27,7 @@ public static class NepsisDialog
         current ??= new Nepsis();
         var steps = current.Steps.Count > 0 ? current.Steps
             : [new NepsisStep { Count = 10, Minutes = 5, Actions = [new NepsisAction { Action = "warning" }] }];
-        var body = Ui.Column(12, Ui.Dim("A ladder of steps. The first time its number of things is stopped within its time, step 1 acts; the next time, step 2; and so on, staying on the last. Making it stricter is always allowed; anything else weakens it."));
+        var body = Ui.Column(12, Ui.Gone());
         var stepsBox = Ui.Column(10);
         body.Children.Add(stepsBox);
         var cards = new List<StepCard>();

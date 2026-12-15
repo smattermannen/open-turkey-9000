@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"github.com/smattermannen/kc9k/internal/schedule"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -70,6 +71,35 @@ type Point struct {
 	Minute  int     `json:"minute"`
 	Value   float64 `json:"value"`
 	Tension float64 `json:"tension"`
+	// Mode is the curve to the next point, as an FL Studio automation
+	// clip's (owner 2026-12-15): "" single curve, "double" (an S, tension
+	// bends both halves), "hold" (stays, then jumps), "stairs" (steps,
+	// more with more tension).
+	Mode string `json:"mode,omitempty"`
+}
+
+// Modes are the curve modes a point can have ("" is the single curve).
+var Modes = []string{"", "double", "hold", "stairs"}
+
+// ModeShape is how far (0–1) a segment of mode with tension has gone at x.
+func ModeShape(mode string, x, tension float64, rising bool) float64 {
+	x = clamp(x, 0, 1)
+	switch mode {
+	case "hold":
+		if x >= 1 {
+			return 1
+		}
+		return 0
+	case "stairs":
+		steps := 2 + math.Round((clamp(tension, -1, 1)+1)*5)
+		return math.Min(1, math.Floor(x*steps)/steps)
+	case "double":
+		if x < 0.5 {
+			return Shape(2*x, tension, rising) / 2
+		}
+		return 1 - Shape(2*(1-x), tension, rising)/2
+	}
+	return Shape(x, tension, rising)
 }
 
 // Lane is one clip: whether it is on, and its points in time order.
@@ -267,7 +297,7 @@ func (l Lane) ValueAt(minute float64) (float64, bool) {
 		return from.Value, true
 	}
 	x := (minute - start) / (end - start)
-	f := Shape(x, from.Tension, to.Value >= from.Value)
+	f := ModeShape(from.Mode, x, from.Tension, to.Value >= from.Value)
 	return from.Value + (to.Value-from.Value)*f, true
 }
 
@@ -355,8 +385,8 @@ func Clock(minute int) string {
 	return fmt.Sprintf("%02d:%02d", minute/60, minute%60)
 }
 
-// ParsePoints reads points written as "HH:MM=VALUE" or "HH:MM=VALUE~TENSION",
-// separated by spaces or commas.
+// ParsePoints reads points written as "HH:MM=VALUE", "HH:MM=VALUE~TENSION",
+// either with "@MODE" after it, separated by spaces or commas.
 func ParsePoints(info LaneInfo, text string) ([]Point, error) {
 	var points []Point
 	for _, field := range strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
@@ -368,6 +398,10 @@ func ParsePoints(info LaneInfo, text string) ([]Point, error) {
 		if err != nil {
 			return nil, err
 		}
+		rest, mode, _ := strings.Cut(rest, "@")
+		if !slices.Contains(Modes, mode) {
+			return nil, fmt.Errorf("%q: the curve is single, double, hold or stairs", field)
+		}
 		value, tension, _ := strings.Cut(rest, "~")
 		v, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSuffix(value, info.Unit), "%"), 64)
 		if err != nil || math.IsNaN(v) {
@@ -376,7 +410,7 @@ func ParsePoints(info LaneInfo, text string) ([]Point, error) {
 		if v < info.Min || v > info.Max {
 			return nil, fmt.Errorf("%q: %s goes from %g to %g %s", field, info.Title, info.Min, info.Max, info.Unit)
 		}
-		p := Point{Minute: wrapMinute(minute), Value: v}
+		p := Point{Minute: wrapMinute(minute), Value: v, Mode: mode}
 		if tension != "" {
 			t, err := strconv.ParseFloat(tension, 64)
 			if err != nil || t < -1 || t > 1 {
@@ -396,6 +430,9 @@ func FormatPoints(points []Point) string {
 		s := Clock(p.Minute) + "=" + strconv.FormatFloat(math.Round(p.Value*10)/10, 'f', -1, 64)
 		if p.Tension != 0 {
 			s += "~" + strconv.FormatFloat(math.Round(p.Tension*100)/100, 'f', -1, 64)
+		}
+		if p.Mode != "" {
+			s += "@" + p.Mode
 		}
 		parts = append(parts, s)
 	}

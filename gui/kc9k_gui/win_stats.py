@@ -95,10 +95,7 @@ class _StatsPage:
         top_box.pack_start(self.top_empty, False, False, 0)
         box.pack_start(top_box, False, False, 0)
 
-        box.pack_start(dim(
-            "App time counts the app in the focused window; website time counts the active "
-            "tab in the browser. Time behind a locked screen or after two "
-            "minutes without input isn't counted. Everything stays on this computer."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
 
         self.stats_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
         self.stats_switch.connect("state-set", self.toggle_stats)

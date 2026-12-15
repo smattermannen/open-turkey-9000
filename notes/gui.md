@@ -29,20 +29,38 @@
 - Blocks page (§4.2): `blocks_stack` "cards" (`update_block_cards`,
   `block_card`: name, switch, Continuous/Automated, the block's `words`
   `breaks` and `lock`), "detail" (`open_block(name, tab)`; top fixed, only tabs
-  scroll in `detail_scroll`), "mode" (`open_mode`, `update_mode_view`).
+  scroll in `detail_scroll`; tabs Websites and Apps), "breaks" and
+  "nepsis" (`block_view`, opened by the block's buttons beside
+  Automation, `open_block_view`; each with "← Back to the block" and a
+  draft bar from `make_draft_bar`), "automation", "mode" (`open_mode`,
+  `update_mode_view`).
+- Owner 2026-12-15: a button that can't be used is hidden, never greyed
+  (`show_if`, or `set_visible` with `no_show_all`); switches that show a
+  locked state stay greyed. No explaining texts: `help_button` and the
+  sweep's `gone()` stand where they were; `page_header` shows no subtitle.
+- One *Save edits* (§4.3): typed fields of a block register with
+  `form_watch(key, widgets, args)` / `form_edit(key, build)` (the
+  numbers of a `ListCard`, a `PhraseSetCard`'s thresholds, a changed
+  loaded phrase, allowance, Pomodoro, reward, text and delay breaks,
+  schedule lock); `form_held` keeps them as typed through a refresh;
+  `finish_draft("save")` runs their commands (into the draft), then
+  `block draft B save`; Discard drops both (`form_drop`). Allowance,
+  Pomodoro and reward have switches (`switch_section`: the fields show
+  while on).
   Modes above blocks (`mode_card`, drop target `BLOCK_TARGET`; drag a
   card's title, or ⋯ "Move to the mode"); a block in a mode greys
   `block_auto_widgets`. `AutomationEditor` (kind mode/monk/schedule);
   sidebar Schedules (`build_schedules_page`) and Places
   (`build_places_page`).
 - Design layer (R-GUI-3, `APP_CSS`): `page_header`, `section` (card;
-  `help=` → ? popover), `card`, `pill`/`pill_row` (`pills_of`), `flow_row` (into a
+  `help=` is ignored), `card`, `pill`/`pill_row` (`pills_of`), `flow_row` (into a
   `WrapBox`: laid out like words). `WrapBox` is a `Gtk.Fixed` overriding
   only size vfuncs: never write a container in Python (`do_forall`): GTK
   calls it on a finalized wrapper and spins.
 - Inputs (R-GUI-1/2): `DurationField` (typed `2d 4h`, says why when wrong,
   never clamps), `NumberField`, `TimerLockField` (none / for / until
-  date), `LockPicker` (every lock kind; `relock_any=True` for blocks,
+  date), `LockPicker` (every lock kind shown at once, no More locks;
+  fields that depend on a tick shown only when ticked; `relock_any=True` for blocks,
   modes, hotkeys; setting locks: re-lock only with text/password;
   `partner=True`, a block's Add locks… only: "My accountability partner
   holds it" → `--password-stdin --partner-holds`, no password typed;
@@ -59,8 +77,9 @@
   fields (`kind` length, number, time, end or entries; `text` as typed;
   `min`, `max`, `zero`, `bare`, `why_max`, `phrases`), `--clock 12|24`;
   answers a list of `problem` or `value`, `arg` (as the commands take it),
-  `words`, `entries` (split at spaces, word combinations whole, as
-  `Entries.Split` did). Both GUIs read their fields with it: GTK's
+  `words`, `entries` (one entry per line; a line split at spaces only
+  when every part is a site, address or pattern (`.`, `/`, `*`, `:`,
+  `(`), so `true name` stays whole; phrases whole). Both GUIs read their fields with it: GTK's
   `gui_parse` (`base.py`, synchronous, answers kept per text and clock)
   behind `DurationField.read`, `NumberField.read`, `parse_clock(text,
   end)`, `LockPicker.range_spec`, `split_entries`; the Windows GUI's
@@ -91,11 +110,23 @@
   in gui.json `list_heights` per `size_key`, applied live to same-key lists.
 - Schedule grid: drag adds, click removes, filled = block window, outlined
   = allow window, one-click presets.
-- ClipEditor: right-click add/remove point, drag (Shift = minute), drag
-  mid-segment handle to bend (D4), double-click to type.
-- Phrase editor (`PhraseSetCard`): Save runs `phrase-set change`, stays off
-  until the new state is read; Cancel asks before dropping unsaved work;
-  Delete phrase asks, then empties the editor (`remove_loaded`).
+- ClipEditor (as FL Studio's clip, owner 2026-12-15): right-press on the
+  clip adds a point and drags it while held; right-click a point → menu
+  (`point_menu`: Delete, curve to the next point: single, double, hold,
+  stairs; `mode_shape` mirrors Go); right-click a bend handle
+  straightens; Alt+click deletes; drag (Alt or Shift: no snapping); drag
+  mid-segment handle to bend (D4); double-click to type.
+- Phrase editor (`PhraseSetCard`): *Add phrase* (shown only for a new
+  phrase the set hasn't got) adds it and stays off until the new state is
+  read; a changed loaded phrase is a form edit (`phrase-set change` at
+  Save edits); *New phrase* (shown while one is loaded) empties the
+  editor, asking only about an unsaved new phrase; Delete phrase asks,
+  then empties the editor (`remove_loaded`).
+- Settings (§4.10): *Supported browsers* lists names (`browser_rows`,
+  no install); one *SafeSearch* switch (`browser safesearch on|off`, on
+  when all four engines are; its lock line shows the first engine still
+  locked, Unlock… unlocks that one); social media *Apply all* runs
+  `social B all on`.
 - Account page (`win_account.py`, §4.14, area settings): `account status
   --json` read in the background when shown and after each command
   (`refresh_account`; one asked while another runs runs again after it,

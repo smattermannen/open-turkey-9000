@@ -44,19 +44,17 @@ public static class Tables
     ];
 
     /// <summary>Browser settings (§4.10), in the order SPEC lists them.</summary>
+    public static readonly string[] SafeSearchEngines = ["safesearch-google", "safesearch-bing", "safesearch-duckduckgo", "safesearch-youtube"];
+
     public static readonly Choice[] BrowserOptions =
     [
-        new("safesearch-google", "SafeSearch on Google",
-            "Also keeps Brave, Yahoo and SearXNG searches strict and blocks search engines that can't be kept strict (so do Bing's and DuckDuckGo's)."),
-        new("safesearch-bing", "SafeSearch on Bing"),
-        new("safesearch-duckduckgo", "SafeSearch on DuckDuckGo"),
-        new("safesearch-youtube", "YouTube Restricted Mode"),
+        // Owner 2026-12-15: one SafeSearch for every engine (Google, Bing,
+        // DuckDuckGo, YouTube Restricted Mode).
+        new("safesearch", "SafeSearch"),
         new("force-search", "Force Google as the search engine"),
-        new("web-only", "Web results only", "No image, shopping or AI results in Google."),
-        new("block-devtools", "Block developer tools",
-            "In LibreWolf and Firefox they can switch the extension off. Turn this off only to develop websites; it applies when the browser restarts."),
-        new("no-private", "Disable private windows",
-            "No private browsing; it applies when the browser restarts. Chrome's and Edge's InPrivate and incognito windows can't run the extension, so they stay off."),
+        new("web-only", "Web results only"),
+        new("block-devtools", "Block developer tools"),
+        new("no-private", "Disable private windows"),
     ];
 
     /// <summary>Tamper protection settings (§4.10): key, title, help, command.</summary>

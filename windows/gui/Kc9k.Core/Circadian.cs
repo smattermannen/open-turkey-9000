@@ -7,6 +7,8 @@ public sealed class ClipPoint
     public double Minute { get; set; }
     public double Value { get; set; }
     public double Tension { get; set; }
+    /// <summary>The curve to the next point: "" (single), double, hold or stairs.</summary>
+    public string Mode { get; set; } = "";
 }
 
 public sealed class Lane
@@ -82,6 +84,25 @@ public static class Clips
         return 1 - Math.Pow(1 - x, Math.Log(1 - middle) / Math.Log(0.5));
     }
 
+    public static readonly (string Key, string Title)[] Modes = [("", "Single curve"), ("double", "Double curve"), ("hold", "Hold"), ("stairs", "Stairs")];
+
+    /// <summary>The curve of a point's mode (circadian.ModeShape).</summary>
+    public static double ModeShape(string mode, double x, double tension, bool rising)
+    {
+        x = Math.Clamp(x, 0, 1);
+        switch (mode)
+        {
+            case "hold":
+                return x >= 1 ? 1 : 0;
+            case "stairs":
+                var steps = 2 + Math.Round((Math.Clamp(tension, -1, 1) + 1) * 5, MidpointRounding.AwayFromZero);
+                return Math.Min(1, Math.Floor(x * steps) / steps);
+            case "double":
+                return x < 0.5 ? Shape(2 * x, tension, rising) / 2 : 1 - Shape(2 * (1 - x), tension, rising) / 2;
+        }
+        return Shape(x, tension, rising);
+    }
+
     /// <summary>The points the curve runs between at minute: (from, to, start, end).</summary>
     public static (int A, int B, double Start, double End) Segment(IReadOnlyList<ClipPoint> points, double minute)
     {
@@ -99,12 +120,13 @@ public static class Clips
         if (points.Count == 1) return points[0].Value;
         var (a, b, start, end) = Segment(points, minute);
         if (end <= start) return points[a].Value;
-        var way = Shape((minute - start) / (end - start), points[a].Tension, points[b].Value >= points[a].Value);
+        var way = ModeShape(points[a].Mode, (minute - start) / (end - start), points[a].Tension, points[b].Value >= points[a].Value);
         return points[a].Value + (points[b].Value - points[a].Value) * way;
     }
 
     /// <summary>Points as 'kc9k circadian lane --points' reads them.</summary>
     public static string Text(IEnumerable<ClipPoint> points) => string.Join(" ", points.Select(p =>
         $"{Clock.Text(p.Minute)}={p.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}" +
-        (p.Tension != 0 ? "~" + p.Tension.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "")));
+        (p.Tension != 0 ? "~" + p.Tension.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "") +
+        (p.Mode.Length > 0 ? "@" + p.Mode : "")));
 }

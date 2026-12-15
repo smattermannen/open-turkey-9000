@@ -98,8 +98,8 @@ func noteQuotaApps(d *db.DB, foreground []string, seconds int64) {
 	}
 }
 
-// reconcileQuotas spends open sessions and closes those a lock, an open
-// block window or a Pomodoro work period beats. It never switches a block
+// reconcileQuotas spends open sessions, opens those without a session limit
+// while time is left, and closes them in a Pomodoro work period. It never switches a block
 // on or off (§3.3): a session only lifts its block.
 func reconcileQuotas(d *db.DB, now time.Time, trusted int64) error {
 	names, err := d.QuotaBlocks()
@@ -129,14 +129,6 @@ func reconcileQuotas(d *db.DB, now time.Time, trusted int64) error {
 			s.LastUse = now.Unix()
 		}
 		s = s.Idle(now.Unix()) // §3.6: a limited session ends 3 min after switching away
-		extras, err := d.GetLockExtras(name)
-		if err != nil {
-			log.Printf("daemon: allowance: %v", err)
-			continue
-		}
-		boot, _ := db.BootID()
-		locked := BlockLocked(detail, extras, trusted, boot)
-
 		if s.Limit == 0 { // a removal older versions queued for the refill
 			if err := d.DeleteQuota(name); err != nil {
 				log.Printf("daemon: allowance: %v", err)
@@ -144,12 +136,16 @@ func reconcileQuotas(d *db.DB, now time.Time, trusted int64) error {
 			continue
 		}
 
-		scheduled, err := ScheduleActiveNow(d, name, now)
-		if err != nil {
-			log.Printf("daemon: allowance: %v", err)
-		}
-		if locked || scheduled || PomodoroWorking(d, name) {
+		// §3.6: an allowance lifts its block until the period's time is
+		// used, locked or in a block window too (a lock keeps the block
+		// on, §3.3). A session limit's openings are the user's
+		// (allowance start), and so is a session whose websites would
+		// spend wall time without the extension.
+		working := PomodoroWorking(d, name)
+		if working {
 			s.Open = false
+		} else if !s.Open && s.MaxSessions == 0 && s.Remaining() > 0 && countsByUse(detail) {
+			s.Open, s.SessionEnd = true, 0
 		}
 
 		saved, err := d.UpdateQuotaIfUnchanged(name, *state, s)

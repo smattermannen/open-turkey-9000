@@ -11,7 +11,11 @@
   `resume [L]`, `wallpaper add F A B | time N A B | remove N`, `dark
   system|light|dark|light-between A B`, `dark-pages`, `exempt`,
   `nightlight off`). Software 10–100 %, kelvin 1000–10000 (6500 neutral),
-  tension −1..1 (> 0 bulges up). Wallpaper PNG/JPEG/WebP ≤ 32 MB; may span
+  tension −1..1 (> 0 bulges up); a point's curve to the next
+  (`Point.Mode`, written `HH:MM=V~T@MODE`): single (""), `double`, `hold`,
+  `stairs` (FL Studio's, owner 2026-12-15; `ModeShape` = GTK `mode_shape`
+  = C# `Clips.ModeShape`, `TestCurveModes`, `ClipsCurveModes`; stairs:
+  2 + round((t + 1)·5) steps). Wallpaper PNG/JPEG/WebP ≤ 32 MB; may span
   midnight; overlap → latest start wins. Desktop night light conflicts.
 - JSON setting `circadian` (`circadian.Config`: three clips of
   `Point{Minute, Value, Tension}`, wallpapers, dark mode, dark pages);

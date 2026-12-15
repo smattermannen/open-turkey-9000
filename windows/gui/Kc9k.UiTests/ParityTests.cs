@@ -37,10 +37,11 @@ public class ParityTests
         using var gui = new GuiApp("extend");
         gui.Page("blocks");
         gui.Invoke("BlockCard_Reading");
-        gui.WaitFor(() => !gui.Find("BlockExtend").IsEnabled, "Extend timer… greyed out without a timer lock");
+        gui.Find("BlockStart");
+        gui.WaitFor(() => gui.ById("BlockExtend") is null or { IsOffscreen: true }, "no Extend timer… without a timer lock");
         gui.Invoke("BackToBlocks");
         gui.Invoke("BlockCard_Social media");
-        gui.WaitFor(() => gui.Find("BlockExtend").IsEnabled, "Extend timer… on a timer-locked block");
+        gui.WaitFor(() => gui.ById("BlockExtend") is { IsOffscreen: false }, "Extend timer… on a timer-locked block");
         gui.Invoke("BlockExtend");
         var length = gui.Find("Extend_Length").AsTextBox();
         length.Text = "5 parsecs";

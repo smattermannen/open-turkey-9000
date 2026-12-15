@@ -219,12 +219,13 @@ Gtk.Dialog.run = real_run
 # §3.6 reward kept for a time the user picks, with no upper limit.
 cli("block", "create", "e"); cli("block", "add", "e", "example.com")
 settle()
-win.selected = "e"
+win.open_block("e"); settle()
+win.reward_switch.set_active(True)
 win.reward_keep.set_active_id("time")
 check(win.reward_keep_time.get_visible(), "the kept-for field shows with 'for a time'")
 win.reward_keep_time.set_text("400d")
 check(win.reward_keep_time.is_valid(), "400 days is fine: no upper limit")
-win.set_allowance(None); settle()
+win.finish_draft("save"); settle()
 e = next(x for x in state()["blocks"] if x["name"] == "e")
 check(e.get("break_keep") == str(400 * 86400), "reward kept 400 days: %s" % e.get("break_keep"))
 win.reward_keep_time.set_text("30m")

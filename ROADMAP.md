@@ -26,6 +26,8 @@ its bypass prevention).
 | ID | Item | SPEC | Notes | Needs |
 |---|---|---|---|---|
 | A17 | Flaky CI checks fixed: Windows desktop check's lost key left | principle 9 | testing | win-ci |
+| A19 | Owner report 2026-12-15, part 1: Windows UI tests and Android build in CI; the owner's look | §3.6, §4.3, §4.6, §4.10, R-GUI-3 | allowance, gui, gui-windows, circadian | win-ci, owner |
+| A20 | Owner report 2026-12-15, part 2: blocked page, phrase editor names, actions button, ads, wording | §4.3, §3.9, R-PAGE-1 | extension, lists, actions | agent |
 | A1 | `no-images` GIFs: the owner's own site; pseudo-element GIFs left empty after address → text → unmatched page | §3.9 | extension | box, owner |
 | A2 | Looks from page text: real use on the laptop | §3.9 | extension | owner |
 | A4 | Brightness slider gone, night light off | §4.10 | circadian | box |
@@ -107,6 +109,31 @@ items §3.1.
   (`Test` dispatched by hand on the fix).
 
 ### 0.1 Code contradicting `SPEC.md`
+
+- [ ] **Owner report 2026-12-15** (real use on the laptop).
+  - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,
+    Android: an allowance without a session limit lifts a locked block by
+    itself (`reconcileQuotas`, `TestAllowanceOpensByItself`); buttons
+    that can't be used are hidden, not greyed out; Breaks & allowance and
+    Bypass prevention open from the block's buttons; one *Save edits*
+    (no Save numbers, thresholds, allowance, Pomodoro, reward, break or
+    phrase-change buttons; switches for allowance, Pomodoro, reward);
+    *Supported browsers* without install; one *SafeSearch*
+    (`browser safesearch`); explaining texts and help buttons removed;
+    a typed line is one entry unless every part is a site
+    (`TestGUIParse`); social media *Apply all* (`social B all on`);
+    *New block*/*New mode* on top; every lock in the lock dialog; the
+    clip handled as FL Studio's (right-drag adds, point menu, curve modes
+    single/double/hold/stairs, `TestCurveModes`). GTK smoke tests and
+    `windows/gui/check.sh` pass. Left: the Windows UI tests in CI (changed
+    for the new layout, never run), the Android build, the owner's look. M
+  - [ ] `A20` Part 2, not built: an empty blocked page with "Blocked" and
+    *see why* (block, category, what was found, unless a password guards
+    it; a per-block switch), notification detail settings, "available at
+    *time*" for schedules; named phrase sets, phrases and term sets ("word
+    sets" renamed), *Add phrase* only; actions as a button, none chosen by
+    default, a warning when saving without; no explicit examples; ads
+    usable without preloaded networks. L
 
 - [ ] **Owner report 2026-11-20** (D3 left).
   - **D3** Instagram `instagram:following-only`: `/` → `/?variant=following`

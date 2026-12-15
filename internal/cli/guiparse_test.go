@@ -31,7 +31,9 @@ func TestGUIParse(t *testing.T) {
 		{"kind":"time","text":"25:00"},
 		{"kind":"entries","text":"a.com  cars (red, big) (x, y):2 b.org"},
 		{"kind":"entries","text":"(a,b):99999999999"},
-		{"kind":"entries","text":"two words","phrases":true}
+		{"kind":"entries","text":"two words","phrases":true},
+		{"kind":"entries","text":"true  name"},
+		{"kind":"entries","text":"reddit.com *casino*\ntrue name"}
 	]`)
 	out := runWithStdin(t, in, "gui-parse", "--clock", "12")
 	var got []guiParseResult
@@ -58,6 +60,8 @@ func TestGUIParse(t *testing.T) {
 		{Value: 3, Entries: []string{"a.com", "cars (red, big) (x, y):2", "b.org"}},
 		{Value: 1, Entries: []string{"(a,b):99999999999"}},
 		{Value: 1, Entries: []string{"two words"}},
+		{Value: 1, Entries: []string{"true name"}},
+		{Value: 3, Entries: []string{"reddit.com", "*casino*", "true name"}},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d results: %s", len(got), out)

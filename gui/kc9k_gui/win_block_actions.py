@@ -180,8 +180,7 @@ class _BlockActions:
         box = dialog.get_content_area()
         box.set_spacing(8)
         box.set_border_width(12)
-        box.pack_start(dim("The locks are unlocked one at a time, top first. A timer lock below "
-                           "another counts from when the one above is unlocked."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         order = list(chosen)
         listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         box.pack_start(listbox, False, False, 0)
@@ -241,19 +240,19 @@ class _BlockActions:
         if self.selected:
             self.run(["stop", self.selected])
 
-    def save_schedule_lock(self, _button):
-        if not self.selected:
-            return
+    def schedule_lock_args(self):
+        """Save edits: the schedule lock as typed, confirmed first (R-LOCK-12)."""
         if self.schedule_lock.get_active():
             if not self.fields_ok(("Schedule lock", self.schedule_lead)):
-                return
+                return None
             lead = self.schedule_lead.get_value_as_int()
             if not self.confirm_lock([f"block '{self.selected}': schedule lock, while each window is open"
                                       + (f" and {duration_words(lead * 60)} before it" if lead else "")]):
-                return
-            self.run(["schedule", "lock", self.selected, "on", "--lead", f"{lead}m", "--yes"])
-        elif self.blocks.get(self.selected, {}).get("schedule_lock"):
-            self.run(["schedule", "lock", self.selected, "off"])
+                return None
+            return [["schedule", "lock", self.selected, "on", "--lead", f"{lead}m", "--yes"]]
+        if self.blocks.get(self.selected, {}).get("schedule_lock"):
+            return [["schedule", "lock", self.selected, "off"]]
+        return []
 
     def extend_timer(self, _button):
         """§3.4, §4.6: extends the block's timer lock (kc9k extend): time
@@ -268,9 +267,7 @@ class _BlockActions:
         box = dialog.get_content_area()
         box.set_spacing(8)
         box.set_border_width(12)
-        box.pack_start(dim("For a time adds that much to the timer lock; Until a date moves its end "
-                           "later. A timer lock is never shortened. To add a second timer lock "
-                           "instead, use Add locks…."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         field = TimerLockField(allow_none=False, mode="for", seconds=1800)
         box.pack_start(field, False, False, 0)
         field.on_change(lambda f: ok.set_sensitive(f.is_valid()))
@@ -331,12 +328,18 @@ class _BlockActions:
                 return False
         return True
 
-    def set_quota(self, _button):
-        if self.selected and self.fields_ok(("Allowance", self.quota_minutes), ("Sessions", self.quota_sessions)):
-            self.run(["allowance", "set", self.selected, f"{self.quota_minutes.get_value_as_int()}m",
-                      "--per", self.quota_per.get_active_id() or "day",
-                      "--refill", self.quota_refill.get_text().strip() or "00:00",
-                      "--sessions", str(self.quota_sessions.get_value_as_int())])
+    # Owner 2026-12-15: a block's fields are saved by Save edits only;
+    # each of these reads its fields into the commands it takes, or None
+    # (the problem shown) when one is wrong.
+    def quota_args(self):
+        if not self.quota_switch.get_active():
+            return [["allowance", "remove", self.selected]] if self.blocks[self.selected]["quota_limit"] else []
+        if self.fields_ok(("Allowance", self.quota_minutes), ("Sessions", self.quota_sessions)):
+            return [["allowance", "set", self.selected, f"{self.quota_minutes.get_value_as_int()}m",
+                     "--per", self.quota_per.get_active_id() or "day",
+                     "--refill", self.quota_refill.get_text().strip() or "00:00",
+                     "--sessions", str(self.quota_sessions.get_value_as_int())]]
+        return None
 
     def start_quota(self, _button):
         if self.selected:
@@ -346,36 +349,34 @@ class _BlockActions:
         if self.selected:
             self.run(["allowance", "end", self.selected])
 
-    def remove_quota(self, _button):
-        if self.selected:
-            self.run(["allowance", "remove", self.selected])
-
-    def set_pomodoro(self, _button):
+    def pomodoro_args(self):
+        if not self.pomodoro_switch.get_active():
+            return [["pomodoro", "off", self.selected]] if self.blocks[self.selected].get("pomodoro_on") else []
         long = self.long_check.get_active()
-        if self.selected and self.fields_ok(("Work", self.work_minutes), ("Break", self.break_minutes),
-                                            ("Long break", self.long_minutes if long else None),
-                                            ("Work periods", self.long_every if long else None)):
+        if self.fields_ok(("Work", self.work_minutes), ("Break", self.break_minutes),
+                          ("Long break", self.long_minutes if long else None),
+                          ("Work periods", self.long_every if long else None)):
             args = ["pomodoro", "set", self.selected,
                     f"{self.work_minutes.get_value_as_int()}m",
                     f"{self.break_minutes.get_value_as_int()}m"]
-            if self.long_check.get_active():
+            if long:
                 args += ["--long", f"{self.long_minutes.get_value_as_int()}m",
                          "--every", str(self.long_every.get_value_as_int())]
-            self.run(args)
+            return [args]
+        return None
 
-    def set_allowance(self, _button):
+    def reward_args(self):
+        if not self.reward_switch.get_active():
+            return ([["break", "reward", self.selected, "off"]]
+                    if self.blocks[self.selected].get("break_allowance") else [])
         keep = self.reward_keep.get_active_id() or "one"
         kept = self.reward_keep_time if keep == "time" else None
-        if self.selected and self.fields_ok(("Break", self.allowance_minutes), ("Blocking", self.allowance_per),
-                                            ("Kept for", kept)):
-            self.run(["break", "reward", self.selected,
-                      f"{self.allowance_minutes.get_value_as_int()}m",
-                      "--per", f"{self.allowance_per.get_value_as_int()}m",
-                      "--keep", kept.arg() if kept else keep])
-
-    def clear_allowance(self, _button):
-        if self.selected:
-            self.run(["break", "reward", self.selected, "off"])
+        if self.fields_ok(("Break", self.allowance_minutes), ("Blocking", self.allowance_per), ("Kept for", kept)):
+            return [["break", "reward", self.selected,
+                     f"{self.allowance_minutes.get_value_as_int()}m",
+                     "--per", f"{self.allowance_per.get_value_as_int()}m",
+                     "--keep", kept.arg() if kept else keep]]
+        return None
 
     def start_break(self, _button):
         if self.selected:
@@ -385,26 +386,19 @@ class _BlockActions:
         if self.selected:
             self.run(["break", "end", self.selected])
 
-    def set_relock(self, _button):
-        if self.selected and self.fields_ok(
-                ("Text break", self.relock_minutes if self.relock_check.get_active() else None)):
-            value = f"{self.relock_minutes.get_value_as_int()}m" if self.relock_check.get_active() else "off"
-            self.run(["break", "text", self.selected, value])
+    def relock_args(self):
+        on = self.relock_check.get_active()
+        if self.fields_ok(("Text break", self.relock_minutes if on else None)):
+            return [["break", "text", self.selected, f"{self.relock_minutes.get_value_as_int()}m" if on else "off"]]
+        return None
 
-    def set_delay_break(self, _button):
-        if not self.selected:
-            return
-        if self.delay_break_check.get_active():
-            if not self.fields_ok(("Delay break", self.delay_break_minutes), ("Waiting", self.delay_wait_minutes)):
-                return
-            self.run(["break", "delay", self.selected, f"{self.delay_break_minutes.get_value_as_int()}m",
-                      f"{self.delay_wait_minutes.get_value_as_int()}m"])
-        else:
-            self.run(["break", "delay", self.selected, "off"])
-
-    def clear_pomodoro(self, _button):
-        if self.selected:
-            self.run(["pomodoro", "off", self.selected])
+    def delay_break_args(self):
+        if not self.delay_break_check.get_active():
+            return [["break", "delay", self.selected, "off"]]
+        if self.fields_ok(("Delay break", self.delay_break_minutes), ("Waiting", self.delay_wait_minutes)):
+            return [["break", "delay", self.selected, f"{self.delay_break_minutes.get_value_as_int()}m",
+                     f"{self.delay_wait_minutes.get_value_as_int()}m"]]
+        return None
 
     def add_schedule(self, values):
         if len(values) != 3:
@@ -527,7 +521,7 @@ class _BlockActions:
             check = Gtk.CheckButton(label=DAY_NAMES[day].capitalize(), active=bool(w["days"] & bit))
             checks[bit] = check
             days_row.pack_start(check, False, False, 0)
-        box.pack_start(dim("Tick more days to copy the window to them."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         box.pack_start(days_row, False, False, 0)
         times = Gtk.Box(spacing=6)
         start = Gtk.Entry(text=clock_text(w["start"]), width_chars=5)
@@ -751,8 +745,7 @@ class _BlockActions:
         box = dialog.get_content_area()
         box.set_spacing(8)
         box.set_border_width(12)
-        box.pack_start(dim(f"{count} {'line is a phrase' if count == 1 else 'lines are phrases'} "
-                           "([a, b] [c]): a list can't hold phrases. Add them to a phrase set of "
+        box.pack_start(dim(f"Add {'the phrase' if count == 1 else f'the {count} phrases'} to a phrase set of "
                            f"'{block}':"), False, False, 0)
         combo = Gtk.ComboBoxText()
         for name in names:

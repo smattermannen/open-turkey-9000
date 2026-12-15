@@ -71,7 +71,7 @@ public sealed class PresetsPage : IPage
             (value, _) => Cluster is { } n ? C.Run(CliArgs.Typed(["list-preset", "remove", n], value)) : Task.CompletedTask,
             searchBox: true, multi: true, id: "ClusterEntries");
         page.Children.Add(Ui.Section("List and phrase set presets",
-            Ui.Dim("One list or phrase set, edited here and copied into blocks."),
+            Ui.Gone(),
             Ui.Wrap(6, clusterCombo, Ui.Button("New…", () => _ = NewCluster(), "ClusterNew"),
                 Ui.Button("Copy into a block…", () => _ = CopyCluster(), "ClusterCopy", accent: true), moreButton),
             wherePanel, entries));
@@ -79,11 +79,11 @@ public sealed class PresetsPage : IPage
         recordCut.Named("Cut the least specific words, percent", "RecordCut");
         recordStart = Ui.Button("Record into this preset", () => { if (Cluster is { } n) _ = C.Run(["record", "start", "--preset", n]); }, "RecordStart");
         recordWords = Ui.Button("Record words", () => { if (Cluster is { } n) _ = C.Run(["record", "start", "--preset", n, "--words"]); }, "RecordWords")
-            .Tip("Record the words shown on the pages you open (the preset must look at page text)");
+            ;
         recordStop = Ui.Button("Stop and add", () => _ = StopRecording(), "RecordStop");
         recordDiscard = Ui.Button("Stop and discard", () => _ = C.Run(["record", "stop", "--discard"]), "RecordDiscard");
         page.Children.Add(Ui.Section("Record the sites or words you open",
-            Ui.Dim("While recording, every site opened in the browser (pages and the frames inside them, such as a login from another site) is noted. Stopping adds them to the list preset. Use it to collect what a task needs, then copy the preset into a block's exceptions. Recording words notes the words shown on each page instead, ranked by how much more common they are there than in your normal browsing; cut drops the least specific before adding."),
+            Ui.Gone(),
             recordLabel, Ui.Wrap(6, recordStart, recordWords, Ui.Text("cut %"), recordCut, recordStop, recordDiscard)));
         View = Ui.Page(page);
     }
@@ -127,9 +127,10 @@ public sealed class PresetsPage : IPage
         else recordLabel.Text = "Not recording.";
         var shown = s.Clusters.FirstOrDefault(c => c.Name == Cluster);
         // R-PHRASE-10: phrases take no part in recording.
-        recordStart.IsEnabled = rec is null && shown is { Phrases: false };
-        recordWords.IsEnabled = rec is null && shown is { Phrases: false } && shown.Where.Contains("text");
-        recordStop.IsEnabled = recordDiscard.IsEnabled = rec is not null;
+        // Owner 2026-12-15: a button that can't be used is not shown.
+        recordStart.Visibility = Ui.Shown(rec is null && shown is { Phrases: false });
+        recordWords.Visibility = Ui.Shown(rec is null && shown is { Phrases: false } && shown.Where.Contains("text"));
+        recordStop.Visibility = recordDiscard.Visibility = Ui.Shown(rec is not null);
     }
 
     UIElement Row(Preset p)

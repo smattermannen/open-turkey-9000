@@ -102,7 +102,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         name = getattr(self, "selected", None)
         if (name and name in getattr(self, "blocks", {}) and not self.blocks[name].get("draft_of")
                 and self.stack.get_visible_child_name() == "blocks"
-                and self.blocks_stack.get_visible_child_name() == "detail"):
+                and self.blocks_stack.get_visible_child_name() in ("detail", "breaks", "nepsis", "automation")):
             return name
         return None
 
@@ -318,10 +318,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, border_width=16)
         scroll.add(area)
         dialog.get_content_area().pack_start(scroll, True, True, 0)
-        intro = dim("A ladder of steps. The first time its number of things is stopped within its "
-                    "time, step 1 acts; the next time, step 2; and so on, staying on the last. "
-                    "Making it stricter is always allowed; anything else weakens it.")
-        intro.set_max_width_chars(70)
+        intro = gone()
         area.pack_start(intro, False, False, 0)
         steps_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         area.pack_start(steps_box, False, False, 0)
@@ -511,8 +508,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         box = dialog.get_content_area()
         box.set_spacing(10)
         box.set_border_width(14)
-        box.pack_start(dim("The mode runs at once for this long, whatever its schedule and places say, and is "
-                           "locked until then: it can't be switched off or weakened. Then it is as it was."),
+        box.pack_start(gone(),
                        False, False, 0)
         combo = Gtk.ComboBoxText()
         for name in choices:
@@ -546,8 +542,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         box = dialog.get_content_area()
         box.set_spacing(10)
         box.set_border_width(14)
-        box.pack_start(dim("Opened or run as you, in your desktop session. It can do nothing you couldn't do "
-                           "yourself: a KC9K command in it meets every lock and password."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         editor = CustomEditor(self, items)
         box.pack_start(editor, False, False, 0)
         dialog.set_default_size(560, -1)
@@ -842,9 +837,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         box.set_spacing(8)
         for side in ("margin_start", "margin_end", "margin_top", "margin_bottom"):
             box.set_property(side, 16)
-        box.pack_start(dim("Remove the password of:" if remove else
-                           "Everything ticked gets this one password. Do it again with "
-                           "other boxes ticked for a different one."), False, False, 0)
+        box.pack_start(gone(), False, False, 0)
         checks = {}
         for area in AREAS:
             has = self.access.get(area, "none") != "none"

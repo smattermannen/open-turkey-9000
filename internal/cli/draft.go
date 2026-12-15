@@ -707,6 +707,15 @@ func saveDraftTriggers(database *db.DB, block, group string, base, next []db.Tri
 	return database.SetTriggerActions(block, group, want)
 }
 
+// phraseNames is a phrase's name and its term sets' names, in order.
+func phraseNames(p db.Phrase) string {
+	names := []string{p.Name}
+	for _, set := range p.Sets {
+		names = append(names, set.Name)
+	}
+	return strings.Join(names, "\x00")
+}
+
 // saveDraftPhraseSets applies what was changed in the draft's phrase sets
 // since it was made (base → next) to the block's sets as they are now, as
 // saveDraft does lists: a set new in the draft is copied in, each other
@@ -773,6 +782,19 @@ func saveDraftPhraseSets(database *db.DB, block string, base, nextSets []db.Phra
 				}))
 				break
 			}
+		}
+		// Names are labels (owner 2026-12-15): a phrase renamed in the
+		// draft is renamed in the block; never weakening.
+		for _, p := range n.Phrases {
+			was, inB := storedPhrase(b, p)
+			stored, has := storedPhrase(o, p)
+			if !inB || !has || phraseNames(was) == phraseNames(p) || phraseNames(stored) == phraseNames(p) {
+				continue
+			}
+			try("renaming "+stored.String()+" in "+label, gate(true, func() error {
+				_, err := database.ReplacePhrase(o.ID, stored, p)
+				return err
+			}))
 		}
 		// Stronger first: phrases added, places ticked, actions on or
 		// stricter, lower thresholds, test mode off.

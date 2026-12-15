@@ -868,6 +868,24 @@ func TestDraftPhraseChangeWidens(t *testing.T) {
 	}
 }
 
+// Owner 2026-12-15: a phrase renamed in a draft is renamed in the block on
+// save, even locked (names are labels).
+func TestDraftPhraseRename(t *testing.T) {
+	d := testDB(t)
+	notTerminal(t)
+	mustRun(t, "block", "create", "b")
+	mustRun(t, "phrase-set", "create", "b", "talk")
+	mustRun(t, "phrase-set", "add", "b", "talk", "[paint] [wooden]")
+	mustRun(t, "start", "b", "--for", "1h", "--yes")
+	mustRun(t, "block", "draft", "b")
+	mustRun(t, "phrase-set", "change", "b (draft)", "talk", "[paint] [wooden]", "Pair: [Who: paint] [wooden]")
+	mustRun(t, "block", "draft", "b", "save")
+	sets, _ := d.PhraseSets("b")
+	if len(sets) != 1 || len(sets[0].Phrases) != 1 || sets[0].Phrases[0].String() != "Pair: [Who: paint] [wooden]" {
+		t.Errorf("after save: %+v", sets)
+	}
+}
+
 // A18, R-WEAK-5: a list entry changed in a draft into one that matches
 // more (blacklist) or less (exception list) saves on a locked block as one
 // change, as `list change` does; a narrowing one still has its removal

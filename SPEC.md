@@ -214,7 +214,7 @@ required, tamper protection settings can't be turned off.
 | **Allow window** | Weekly time in the schedule of a block **enabled by default**: lifts it. |
 | **Break** | Lifts an enabled block for a while. One per continuous block, or one per block window. |
 | **Pomodoro** | Work (enabled) and rest (lifted) alternate, work first; optional long rest every N rounds. |
-| **Allowance** | N minutes of use per period (rolling 24 h, window, day, week, month; refill time), then enabled. Without a session limit it lifts the block by itself while time is left, locked or in a block window too; with one, each session is opened by hand. *(By claude, owner 2026-12-15)* |
+| **Allowance** | N minutes of use per period (rolling 24 h, window, day, week, month; refill time), then enabled. Without a session limit it lifts the block by itself while time is left, locked or in a block window too, unless the user ended a session (until the next period or a new session); with one, each session is opened by hand. *(By claude, owner 2026-12-15)* |
 | **Reward** | Rest time earned by working (blocked, computer in use); saved up to one break, or accumulates until the window/day/week/month ends, or each part kept for a user-picked time (no upper limit on time or amount). |
 | **Text break** | Preset break after typing a challenge; block stays locked. |
 | **Delay break** | Preset break after a countdown; block stays locked. |

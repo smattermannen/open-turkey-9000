@@ -621,4 +621,21 @@ func TestAllowanceOpensByItself(t *testing.T) {
 	if q, _ := d.GetQuota("games"); q.Open {
 		t.Fatalf("a spent allowance opened: %+v", q)
 	}
+	// A session the user ended stays ended until the next period.
+	ended, _ := d.GetQuota("games")
+	ended.Used, ended.Ended = 0, true
+	_ = d.SaveQuota("games", *ended)
+	if err := reconcileQuotas(d, now.Add(2*time.Second), now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if q, _ := d.GetQuota("games"); q.Open {
+		t.Fatalf("an ended session opened again: %+v", q)
+	}
+	next := now.Add(25 * time.Hour)
+	if err := reconcileQuotas(d, next, next.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if q, _ := d.GetQuota("games"); !q.Open || q.Ended {
+		t.Fatalf("the next period didn't open it: %+v", q)
+	}
 }

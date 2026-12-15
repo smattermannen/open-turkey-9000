@@ -71,6 +71,7 @@ func upgradeSchema(conn *sql.DB) error {
 		{"quotas", "period", "TEXT NOT NULL DEFAULT ''"},
 		{"quotas", "refill", "INTEGER NOT NULL DEFAULT 0"},
 		{"quotas", "max_sessions", "INTEGER NOT NULL DEFAULT 0"},
+		{"quotas", "ended", "BOOLEAN NOT NULL DEFAULT 0"}, // §3.6: a session the user ended
 		{"quotas", "sessions", "INTEGER NOT NULL DEFAULT 0"},
 		{"quotas", "last_use", "INTEGER NOT NULL DEFAULT 0"},
 		{"quotas", "rolling", "TEXT NOT NULL DEFAULT ''"},

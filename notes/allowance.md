@@ -20,6 +20,8 @@
   session by itself while time is left and the block counts by use (an
   app, or sites with an extension browser): it lifts the block, locked or
   in a block window too (owner 2026-12-15, `TestAllowanceOpensByItself`).
+  A session the user ended (`allowance end`, or `--for` ran out) sets
+  `Ended`: not reopened until the next period or `allowance start`.
   With a limit, `allowance start` opens one (allowed while locked or in a
   window). Only a Pomodoro work period closes a session. Day follows the
   system clock.

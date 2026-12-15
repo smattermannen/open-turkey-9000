@@ -275,7 +275,7 @@ var quotaEndCmd = &cobra.Command{
 		if !s.Open {
 			return fmt.Errorf("block '%s' has no open session", name)
 		}
-		s.Open, s.SessionEnd = false, 0
+		s.Open, s.SessionEnd, s.Ended = false, 0, true
 		if err := database.SaveQuota(name, s); err != nil {
 			return err
 		}

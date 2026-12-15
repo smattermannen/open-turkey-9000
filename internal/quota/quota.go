@@ -48,6 +48,11 @@ type State struct {
 	// seconds / 3600) of the last bucket.
 	Rolling  []int64
 	RollHour int64
+	// Ended: the user ended a session (allowance end, or a session given a
+	// length ran out). An allowance without a session limit opens by itself
+	// (enforce.reconcileQuotas) only once it is false again: at the next
+	// period or allowance start.
+	Ended bool
 }
 
 // roll moves the rolling buckets to now, dropping hours older than 24.
@@ -85,7 +90,7 @@ func (s State) CanOpen() string {
 
 // Opened counts a session opening.
 func (s State) Opened(now int64) State {
-	s.Open, s.Sessions, s.LastUse = true, s.Sessions+1, now
+	s.Open, s.Sessions, s.LastUse, s.Ended = true, s.Sessions+1, now, false
 	return s
 }
 
@@ -172,13 +177,13 @@ func (s State) Step(now int64, day string) State {
 		s = s.roll(now)
 	}
 	if day != s.Day {
-		s.Day, s.Used, s.Open, s.SessionEnd, s.Sessions = day, 0, false, 0, 0
+		s.Day, s.Used, s.Open, s.SessionEnd, s.Sessions, s.Ended = day, 0, false, 0, 0, false
 		if s.PendingLimit != NoPending {
 			s.Limit, s.PendingLimit = s.PendingLimit, NoPending
 		}
 	}
 	if s.Open && s.SessionEnd != 0 && now >= s.SessionEnd {
-		s.Open, s.SessionEnd = false, 0
+		s.Open, s.SessionEnd, s.Ended = false, 0, true
 	}
 	s.LastTick = now
 	return s

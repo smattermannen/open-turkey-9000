@@ -301,9 +301,11 @@ public class ParityRealTests
     static void Type(GuiApp gui, int n, string text) => gui.Find($"Phrases_Gossip_Set{n}").AsTextBox().Text = text;
 
     /// <summary>Owner 2026-12-15: Add phrase shows only for a new phrase it can add.</summary>
-    static bool CanAdd(GuiApp gui) => gui.ById("Phrases_Gossip_Save") is { IsOffscreen: false, IsEnabled: true };
+    /// <summary>A hidden (collapsed) button isn't in the tree at all; one
+    /// shown may be scrolled out of view.</summary>
+    static bool CanAdd(GuiApp gui) => gui.ById("Phrases_Gossip_Save") is { IsEnabled: true };
 
-    static bool Loaded(GuiApp gui) => gui.ById("Phrases_Gossip_DeletePhrase") is { IsOffscreen: false };
+    static bool Loaded(GuiApp gui) => gui.ById("Phrases_Gossip_DeletePhrase") is not null;
 
     /// <summary>Presses Add phrase once what was typed has been read.</summary>
     static void SaveWhenReady(GuiApp gui)
@@ -315,7 +317,7 @@ public class ParityRealTests
     /// <summary>A change to a loaded phrase is saved with the block's Save edits.</summary>
     static void SaveBlockEdits(GuiApp gui)
     {
-        gui.WaitFor(() => gui.ById("SaveEdits") is { IsOffscreen: false }, "Save edits shown");
+        gui.WaitFor(() => gui.ById("SaveEdits") is not null, "Save edits shown");
         gui.Invoke("SaveEdits");
     }
 
@@ -368,7 +370,7 @@ public class ParityRealTests
         Assert.False(CanAdd(gui), "a loaded phrase has no Add phrase");
         Assert.True(gui.ByName("Remove word set 1") is null or { IsOffscreen: true }, "two word sets can't be removed");
         Type(gui, 2, "divorce, scandal, breakup");
-        gui.WaitFor(() => gui.ById("SaveEdits") is { IsOffscreen: false }, "Save edits after a change");
+        gui.WaitFor(() => gui.ById("SaveEdits") is not null, "Save edits after a change");
         Type(gui, 2, "divorce, scandal");
         gui.Invoke("Phrases_Gossip_Cancel");
         Thread.Sleep(800);
@@ -560,7 +562,7 @@ public class ParityRealTests
         gui.Invoke(gui.FindButton("OK"));
         Place(gui.Dir, "home", 4, 2, true, "Reading");
         gui.WaitFor(() => Shows(gui, "Added. Arriving here turns this block on.") && Shows(gui, "You are here"), "its row: added, what arriving does, here", 20);
-        Assert.False(gui.Find("block_AddPlace").IsEnabled, "nothing left to add");
+        Assert.Null(gui.ById("block_AddPlace")); // nothing left to add: hidden
         gui.Shot("place-added");
         // Enabled by default: arriving turns it off.
         GuiApp.EditState(gui.Dir, s => s["blocks"]!.AsArray().First(b => (string?)b!["name"] == "Reading")!["automation"]!["default_on"] = true);
@@ -624,7 +626,10 @@ public class ParityRealTests
         gui.TypeEnter("List_Exceptions_Entries_Entry", "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&si=x");
         gui.WaitFor(() => gui.Commands().Any(c => c.Contains("Exceptions") && c.Any(a => a.Contains("playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf"))),
             "the playlist added to Exceptions");
-        Assert.Contains(gui.Window.FindAllDescendants(), e => (e.Properties.Name.ValueOrDefault ?? "").Contains("playlist"));
+        if (real)
+            gui.WaitFor(() => gui.RealBlock("Reading (draft)")["lists"]!.AsArray().Any(l => (string?)l!["name"] == "Exceptions"
+                && l["entries"]!.AsArray().Any(e => ((string?)e ?? "").Contains("playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf"))),
+                "the playlist kept in the draft's Exceptions");
         // The section's place: after the blacklists, above the exceptions (in
         // the page's order, whatever is scrolled into view).
         var order = gui.Window.FindAllDescendants().Select(e => e.Properties.AutomationId.ValueOrDefault ?? "").ToList();

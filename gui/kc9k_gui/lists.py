@@ -259,6 +259,7 @@ class EditableList(Gtk.Box):
         self.help_text = help_text  # not shown (owner 2026-12-15)
 
         self.store = Gtk.ListStore(str)
+        self.items = []  # what the store holds, as a list (set_items)
         self.filter_text = ""
         self.filtered = self.store.filter_new()
         self.filtered.set_visible_func(
@@ -368,17 +369,48 @@ class EditableList(Gtk.Box):
             if self.search is not None:
                 self.search.set_text("")
             self.conceal()
-        current = [row[0] for row in self.store]
-        if current != list(items):
-            self.store.clear()
-            for item in items:
-                self.store.append([item])
+        items = list(items)
+        if items != self.items:
+            self._replace(items)
             # §4.3: after a removal, the selection moves to the next entry.
             index = getattr(self, "next_index", None)
             if index is not None and len(self.filtered) > 0:
                 self.next_index = None
                 self.view.get_selection().select_path(Gtk.TreePath(min(index, len(self.filtered) - 1)))
         self._show_cover()
+
+    def _replace(self, items):
+        """Puts items in the store, changing only the rows between the
+        common start and end (principle 9: one entry added to a list of
+        100,000 touches one row, not all). A big change refills with the
+        view and filter detached."""
+        old, n = self.items, min(len(self.items), len(items))
+        start = 0
+        while start < n and old[start] == items[start]:
+            start += 1
+        end = 0
+        while end < n - start and old[-1 - end] == items[-1 - end]:
+            end += 1
+        gone, new = len(old) - start - end, items[start:len(items) - end]
+        if gone + len(new) <= 500:
+            if gone:
+                row = self.store.get_iter(start)
+                for _ in range(gone):
+                    self.store.remove(row)
+            for offset, item in enumerate(new):
+                self.store.insert(start + offset, [item])
+        else:
+            # The filter is dropped first: it would follow each row.
+            self.view.set_model(None)
+            self.filtered = None
+            self.store.clear()
+            for item in items:
+                self.store.append([item])
+            self.filtered = self.store.filter_new()
+            self.filtered.set_visible_func(
+                lambda model, it, _data: self.filter_text in (model[it][0] or "").lower())
+            self.view.set_model(self.filtered)
+        self.items = items
 
     def _add(self, _widget):
         values = self.split(self.entry.get_text())
@@ -560,7 +592,10 @@ class ListCard(Gtk.Frame):
             for name, check in self.place_checks.items():
                 check.set_active(name in data["where"])
             ads = "ads" in data["where"]
-            lowered = {e.lower() for e in data["entries"]}
+            # An ad group's name is a short entry: no pass over a huge list
+            # unless Ads is ticked (principle 9).
+            groups = {name for name, _t in AD_GROUPS} if ads else set()
+            lowered = {e.lower() for e in data["entries"] if len(e) <= 12} if ads else set()
             for name, check in self.ad_checks.items():
                 check.set_active(name in lowered)
             self.ad_row.set_visible(ads and bool(self.ad_checks))
@@ -588,8 +623,8 @@ class ListCard(Gtk.Frame):
             if self.threshold_row is not None:
                 self.threshold_row.set_no_show_all("text" not in data["where"])
                 self.threshold_row.set_visible("text" in data["where"])
-            groups = {name for name, _t in AD_GROUPS} if ads else set()
-            self.entries.set_items([e for e in data["entries"] if e.lower() not in groups])
+            self.entries.set_items([e for e in data["entries"] if e.lower() not in groups] if groups
+                                   else data["entries"])
             words = "title" in data["where"] or "text" in data["where"]
             if self.test_check is not None:
                 self.test_check.set_active(data.get("test", False))

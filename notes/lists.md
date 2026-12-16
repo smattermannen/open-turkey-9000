@@ -90,7 +90,15 @@ FILE` (JSON) lets the GUI's single Import route a file
 Entries indexed by list. `GetBlock`/`GetActiveBlocks` use `DB.entries`
 (`entryCache`) while `web_lists.entries_version` matches; triggers set a
 new random version on any entry change (`entryVersionTriggers`), so
-changes by any program are re-read.
+changes by any program are re-read. `OpenDB` (twice per command: access
+gate and command) reads no entries: `migrateRetiredAdGroups` only lists
+that look at ads (by the list index), `migrateCombinations` only entries
+added since it last ran (`migrated.combinations.lists|clusters`: the
+highest id read); `TestOpenCostIndependentOfEntries` (200,000 entries:
+within 3× an empty database's open + 30 ms; was 92 ms against 4). Left:
+`gui-state` still reads every block's entries (`enforce.AnyLock`,
+`extensionUsers` call `GetBlock`), ~130 ms with a 100,000-entry block
+and its draft.
 
 ## Presets (§3.2, §4.4; `db/presets.go`, `cli/presets.go`)
 

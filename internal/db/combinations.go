@@ -140,15 +140,23 @@ func freeName(name string, taken map[string]bool) string {
 }
 
 // migrateCombinations moves the word combinations of blacklists and term
-// clusters into phrase sets and phrase clusters. It runs at every open and
-// finds nothing once they have moved; an old file imported later is moved
-// the next time the database is opened.
+// clusters into phrase sets and phrase clusters. It runs at every open but
+// reads only the entries added since it last ran (combinationsSeen: ids
+// only grow), so a huge list costs nothing at each command (principle 9);
+// an old file imported later is moved the next time the database is
+// opened, or at once by MigrateCombinations.
 func migrateCombinations(conn *sql.DB) error {
 	tx, err := conn.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	seen := func(key string) int64 {
+		var v int64
+		_ = tx.QueryRow("SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?", key).Scan(&v)
+		return v
+	}
+	listsSeen, clustersSeen := seen(combinationsSeenLists), seen(combinationsSeenClusters)
 
 	type entry struct {
 		id     int
@@ -157,8 +165,8 @@ func migrateCombinations(conn *sql.DB) error {
 	}
 	// combos reads the combination entries of query's rows, grouped by
 	// owner (a list or a cluster), and turns each into phrases.
-	combos := func(query string) (map[int][]entry, []int, error) {
-		rows, err := tx.Query(query)
+	combos := func(query string, after int64) (map[int][]entry, []int, error) {
+		rows, err := tx.Query(query, after)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -210,7 +218,7 @@ func migrateCombinations(conn *sql.DB) error {
 	}
 
 	lists, order, err := combos(`SELECT l.id, e.id, e.entry FROM web_list_entries e JOIN web_lists l ON l.id = e.list_id
-		WHERE l.kind = 'blacklist' AND e.entry LIKE '%(%' ORDER BY e.id`)
+		WHERE e.id > ? AND l.kind = 'blacklist' AND e.entry LIKE '%(%' ORDER BY e.id`, listsSeen)
 	if err != nil {
 		return fmt.Errorf("word combinations: %w", err)
 	}
@@ -270,7 +278,7 @@ func migrateCombinations(conn *sql.DB) error {
 	}
 
 	clusters, order, err := combos(`SELECT c.id, e.id, e.entry FROM cluster_entries e JOIN clusters c ON c.id = e.cluster_id
-		WHERE c.phrases = 0 AND e.entry LIKE '%(%' ORDER BY e.id`)
+		WHERE e.id > ? AND c.phrases = 0 AND e.entry LIKE '%(%' ORDER BY e.id`, clustersSeen)
 	if err != nil {
 		return fmt.Errorf("word combinations: %w", err)
 	}
@@ -321,8 +329,20 @@ func migrateCombinations(conn *sql.DB) error {
 		}
 		log.Printf("word combinations of list preset '%s' moved into phrases (%d)", name, len(texts))
 	}
+	for key, table := range map[string]string{combinationsSeenLists: "web_list_entries", combinationsSeenClusters: "cluster_entries"} {
+		if _, err := tx.Exec(`INSERT INTO settings (key, value) SELECT ?, COALESCE(MAX(id), 0) FROM `+table+`
+			WHERE true ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
+
+// The highest entry ids migrateCombinations has read.
+const (
+	combinationsSeenLists    = "migrated.combinations.lists"
+	combinationsSeenClusters = "migrated.combinations.clusters"
+)
 
 // MigrateCombinations moves word combinations into phrases now (after an
 // import of an old file), instead of at the next open.

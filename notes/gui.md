@@ -108,6 +108,11 @@
   runs `kc9k extend` while `lock_order` has a timer lock.
 - `EditableList` + `ResizeGrip` (drag taller, double-click resets); height
   in gui.json `list_heights` per `size_key`, applied live to same-key lists.
+  `set_items` keeps `items` and changes only the rows between the common
+  start and end (`_replace`; above 500 rows a refill with view and filter
+  detached): one entry in 100,000 is < 50 ms (`ci/gui_lists_smoke.py`;
+  owner 2026-12-16, editing was slow). `ListCard.update` reads ad groups
+  only while Ads is ticked.
 - Schedule grid: drag adds, click removes, filled = block window, outlined
   = allow window, one-click presets.
 - ClipEditor (as FL Studio's clip, owner 2026-12-15): right-press on the

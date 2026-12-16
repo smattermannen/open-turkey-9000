@@ -6,6 +6,32 @@ using Xunit;
 
 namespace Kc9k.Tests;
 
+public class ListDiffTests
+{
+    // Owner 2026-12-16 (editing was slow): one entry added to or removed
+    // from a list of 100,000 is one row; any change, applied as the span
+    // says, gives exactly the new list.
+    [Fact]
+    public void OneChangedSpan()
+    {
+        var big = Enumerable.Range(0, 100000).Select(i => $"site{i}.example").ToList();
+        var one = big.Take(500).Append("new.example").Concat(big.Skip(500)).ToList();
+        Assert.Equal((500, 0, 1), ListDiff.Span(big, one));
+        Assert.Equal((500, 1, 0), ListDiff.Span(one, big));
+        Assert.Equal((100000, 0, 0), ListDiff.Span(big, big));
+        List<List<string>> cases = [["a", "b", "c"], ["a", "c"], ["c", "a"], [], ["a", "a", "a"], ["a"], ["x", "a", "b", "c", "y"]];
+        foreach (var from in cases)
+            foreach (var to in cases)
+            {
+                var (start, gone, added) = ListDiff.Span(from, to);
+                var applied = from.ToList();
+                applied.RemoveRange(start, gone);
+                applied.InsertRange(start, to.Skip(start).Take(added));
+                Assert.Equal(to, applied);
+            }
+    }
+}
+
 public class PhraseTextTests
 {
     // Owner 2026-12-15: phrases and term sets have names, written as

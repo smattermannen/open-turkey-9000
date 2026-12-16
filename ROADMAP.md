@@ -28,6 +28,7 @@ its bypass prevention).
 | A17 | Flaky CI checks fixed: Windows desktop check's lost key left | principle 9 | testing | win-ci |
 | A19 | Owner report 2026-12-15, part 1: Windows UI tests and Android build in CI; the owner's look | §3.6, §4.3, §4.6, §4.10, R-GUI-3 | allowance, gui, gui-windows, circadian | win-ci, owner |
 | A20 | Owner report 2026-12-15, part 2: blocked page, phrase editor names, actions button, ads, wording | §4.3, §3.9, R-PAGE-1 | extension, lists, actions | agent |
+| A21 | Owner report 2026-12-16: block and phrase editor (one Save edits, speed, Apply all, locks, phrase names, Actions, no hints) | §4.3, principle 9, R-WEAK-1 | lists, gui, gui-windows | agent, win-ci |
 | A1 | `no-images` GIFs: the owner's own site; pseudo-element GIFs left empty after address → text → unmatched page | §3.9 | extension | box, owner |
 | A2 | Looks from page text: real use on the laptop | §3.9 | extension | owner |
 | A4 | Brightness slider gone, night light off | §4.10 | circadian | box |
@@ -147,6 +148,15 @@ items §3.1.
     GUIs; GTK smokes, `windows/gui/check.sh` and Go tests pass. Left: the
     Windows UI tests in CI (changed, `SavingWithNoActionAsks` new); Android
     phrase names (its parser reads no names yet). M
+
+- [ ] `A21` **Owner report 2026-12-16** (block and phrase editor, all
+  three GUIs where they have it). Built: editing in a block was slow
+  (principle 9): every command's two database opens read every entry
+  (`migrateRetiredAdGroups`, `migrateCombinations`; 650 ms per command
+  with 700,000 entries, now ~50 ms), and both GUIs refilled a whole list
+  for one entry (GTK `_replace`, Windows `ListDiff`); tests
+  `TestOpenCostIndependentOfEntries`, `ci/gui_lists_smoke.py`,
+  `ListDiffTests`. Left: the rest of the report (below, as built). M
 
 - [ ] **Owner report 2026-11-20** (D3 left).
   - **D3** Instagram `instagram:following-only`: `/` → `/?variant=following`

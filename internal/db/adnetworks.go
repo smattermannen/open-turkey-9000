@@ -53,8 +53,10 @@ func migrateRetiredAdGroups(conn *sql.DB) error {
 		{"cluster_entries", "clusters", "cluster_id"},
 	} {
 		for name, domains := range retiredAdGroups {
-			rows, err := conn.Query(fmt.Sprintf(`SELECT e.id, e.%[3]s FROM %[1]s e JOIN %[2]s l ON l.id = e.%[3]s
-				WHERE l.in_ads = 1 AND lower(trim(e.entry)) = ?`, t.entries, t.lists, t.key), name)
+			// Only the entries of lists looking at ads, through the list
+			// index: it runs at every open (principle 9: huge lists).
+			rows, err := conn.Query(fmt.Sprintf(`SELECT e.id, e.%[3]s FROM %[1]s e
+				WHERE e.%[3]s IN (SELECT id FROM %[2]s WHERE in_ads = 1) AND lower(trim(e.entry)) = ?`, t.entries, t.lists, t.key), name)
 			if err != nil {
 				return err
 			}

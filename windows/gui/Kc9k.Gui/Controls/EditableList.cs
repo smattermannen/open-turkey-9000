@@ -284,19 +284,36 @@ public sealed partial class EditableList : StackPanel
         ShowCover();
     }
 
+    /// <summary>What view.Items holds, as a list (Fill compares against it).</summary>
+    List<string> shown = [];
+
+    /// <summary>Shows the items the filter lets through, changing only the rows between the
+    /// common start and end (principle 9: one entry added to a list of 100,000 is one row,
+    /// not a refill; owner 2026-12-16). A big change refills, keeping the selection.</summary>
     void Fill()
     {
-        var selected = view.SelectedItems.OfType<string>().ToHashSet();
-        view.Items.Clear();
-        foreach (var item in items.Where(i => filter.Length == 0 || i.ToLowerInvariant().Contains(filter)))
-            view.Items.Add(item);
-        if (nextIndex is int n && view.Items.Count > 0)
+        var wanted = items.Where(i => filter.Length == 0 || i.ToLowerInvariant().Contains(filter)).ToList();
+        var (start, gone, added) = ListDiff.Span(shown, wanted);
+        var selected = new HashSet<string>();
+        if (gone + added <= 500)
         {
-            nextIndex = null;
-            view.SelectedIndex = Math.Min(n, view.Items.Count - 1);
+            for (var i = 0; i < gone; i++) view.Items.RemoveAt(start);
+            for (var i = 0; i < added; i++) view.Items.Insert(start + i, wanted[start + i]);
         }
         else
-            foreach (var item in view.Items.OfType<string>().Where(selected.Contains)) view.SelectedItems.Add(item);
+        {
+            selected = view.SelectedItems.OfType<string>().ToHashSet();
+            view.Items.Clear();
+            foreach (var item in wanted) view.Items.Add(item);
+        }
+        shown = wanted;
+        if (nextIndex is int next && view.Items.Count > 0)
+        {
+            nextIndex = null;
+            view.SelectedIndex = Math.Min(next, view.Items.Count - 1);
+        }
+        else
+            foreach (var item in wanted.Where(selected.Contains)) view.SelectedItems.Add(item);
         AutomationProperties.SetItemStatus(view, Words.Plural(items.Count, "entry", "entries"));
     }
 

@@ -287,6 +287,7 @@ check(win.nepsis_kept_label.get_visible() and not (block_state("b").get("nepsis"
 win.finish_draft("save"); settle(); win.show_block()
 check(block_state("b").get("quota_limit") == 45 * 60 and (block_state("b").get("nepsis") or {}).get("steps")
       and not win.quota_kept_label.get_visible(), "Save edits applies them")
+cli("allowance", "end", "b")  # set opens a session itself now (A21): start one anew
 win.start_quota(None); settle()
 check("b (draft)" not in win.blocks, "an allowance session starts at once, no draft")
 cli("allowance", "end", "b"); cli("allowance", "remove", "b")
@@ -294,5 +295,25 @@ cli("allowance", "end", "b"); cli("allowance", "remove", "b")
 win.stack.set_visible_child_name("dashboard")
 win.run(["block", "add", "b", "direct.example"]); settle()
 check("direct.example" in entries_of("b") and "b (draft)" not in win.blocks, "outside the block's page: at once")
+
+# Principle 9 (owner 2026-12-16, editing was slow): a list of 100,000
+# entries takes one added or removed entry by changing that row alone;
+# every kind of change leaves exactly the new items, filter included.
+el = gui.EditableList("", "", lambda v: None, lambda v, n: None, search=True)
+big = ["site%d.example" % i for i in range(100000)]
+el.set_items(big)
+def timed(items):
+    t = time.time(); el.set_items(items); return time.time() - t
+rounds = []
+for i in range(3):
+    rounds.append(timed(big[:50000] + ["new%d.example" % i] + big[50000:]))
+    rounds.append(timed(big))
+check(min(rounds) < 0.05, "one entry in 100,000: fastest change %.0f ms" % (1000 * min(rounds)))
+for case in (big[:10] + ["x"] + big[10:], big[1:], big[:-1], ["a", "b"], ["a", "b"] + big[:700], big[:3] + ["q"] * 600, [], big):
+    el.set_items(case)
+    check([r[0] for r in el.store] == case and el.items == case, "the store holds the items (%d)" % len(case))
+el.search.set_text("site99999")
+el._search(el.search)
+check([r[0] for r in el.view.get_model()] == ["site99999.example"], "the filter still finds after a refill")
 print("FAILED:" if fails else "ALL OK", fails)
 sys.exit(1 if fails else 0)

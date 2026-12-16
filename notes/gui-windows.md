@@ -107,7 +107,9 @@
   Delete/Backspace removes, Ctrl+A, Ctrl+F, Enter/double-click edits; a
   grip under it (`…_Grip`, as GTK's ResizeGrip): drag or Up/Down, 80 to
   1400 DIP, kept per list kind in gui.json and given at once to every list
-  of that kind on screen; double-click or Enter: the usual 150, forgotten),
+  of that kind on screen; double-click or Enter: the usual 150, forgotten;
+  `Fill` changes only the span `ListDiff.Span` (Core) names, a refill above
+  500 rows: principle 9, owner 2026-12-16, `ListDiffTests`),
   `ListCards.cs`, `Locks.cs`
   (`LockPicker`, `TimerLockField`), `LockDialogs.ChooseOrder` (R-LOCK-6: the
   order only; `LockDialogs.Lines` words each lock once by `LockSpec.Waiting`, behind

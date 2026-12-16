@@ -697,7 +697,7 @@ Command/flag names follow the glossary; old names stay as aliases for a while.
 - **R-PHRASE-1** A phrase has ≥ 2 term sets; each freely necessary or optional (none necessary allowed). Phrase length ≥ 2 and ≥ the number of necessary sets.
 - **R-PHRASE-2** A match takes one term from each necessary set, plus optional ones up to the phrase length.
 - **R-PHRASE-3** One term set gives at most one term: `[long cat, neko] [running, sitting]` matches "long cat running", not "long cat neko".
-- **R-PHRASE-4** Terms in any order, directly adjacent, separated only by blank space. Punctuation breaks the match. An in-word apostrophe is part of the word ("let's"); a hyphen between letters is blank space (`long cat` matches "long-cat").
+- **R-PHRASE-4** Terms in any order, directly adjacent, separated only by blank space. Punctuation breaks the match. An in-word apostrophe is part of the word ("let's"); a hyphen between letters is blank space (`long cat` matches "long-cat"). One-word terms written together, with no space, also count: `[step] [dad]` matches "stepdad" (the whole word, so not "stepdads"). *(By claude, owner 2026-12-16)*
 - **R-PHRASE-5** A break between page parts (heading, paragraph, list item, button) ends a sentence; phrases and bridges don't cross it.
 - **R-PHRASE-6** URL: decoded first (`%20` = space); separators `-` `_` `/` `.` `?` `=` `&` `+` `#` `:` `,` are blank space. (So no search lists: URL scope catches queries, text scope results.)
 - **R-PHRASE-7** A bridge skips 0–20 words between terms of different sets: `[big-, strong] [-gorilla, cat]` matches "big and long gorilla" and "big gorilla". Commas allowed, no `.` `!` `?`; order fixed (`big-` before `-gorilla`).

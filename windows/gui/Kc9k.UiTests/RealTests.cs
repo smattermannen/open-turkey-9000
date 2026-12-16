@@ -30,6 +30,10 @@ public class RealTests
         gui.TypeEnter("List_Blocked_Entries_Entry", "example.com");
         gui.Find("SaveEdits", 60);
         gui.Invoke("SaveEdits");
+        // A block made in the GUI has no action ticked: saving asks first
+        // (owner 2026-12-15/16).
+        gui.FindName("No action selected", 60);
+        gui.Invoke(gui.FindButton("Save anyway"));
         gui.WaitFor(() => gui.FindButtonOrNull("Save edits") is null, "the edits saved", 60);
         gui.Shot("saved");
         gui.Invoke("BackToBlocks");

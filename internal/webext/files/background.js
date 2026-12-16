@@ -72,7 +72,8 @@ function isGoogleSearch(url) {
 function webOnlyAction(rawUrl) {
   const url = new URL(rawUrl);
   const host = url.hostname;
-  if (/^(images|shopping|gemini|news|video)\.google\./.test(host) || host === "gemini.google.com") {
+  // Gemini is no search result page: web-only leaves it (owner 2026-12-16).
+  if (/^(images|shopping|news|video)\.google\./.test(host)) {
     return { block: true };
   }
   if (/\.google\./.test("." + host) && /^\/(ai|aimode|imghp|shopping)(\/|$)/.test(url.pathname)) {

@@ -20,7 +20,8 @@
   exceptions cut (blocks more). `setsOf` built once per policy; daemon
   checks drift every cycle.
 - Translate proxy (`*.translate.goog`) and archives (`web.archive.org`,
-  `archive.ph`) blocked as the site. `web-only` uses Google `udm=14`.
+  `archive.ph`) blocked as the site. `web-only` uses Google `udm=14` and blocks images, shopping, news,
+  video and AI mode pages; Gemini stays (`webOnlyAction`).
 
 ## Rules server (`enforce.ServeRules`, `RulesAddress`)
 

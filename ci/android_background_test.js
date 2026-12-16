@@ -64,6 +64,8 @@ function check(what, got, want) {
   check("google safe + web only", req("https://www.google.com/search?q=cats&tbm=isch"),
     { redirectUrl: "https://www.google.com/search?q=cats&safe=active&udm=14" });
   check("google done", req("https://www.google.com/search?q=cats&safe=active&udm=14"), {});
+  check("web only leaves gemini", req("https://gemini.google.com/app"), {});
+  check("web only blocks images", blockedTo(req("https://images.google.com/")), true);
   const sp = req("https://www.startpage.com/sp/search", { method: "POST", requestBody: { formData: { query: ["x"] } } });
   check("startpage blocked", Boolean(sp.redirectUrl && sp.redirectUrl.includes("reason=safesearch")), true);
   const yt = listeners.headers({ url: "https://www.youtube.com/", requestHeaders: [{ name: "YouTube-Restrict", value: "Off" }] });

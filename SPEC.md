@@ -525,7 +525,7 @@ GUI and CLI offer the same functions. Users work in the GUI.
     *(By claude, owner 2026-12-15; each engine keeps its own lock)*;
     *force-search* (Google only, others blocked, browser search box uses
     Google); *web-only* (Google web results only: no images, shopping, AI
-    answers); block developer tools; no private windows. While SafeSearch
+    answers; Gemini isn't blocked *(By claude, owner 2026-12-16)*); block developer tools; no private windows. While SafeSearch
     on Google, Bing or DuckDuckGo is on, Brave, Yahoo and SearXNG are kept
     strict and engines that can't be (Startpage, Ecosia, Mojeek, Yandex,
     Marginalia) are blocked; no settings of their own (each is a way

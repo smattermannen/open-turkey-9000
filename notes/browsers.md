@@ -126,8 +126,10 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
 
 ## Tamper settings (`enforce/tampersettings.go`, `TamperOn`)
 
-- `extension-stop`, `inactive-tabs`, `embedded` on when unset
-  (`tamperDefaultOn`); rest off. `cli/tamper.go`
+- `extension-stop`, `inactive-tabs` on when unset (`tamperDefaultOn`);
+  rest off, `embedded` too since owner 2026-12-16 (`keepEmbeddedUnderLock`
+  runs once in `Tick`: unset while anything is locked → written on;
+  Android rules send `embedded_off`). `cli/tamper.go`
   `simpleTamper`/`tamperOrder`/`tamperMessages`; gui-state `tamper_*`.
 - `guest` → `blocker.SyncGuestOff` (`kc9k-guest.json` beside each
   Chromium-family `kc9k.json`; LightDM drop-in

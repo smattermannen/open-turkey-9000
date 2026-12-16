@@ -229,7 +229,7 @@ func TestTamperSettingsInProjectAndSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
-		{"tamper", "embedded", "off"}, {"tamper", "guest", "on"}, {"tamper", "private", "on"},
+		{"tamper", "inactive-tabs", "off"}, {"tamper", "embedded", "on"}, {"tamper", "guest", "on"}, {"tamper", "private", "on"},
 		{"tamper", "clock", "on"}, {"tamper", "grace", "30"},
 	} {
 		mustRun(t, args...)
@@ -239,22 +239,25 @@ func TestTamperSettingsInProjectAndSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustRun(t, "sync", "upload")
-	want := func(d *db.DB, embedded, guest, private, clock bool, grace int) {
+	want := func(d *db.DB, tabs, guest, private, clock bool, grace int) {
 		t.Helper()
-		got := []bool{enforce.TamperOn(d, enforce.SettingEmbedded), enforce.TamperOn(d, enforce.SettingTamperGuest),
+		if !enforce.TamperOn(d, enforce.SettingEmbedded) {
+			t.Error("embedded on didn't come (it is off by default)")
+		}
+		got := []bool{enforce.TamperOn(d, enforce.SettingInactiveTabs), enforce.TamperOn(d, enforce.SettingTamperGuest),
 			enforce.TamperOn(d, enforce.SettingTamperPrivate), enforce.TamperOn(d, db.SettingTamperClock)}
-		if !slices.Equal(got, []bool{embedded, guest, private, clock}) || enforce.ExtensionGraceSeconds(d) != grace {
-			t.Errorf("embedded, guest, private, clock = %v, grace %d; want %v, %d", got, enforce.ExtensionGraceSeconds(d),
-				[]bool{embedded, guest, private, clock}, grace)
+		if !slices.Equal(got, []bool{tabs, guest, private, clock}) || enforce.ExtensionGraceSeconds(d) != grace {
+			t.Errorf("inactive-tabs, guest, private, clock = %v, grace %d; want %v, %d", got, enforce.ExtensionGraceSeconds(d),
+				[]bool{tabs, guest, private, clock}, grace)
 		}
 	}
 
-	// A backup onto a new device: on comes, off doesn't (embedded is on by
-	// default and stays so); a shorter grace is stricter.
+	// A backup onto a new device: on comes, off doesn't (inactive-tabs is
+	// on by default and stays so); a shorter grace is stricter.
 	c := device()
 	out := capture(t, "project", "import", file)
-	if !strings.Contains(out, "embedded is left on") {
-		t.Errorf("import didn't say embedded stays on: %s", out)
+	if !strings.Contains(out, "inactive-tabs is left on") {
+		t.Errorf("import didn't say inactive-tabs stays on: %s", out)
 	}
 	want(c, true, true, true, true, 30)
 

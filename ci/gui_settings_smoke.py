@@ -91,7 +91,7 @@ for b in win.state["browsers"]:
     check(win.browser_rows[b["id"]].get_text() == b["name"], f"{b['name']} listed by name")
 check(all(isinstance(w, Gtk.Label) for w in win.browser_list.get_children()), "no Install buttons")
 # A fresh setup: only what KC9K always did is on (§4.10, 2026-11-21 By Opus).
-check(win.tamper_summary.get_text() == "On: Close browsers if the extension stops; Block inactive tabs; Block embedded content",
+check(win.tamper_summary.get_text() == "On: Close browsers if the extension stops; Block inactive tabs",
       "tamper summary of a fresh setup: " + win.tamper_summary.get_text())
 
 # The tamper protection window: Cancel changes nothing, OK applies.

@@ -313,8 +313,15 @@ func TestEmbeddedOffKeepsPatternsOutOfPolicy(t *testing.T) {
 	}
 	defer d.Close()
 	loadDNSChoice(d)
+	if !embeddedOff.Load() {
+		t.Error("unset: block embedded content should be off (owner 2026-12-16)")
+	}
+	if err := d.SetSetting(SettingEmbedded, "on"); err != nil {
+		t.Fatal(err)
+	}
+	loadDNSChoice(d)
 	if embeddedOff.Load() {
-		t.Error("unset: block embedded content should be on")
+		t.Error("set on: not loaded")
 	}
 	if err := d.SetSetting(SettingEmbedded, "off"); err != nil {
 		t.Fatal(err)
@@ -520,5 +527,38 @@ func TestInputsKeywordExceptionInAnotherBlock(t *testing.T) {
 	})
 	if !slices.Contains(hosts, "blocket.se") || !slices.Contains(bp.BlockDomains, "blocket.se") || len(bp.Exceptions) != 0 {
 		t.Errorf("hosts %v, policy %+v; want blocket.se blocked with no exception", hosts, bp)
+	}
+}
+
+// Owner 2026-12-16: block embedded content is off by default; left unset
+// while something was locked it was on, and the lock keeps it on.
+func TestEmbeddedOffByDefaultKeptUnderLock(t *testing.T) {
+	now := time.Now()
+	free := testDB(t)
+	keepEmbeddedUnderLock(free, now, now.Unix())
+	if TamperOn(free, SettingEmbedded) {
+		t.Fatal("embedded content blocked by default")
+	}
+	if err := free.CreateBlock("b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := free.ActivateBlock("b", true, 0, now.Add(time.Hour).Unix(), false); err != nil {
+		t.Fatal(err)
+	}
+	keepEmbeddedUnderLock(free, now, now.Unix())
+	if TamperOn(free, SettingEmbedded) {
+		t.Fatal("a lock made after the change turned embedded on")
+	}
+
+	locked := testDB(t)
+	if err := locked.CreateBlock("b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := locked.ActivateBlock("b", true, 0, now.Add(time.Hour).Unix(), false); err != nil {
+		t.Fatal(err)
+	}
+	keepEmbeddedUnderLock(locked, now, now.Unix())
+	if !TamperOn(locked, SettingEmbedded) {
+		t.Fatal("a lock held over the change didn't keep embedded on")
 	}
 }

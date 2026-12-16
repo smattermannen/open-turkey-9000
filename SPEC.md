@@ -510,10 +510,12 @@ GUI and CLI offer the same functions. Users work in the GUI.
     - block task managers while locked (System Monitor, htop);
     - clock: block time/date changes; check against hardware clock and
       internet time (an outside query the owner agreed to, 2026-11-18).
-    - Defaults *(By Opus)*: close browsers if the extension stops, block
-      inactive tabs and block embedded content (always done before they
-      were settings) are on until turned off; the rest off until turned
-      on. Off, browsers without the extension are closed only while
+    - Defaults *(By Opus)*: close browsers if the extension stops and
+      block inactive tabs (always done before they were settings) are on
+      until turned off; the rest off until turned on, block embedded
+      content too (owner 2026-12-16: embedded content isn't blocked by
+      default; where it was left unset under a lock, the lock keeps it
+      on) *(By claude)*. Off, browsers without the extension are closed only while
       anything is locked, a background tab is blocked when switched to,
       and frames are left alone (hosts and firewall still block whole
       domains; see §6 2026-11-21 policies).

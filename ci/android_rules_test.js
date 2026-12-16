@@ -51,6 +51,10 @@ if (JSON.stringify(rules.social) !== JSON.stringify(["youtube:no-shorts", "reddi
   console.error("FAIL social", rules.social);
   failed++;
 }
+if (!rules.embedded_off) {
+  console.error("FAIL embedded content is left alone by default (owner 2026-12-16)");
+  failed++;
+}
 if (!rules.safesearch || !rules.web_only) {
   console.error("FAIL safesearch/web_only flags", rules.safesearch, rules.web_only);
   failed++;

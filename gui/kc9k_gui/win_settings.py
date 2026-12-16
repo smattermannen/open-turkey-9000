@@ -424,7 +424,7 @@ class _SettingsPages:
                 "extension-stop": bool(self.state.get("tamper_extension_stop", True)),
                 "installer": bool(self.state.get("tamper_installer", False)),
                 "inactive-tabs": bool(self.state.get("tamper_inactive_tabs", True)),
-                "embedded": bool(self.state.get("tamper_embedded", True)),
+                "embedded": bool(self.state.get("tamper_embedded", False)),
                 "unsupported-browsers": bool(self.state.get("unsupported_browsers", False))}
 
     def setting_lock_info(self, name):

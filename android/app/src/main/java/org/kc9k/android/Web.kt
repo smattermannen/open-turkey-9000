@@ -141,7 +141,7 @@ object Rules {
         }
         val social = blocks.flatMap { it.social }.distinct()
         return "{\"lists\":[${lists.joinToString(",")}],\"quota\":[],\"block\":[],\"exceptions\":[]," +
-            "\"web_only\":$webOnly,\"safesearch\":$safeSearch,\"titles\":[],\"recording\":false," +
+            "\"web_only\":$webOnly,\"safesearch\":$safeSearch,\"embedded_off\":true,\"titles\":[],\"recording\":false," +
             "\"details\":false,\"ends\":{},\"soon\":[],\"blocks\":[],\"social\":${arr(social)}}"
     }
 

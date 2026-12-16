@@ -118,7 +118,9 @@ items §3.1.
   already did, `TestGUIParse`). Left: the Android unit tests and
   `ci/android_rules_test.js` in CI. Joined phrase terms (R-PHRASE-4:
   `[step] [dad]` matches "stepdad", `kc9kPhraseJoined`, `ci/match_test.js`);
-  web-only leaves gemini.google.com (`ci/android_background_test.js`). M
+  web-only leaves gemini.google.com (`ci/android_background_test.js`);
+  block embedded content off by default (tamper protection's setting;
+  `TestEmbeddedOffByDefaultKeptUnderLock`, Android `embedded_off`). M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

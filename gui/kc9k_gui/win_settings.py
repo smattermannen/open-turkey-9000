@@ -167,7 +167,7 @@ class _SettingsPages:
             notice_flow.add(check)
         advance_row = Gtk.Box(spacing=6)
         advance_row.pack_start(Gtk.Label(label="Minutes ahead:"), False, False, 0)
-        self.notice_advance = Gtk.Entry(width_chars=10, placeholder_text="2,5")
+        self.notice_advance = Gtk.Entry(width_chars=10)
         advance_apply = Gtk.Button(label="Apply")
         advance_apply.connect("clicked", self.apply_notice_advance)
         advance_row.pack_start(self.notice_advance, False, False, 0)
@@ -377,20 +377,21 @@ class _SettingsPages:
             note = detail
             if key == "unsupported-browsers" and self.setting_locked(key):
                 check.set_sensitive(False)
-                note += " It has its own lock now."
+                note = "It has its own lock now."
             elif key == "unsupported-browsers" and not current[key] and not has_supported:
                 check.set_sensitive(False)
-                note += " Install a supported browser first (Browsers, below)."
+                note = "Install a supported browser first (Browsers, below)."
             elif current[key] and self.state.get("anything_locked"):
                 # §4.10: stuck on while anything is locked.
                 check.set_sensitive(False)
-                note += " Something is locked, so it stays on."
+                note = "Something is locked, so it stays on."
             checks[key] = check
             item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             item.pack_start(check, False, False, 0)
-            text = dim(note)
-            text.set_margin_start(26)
-            item.pack_start(text, False, False, 0)
+            if note:
+                text = dim(note)
+                text.set_margin_start(26)
+                item.pack_start(text, False, False, 0)
             box.pack_start(item, False, False, 0)
         self.tamper_checks = checks  # for tests
         grace_row = Gtk.Box(spacing=8)
@@ -398,8 +399,6 @@ class _SettingsPages:
                                        valign=Gtk.Align.START, margin_top=6), False, False, 0)
         grace = DurationField(self.state.get("tamper_grace", 60), minimum=10, maximum=600, bare=1, width=8)
         grace_row.pack_start(grace, False, False, 0)
-        grace_row.pack_start(Gtk.Label(label="(longer weakens)", valign=Gtk.Align.START, margin_top=6),
-                             False, False, 0)
         top_align(grace_row)
         ok_button = dialog.get_widget_for_response(Gtk.ResponseType.OK)
         if ok_button is not None:

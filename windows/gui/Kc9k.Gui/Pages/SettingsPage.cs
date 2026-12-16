@@ -96,7 +96,7 @@ public sealed class SettingsPage : IPage
             notices[key] = check;
             noticeRow.Children.Add(check);
         }
-        advance = new TextBox { PlaceholderText = "2,5", Width = 100 }.Named("Minutes ahead", "NoticeAdvance");
+        advance = new TextBox { Width = 100 }.Named("Minutes ahead", "NoticeAdvance");
         pageShow = Combo("A blocked page shows", "PageShow", Tables.PageShows, "found");
         pageShow.SelectionChanged += (_, _) => { if (!filling && Key(pageShow) != "") _ = C.Run(["notifications", "page", Key(pageShow)]); };
         pageAvailable = new CheckBox { Content = "When it will be available" }.Named("When it will be available", "PageAvailable");
@@ -506,17 +506,18 @@ public sealed class SettingsPage : IPage
             var current = Tables.TamperValue(s, key);
             var check = new CheckBox { Content = title, IsChecked = current }.Named(title, "Tamper_" + key);
             var note = help;
-            if (key == "unsupported-browsers" && SettingLocked(key)) { check.IsEnabled = false; note += " It has its own lock now."; }
-            else if (key == "unsupported-browsers" && !current && !hasSupported) { check.IsEnabled = false; note += " No supported browser is installed."; }
-            else if (current && s.AnythingLocked) { check.IsEnabled = false; note += " Something is locked, so it stays on."; }
+            if (key == "unsupported-browsers" && SettingLocked(key)) { check.IsEnabled = false; note = "It has its own lock now."; }
+            else if (key == "unsupported-browsers" && !current && !hasSupported) { check.IsEnabled = false; note = "No supported browser is installed."; }
+            else if (current && s.AnythingLocked) { check.IsEnabled = false; note = "Something is locked, so it stays on."; }
             checks[key] = check;
+            if (note.Length == 0) { body.Children.Add(check); continue; }
             var n = Ui.Note(note);
             n.Margin = new Thickness(28, 0, 0, 0);
             body.Children.Add(Ui.Column(2, check, n));
         }
         var grace = new DurationField(new DurationRule { Minimum = 10, Maximum = 600, Bare = 1 }, s.TamperGrace > 0 ? s.TamperGrace : 60, width: 100);
         grace.Named("Close browsers without the extension after", "TamperGrace");
-        body.Children.Add(Ui.Wrap(8, Ui.Text("Close browsers without the extension after"), grace, Ui.Text("(longer weakens)")));
+        body.Children.Add(Ui.Wrap(8, Ui.Text("Close browsers without the extension after"), grace));
         if (!await C.Dialogs.Ask("Tamper protection", body, "OK", () => grace.IsValid, w => grace.Changed += w, width: 720)) return;
         if (grace.Seconds is long g && g != (s.TamperGrace > 0 ? s.TamperGrace : 60) && !await C.Run(["tamper", "grace", g.ToString(System.Globalization.CultureInfo.InvariantCulture)])) return;
         foreach (var (key, _, _, command, _) in Tables.Tamper)

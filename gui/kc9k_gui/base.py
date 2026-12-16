@@ -138,46 +138,21 @@ BROWSER_OPTIONS = (
 SAFESEARCH_ENGINES = ("safesearch-google", "safesearch-bing", "safesearch-duckduckgo", "safesearch-youtube")
 
 # Tamper protection settings (SPEC §4.10) that have a command: key, title,
-# detail, command prefix ("on"/"off" is appended). Block unsupported browsers
+# detail (none: labels only, owner 2026-12-16), command prefix ("on"/"off"
+# is appended). Block unsupported browsers
 # replaced the browser setting force-librewolf (decision 2026-11-14) and has
 # its own lock.
 TAMPER_SETTINGS = (
-    ("clock", "Clock: ignore time and date changes",
-     "While a timer lock runs, changing the date or time doesn't move it, and time the "
-     "computer is off isn't counted.", ("tamper", "clock")),
-    ("task-managers", "Block task managers while locked",
-     "While a block or setting is locked, System Monitor, htop and other task managers are closed.",
-     ("tamper", "task-managers")),
-    ("private", "Close private windows and Tor",
-     "Private windows are turned off in every browser (open ones close when it restarts) and "
-     "Tor Browser is closed.", ("tamper", "private")),
-    ("guest", "Close guest profiles",
-     "Guest browsing is turned off in every Chrome-like browser (Chrome and Chromium have it off "
-     "always) and the login screen offers no guest session.", ("tamper", "guest")),
-    ("extension-stop", "Close browsers if the extension stops",
-     "A browser whose Killer Chicken extension stops checking in is closed while a block needs "
-     "it. Off, only while something is locked.", ("tamper", "extension-stop")),
-    ("installer", "Block the installer",
-     "While anything is locked, reinstalling Killer Chicken 9000 or installing an older version "
-     "is refused, by the package manager and install.sh. Removing it always is.",
-     ("tamper", "installer")),
-    ("inactive-tabs", "Block inactive tabs",
-     "Tabs in the background are blocked at once. Off, a background tab is blocked when you "
-     "switch to it.", ("tamper", "inactive-tabs")),
-    ("embedded", "Block embedded content",
-     "A blocked site shown inside another page (a video, a frame) gets the block page. Off, "
-     "the extension leaves embedded pages alone; whole blocked domains stay blocked.",
-     ("tamper", "embedded")),
-    ("file-urls", "Allow file:// blocking",
-     "Blacklist entries such as file:///home/me/games/* block local files in the browsers. "
-     "Each block's own file:// exceptions (file://* by default) still spare them.",
-     ("tamper", "file-urls")),
-    ("unsupported-browsers", "Block unsupported browsers",
-     "Only LibreWolf, Google Chrome and Chromium running the Killer Chicken extension stay "
-     "open, even when no block is on. Every other browser, Firefox included (it can't run the "
-     "extension), is closed at once; a supported browser without the extension a minute "
-     "after it starts. Needs a supported browser installed.",
-     ("tamper", "unsupported-browsers")),
+    ("clock", "Clock: ignore time and date changes", "", ("tamper", "clock")),
+    ("task-managers", "Block task managers while locked", "", ("tamper", "task-managers")),
+    ("private", "Close private windows and Tor", "", ("tamper", "private")),
+    ("guest", "Close guest profiles", "", ("tamper", "guest")),
+    ("extension-stop", "Close browsers if the extension stops", "", ("tamper", "extension-stop")),
+    ("installer", "Block the installer", "", ("tamper", "installer")),
+    ("inactive-tabs", "Block inactive tabs", "", ("tamper", "inactive-tabs")),
+    ("embedded", "Block embedded content", "", ("tamper", "embedded")),
+    ("file-urls", "Allow file:// blocking", "", ("tamper", "file-urls")),
+    ("unsupported-browsers", "Block unsupported browsers", "", ("tamper", "unsupported-browsers")),
 )
 
 # Install notes for the supported browsers (SPEC §3.13), by ID.

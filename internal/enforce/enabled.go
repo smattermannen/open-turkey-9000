@@ -34,6 +34,11 @@ func enabledBlocks(d *db.DB, active []db.ActiveBlockDetail, trusted int64) []db.
 	return out
 }
 
+// EnabledBlocks is enabledBlocks, for the CLI's tests.
+func EnabledBlocks(d *db.DB, active []db.ActiveBlockDetail, trusted int64) []db.ActiveBlockDetail {
+	return enabledBlocks(d, active, trusted)
+}
+
 // scheduleLifted returns the blocks their automation lifts now (§3.6): a
 // block disabled by default that its windows and places don't switch on,
 // one enabled by default that they switch off. Continuous blocks are never

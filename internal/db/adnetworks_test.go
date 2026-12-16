@@ -49,9 +49,6 @@ func TestAdIndustriesSeenLive(t *testing.T) {
 	}
 	for industry, hosts := range seen {
 		networks := AdIndustries[industry]
-		if industry == "adult" {
-			networks = retiredAdGroups[industry] // written out into the lists that named it
-		}
 		for _, host := range hosts {
 			if !slices.ContainsFunc(networks, func(d string) bool {
 				return host == d || strings.HasSuffix(host, "."+d)
@@ -62,7 +59,7 @@ func TestAdIndustriesSeenLive(t *testing.T) {
 	}
 }
 
-// Owner 2026-12-15: retired industry names are written out as their
+// Owner 2026-12-15: retired industry names (dating; adult until 12-16) are written out as their
 // domains in lists and list presets that look at ads; the same word in a
 // list that doesn't look at ads stays.
 func TestMigrateRetiredAdGroups(t *testing.T) {
@@ -90,10 +87,14 @@ func TestMigrateRetiredAdGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.Contains(got.Entries, "adult") || !slices.Contains(got.Entries, "exoclick.com") || !slices.Contains(got.Entries, "adultfriendfinder.com") {
+	if slices.Contains(got.Entries, "dating") || !slices.Contains(got.Entries, "adultfriendfinder.com") {
 		t.Errorf("ads list after migration: %v", got.Entries)
 	}
-	if networks := got.AdNetworks(); !slices.Contains(networks, "trafficjunky.net") {
+	// Owner 2026-12-16: Adult is a group again; it stays a group name.
+	if !slices.Contains(got.Entries, "adult") {
+		t.Errorf("the adult group was written out: %v", got.Entries)
+	}
+	if networks := got.AdNetworks(); !slices.Contains(networks, "trafficjunky.net") || !slices.Contains(networks, "adultfriendfinder.com") {
 		t.Errorf("networks after migration: %v", networks)
 	}
 	if got, _ = d.GetList(words); !slices.Contains(got.Entries, "adult") {

@@ -334,6 +334,21 @@ const failed0 = [];
     [P([["dice*"], ["video*"]]), "dicestar videos", true],
     [P([["dice*"], ["video*"]]), "dicestar\nvideos", false],
     [P([["let's"], ["go"]]), "Let's go", true],
+    // Owner 2026-12-16: terms written together, with no space, match too.
+    [P([["step"], ["dad"]]), "my stepdad came", true],
+    [P([["step"], ["dad"]]), "Stepdad", true],
+    [P([["step"], ["dad"]]), "dadstep", true],
+    [P([["step"], ["dad"]]), "step dad", true],
+    [P([["step"], ["dad"]]), "stepdads", false],
+    [P([["step"], ["dad"]]), "misstepdad", false],
+    [P([["step"], ["dad"]]), "stepstep", false],
+    [P([["step", "dad"], ["x"]]), "stepdad", false],
+    [P([["big"], ["red"], ["car"]]), "a bigred car", true],
+    [P([["big"], ["red"], ["car"]]), "bigredcar", true],
+    [P([["big-"], ["-gorilla"]]), "biggorilla", true],
+    [P([["-gorilla"], ["big-"]]), "gorillabig", false],
+    [P([["red"], ["car"], { terms: ["big"], necessary: false }], 3), "redcar", false],
+    [P([["red"], ["car"], { terms: ["big"], necessary: false }], 3), "big redcar", true],
   ];
   for (const [phrase, text, want] of phraseCases) {
     if (kc9kPhraseMatcher(phrase).test(text) !== want) {
@@ -430,7 +445,7 @@ const keywordCases = [
   ["spam", "spamish", false],
   ["free money", "get free   money now", true],
   ["free money", "freemoney", false],
-  ["hentai", "ヘンタイ hentai!", true],
+  ["anime", "アニメ anime!", true],
   ["café", "the cafés", false],
   ["café", "le café ouvert", true],
   // Word combinations: a word of one group right next to one of the other.

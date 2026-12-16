@@ -85,8 +85,56 @@ func TestSafeSearchPerEngine(t *testing.T) {
 	if err := runCLI(t, "browser", "safesearch", "off"); err == nil || !enforce.BrowserOn(d, "safesearch-google") {
 		t.Errorf("safesearch off while locked: %v", err)
 	}
-	if err := runCLI(t, "browser", "unlock", "safesearch"); err == nil || !strings.Contains(err.Error(), "safesearch-<engine>") {
-		t.Errorf("unlock safesearch: %v", err)
+	if err := runCLI(t, "browser", "unlock", "safesearch"); err == nil || !strings.Contains(err.Error(), "SafeSearch is locked until") {
+		t.Errorf("unlock safesearch under a timer lock: %v", err)
+	}
+}
+
+// Owner 2026-12-16: SafeSearch is one setting: engines locked together are
+// unlocked together, with one password.
+func TestSafeSearchUnlocksAsOne(t *testing.T) {
+	notTerminal(t)
+	d := testDB(t)
+	if err := runWith(t, 0, []string{"pw"}, "browser", "safesearch", "on", "--password-stdin", "--yes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCLI(t, "browser", "safesearch", "off"); err == nil {
+		t.Fatal("a locked SafeSearch turned off")
+	}
+	if err := runWith(t, 0, []string{"wrong"}, "browser", "unlock", "safesearch"); err == nil {
+		t.Fatal("a wrong password unlocked SafeSearch")
+	}
+	if got := enforce.SafeSearchOn(d); len(got) != 4 {
+		t.Fatalf("a wrong password changed engines: %v", got)
+	}
+	if err := runWith(t, 0, []string{"pw"}, "browser", "unlock", "safesearch"); err != nil {
+		t.Fatal(err)
+	}
+	if got := enforce.SafeSearchOn(d); len(got) != 0 {
+		t.Errorf("engines still on after one unlock: %v", got)
+	}
+	for _, name := range db.SafeSearchSettings {
+		if l, _ := d.GetSettingLock(name); l.PasswordHash != "" {
+			t.Errorf("%s still locked: %+v", name, l)
+		}
+	}
+	if err := runCLI(t, "browser", "unlock", "safesearch"); err == nil {
+		t.Error("unlocked a SafeSearch that wasn't locked")
+	}
+	// With no weakening on (R-WEAK-4), unlocked while a block is locked it
+	// stays on.
+	if err := runWith(t, 0, []string{"pw"}, "browser", "safesearch", "on", "--password-stdin", "--yes"); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, "no-weakening", "on")
+	mustRun(t, "block", "create", "b")
+	mustRun(t, "block", "add", "b", "reddit.com")
+	mustRun(t, "start", "b", "--for", "1h", "--yes")
+	if err := runWith(t, 0, []string{"pw"}, "browser", "unlock", "safesearch"); err != nil {
+		t.Fatal(err)
+	}
+	if got := enforce.SafeSearchOn(d); len(got) != 4 {
+		t.Errorf("unlocking turned SafeSearch off with no weakening while a block is locked: %v", got)
 	}
 }
 

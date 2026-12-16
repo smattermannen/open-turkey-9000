@@ -19,6 +19,9 @@ const cases = [
   ["https://site.zzz/", true],
   ["https://web.archive.org/web/2024/https://reddit.com/", true],
   ["https://example.com/", false],
+  // A term with a space is one entry, matched as words in the address.
+  ["https://news.example/the-true-name-of-it", true],
+  ["https://news.example/true-story/name", false],
 ];
 // Phrase sets: [url, page text, taken away].
 const pages = [
@@ -46,6 +49,10 @@ for (const [url, text, want] of pages) {
 }
 if (JSON.stringify(rules.social) !== JSON.stringify(["youtube:no-shorts", "reddit:no-home"])) {
   console.error("FAIL social", rules.social);
+  failed++;
+}
+if (!rules.embedded_off) {
+  console.error("FAIL embedded content is left alone by default (owner 2026-12-16)");
   failed++;
 }
 if (!rules.safesearch || !rules.web_only) {

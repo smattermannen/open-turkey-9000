@@ -9,7 +9,10 @@
 - Plain term = whole word (`dice` ∉ "dicehub"); `*` inside words; case
   ignored. Address/title match fires every action; text needs threshold
   (distinct) and hits (total), default 1; once met the page stays acted on
-  until left. Phrase `[a, b] [c]? :N` (`?` optional, `:N` length).
+  until left. Phrase `[a, b] [c]? :N` (`?` optional, `:N` length). A
+  page word that is one-word plain terms of different sets written
+  together counts as them side by side (`kc9kPhraseJoined`: `[step] [dad]`
+  matches "stepdad", not "stepdads"; bridge ends in order).
 - Title/text exceptions leave that block's sites to the extension only
   (page flashes before blocking); address exceptions remove their domain
   from hosts/firewall.

@@ -262,7 +262,7 @@ required, tamper protection settings can't be turned off.
 | **Threshold** | Per action. List: different rendered terms in page text. Phrase set: different phrases (default 1). |
 | **Hit count** | Per action, lists only (text): total matches incl. repeats. |
 | **Rate** | Per action, lists only (text): matches ÷ words, %; pages of ≥ 200 words. |
-| **Ad trigger** | Fourth scope: ad networks a page loads, by group (general, gambling, crypto; check boxes, none preloaded) or by domain. *(By claude, owner 2026-12-15)* |
+| **Ad trigger** | Fourth scope: ad networks a page loads, by group (general, gambling, crypto, Adult: their ad networks ship with KC9K; check boxes, none ticked by default) or by domain. *(By claude, owner 2026-12-15, 2026-12-16)* |
 
 ### 3.10 Bypass prevention
 
@@ -373,7 +373,7 @@ GUI and CLI offer the same functions. Users work in the GUI.
 - **4.3 Block editor**:
   - Add: type, Enter; focus stays. One line is one entry (`true name`
     stays whole); a line is split at spaces only when every part is a
-    site, address or pattern. *(By claude, owner 2026-12-15)* Remove: button or Delete/Backspace;
+    site, address or pattern; the same on every device and in every input. *(By claude, owner 2026-12-15, 2026-12-16)* Remove: button or Delete/Backspace;
     selection moves to next. Multi-select: Ctrl/Shift-click, Select all,
     Ctrl+A. Edit: double-click moves entry to text box (remove + add).
     Find: Ctrl+F.
@@ -510,10 +510,12 @@ GUI and CLI offer the same functions. Users work in the GUI.
     - block task managers while locked (System Monitor, htop);
     - clock: block time/date changes; check against hardware clock and
       internet time (an outside query the owner agreed to, 2026-11-18).
-    - Defaults *(By Opus)*: close browsers if the extension stops, block
-      inactive tabs and block embedded content (always done before they
-      were settings) are on until turned off; the rest off until turned
-      on. Off, browsers without the extension are closed only while
+    - Defaults *(By Opus)*: close browsers if the extension stops and
+      block inactive tabs (always done before they were settings) are on
+      until turned off; the rest off until turned on, block embedded
+      content too (owner 2026-12-16: embedded content isn't blocked by
+      default; where it was left unset under a lock, the lock keeps it
+      on) *(By claude)*. Off, browsers without the extension are closed only while
       anything is locked, a background tab is blocked when switched to,
       and frames are left alone (hosts and firewall still block whole
       domains; see §6 2026-11-21 policies).
@@ -522,10 +524,11 @@ GUI and CLI offer the same functions. Users work in the GUI.
     owner 2026-12-15)*
   - **Browser settings**, each lockable: **SafeSearch**, one setting that
     forces it on Google, Bing, DuckDuckGo and YouTube (Restricted Mode)
-    *(By claude, owner 2026-12-15; each engine keeps its own lock)*;
+    *(By claude, owner 2026-12-15; each engine keeps its own lock, and
+    engines locked together unlock together, owner 2026-12-16)*;
     *force-search* (Google only, others blocked, browser search box uses
     Google); *web-only* (Google web results only: no images, shopping, AI
-    answers); block developer tools; no private windows. While SafeSearch
+    answers; Gemini isn't blocked *(By claude, owner 2026-12-16)*); block developer tools; no private windows. While SafeSearch
     on Google, Bing or DuckDuckGo is on, Brave, Yahoo and SearXNG are kept
     strict and engines that can't be (Startpage, Ecosia, Mojeek, Yandex,
     Marginalia) are blocked; no settings of their own (each is a way
@@ -697,7 +700,7 @@ Command/flag names follow the glossary; old names stay as aliases for a while.
 - **R-PHRASE-1** A phrase has ≥ 2 term sets; each freely necessary or optional (none necessary allowed). Phrase length ≥ 2 and ≥ the number of necessary sets.
 - **R-PHRASE-2** A match takes one term from each necessary set, plus optional ones up to the phrase length.
 - **R-PHRASE-3** One term set gives at most one term: `[long cat, neko] [running, sitting]` matches "long cat running", not "long cat neko".
-- **R-PHRASE-4** Terms in any order, directly adjacent, separated only by blank space. Punctuation breaks the match. An in-word apostrophe is part of the word ("let's"); a hyphen between letters is blank space (`long cat` matches "long-cat").
+- **R-PHRASE-4** Terms in any order, directly adjacent, separated only by blank space. Punctuation breaks the match. An in-word apostrophe is part of the word ("let's"); a hyphen between letters is blank space (`long cat` matches "long-cat"). One-word terms written together, with no space, also count: `[step] [dad]` matches "stepdad" (the whole word, so not "stepdads"). *(By claude, owner 2026-12-16)*
 - **R-PHRASE-5** A break between page parts (heading, paragraph, list item, button) ends a sentence; phrases and bridges don't cross it.
 - **R-PHRASE-6** URL: decoded first (`%20` = space); separators `-` `_` `/` `.` `?` `=` `&` `+` `#` `:` `,` are blank space. (So no search lists: URL scope catches queries, text scope results.)
 - **R-PHRASE-7** A bridge skips 0–20 words between terms of different sets: `[big-, strong] [-gorilla, cat]` matches "big and long gorilla" and "big gorilla". Commas allowed, no `.` `!` `?`; order fixed (`big-` before `-gorilla`).

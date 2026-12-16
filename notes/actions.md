@@ -36,12 +36,13 @@
 
 Scope `ads` (`Where.Ads`; not exception lists or phrase sets);
 `WebList.AdNetworks` expands ad groups (`AdIndustries`: general,
-gambling, crypto; `TestAdIndustries`: plain domains, one group each, only
+gambling, crypto, adult (*Adult*, owner 2026-12-16); `TestAdIndustries`: plain domains, one group each, only
 domains ad filter lists name or seen live). A group name is only a group
 (`PageEntries`: never a term or URL word). GUIs: check boxes per group
 when Ads is ticked (`AD_GROUPS`, `Tables.AdGroups`), none preloaded; the
-entries list leaves group names out. Retired groups adult and dating:
-`migrateRetiredAdGroups` writes their domains into the lists. Background
+entries list leaves group names out. Retired group dating (and adult
+from 2026-12-15 to 12-16): `migrateRetiredAdGroups` writes its domains
+into the lists. Background
 `noteAdRequest` → `kc9kAdMatches` → `pageHit`, once per page and list
 (`adSeen`); address/URL-term exceptions spare the page. Block with
 title/text exceptions (`kc9kAdsByPage`): content script collects loaded

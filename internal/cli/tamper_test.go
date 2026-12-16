@@ -247,7 +247,7 @@ func TestTamperGuestExtensionInstallerTabsEmbedded(t *testing.T) {
 	d := testDB(t)
 	notTerminal(t)
 	out := capture(t, "tamper")
-	for _, want := range []string{"guest off", "extension-stop on", "installer off", "inactive-tabs on", "embedded on"} {
+	for _, want := range []string{"guest off", "extension-stop on", "installer off", "inactive-tabs on", "embedded off"} {
 		if !strings.Contains(out, want+"\n") {
 			t.Errorf("defaults: %q missing from\n%s", want, out)
 		}
@@ -256,12 +256,12 @@ func TestTamperGuestExtensionInstallerTabsEmbedded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rules.InactiveTabsOff || rules.EmbeddedOff {
-		t.Error("the extension told inactive tabs or embedded content are off by default")
+	if rules.InactiveTabsOff || !rules.EmbeddedOff {
+		t.Error("by default the extension must block inactive tabs and leave embedded content (owner 2026-12-16)")
 	}
 	state := capture(t, "gui-state")
 	for _, want := range []string{`"tamper_guest":false`, `"tamper_extension_stop":true`, `"tamper_installer":false`,
-		`"tamper_inactive_tabs":true`, `"tamper_embedded":true`} {
+		`"tamper_inactive_tabs":true`, `"tamper_embedded":false`} {
 		if !strings.Contains(state, want) {
 			t.Errorf("gui-state lacks %s", want)
 		}

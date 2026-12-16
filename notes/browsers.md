@@ -20,7 +20,8 @@
   exceptions cut (blocks more). `setsOf` built once per policy; daemon
   checks drift every cycle.
 - Translate proxy (`*.translate.goog`) and archives (`web.archive.org`,
-  `archive.ph`) blocked as the site. `web-only` uses Google `udm=14`.
+  `archive.ph`) blocked as the site. `web-only` uses Google `udm=14` and blocks images, shopping, news,
+  video and AI mode pages; Gemini stays (`webOnlyAction`).
 
 ## Rules server (`enforce.ServeRules`, `RulesAddress`)
 
@@ -125,8 +126,10 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
 
 ## Tamper settings (`enforce/tampersettings.go`, `TamperOn`)
 
-- `extension-stop`, `inactive-tabs`, `embedded` on when unset
-  (`tamperDefaultOn`); rest off. `cli/tamper.go`
+- `extension-stop`, `inactive-tabs` on when unset (`tamperDefaultOn`);
+  rest off, `embedded` too since owner 2026-12-16 (`keepEmbeddedUnderLock`
+  runs once in `Tick`: unset while anything is locked → written on;
+  Android rules send `embedded_off`). `cli/tamper.go`
   `simpleTamper`/`tamperOrder`/`tamperMessages`; gui-state `tamper_*`.
 - `guest` → `blocker.SyncGuestOff` (`kc9k-guest.json` beside each
   Chromium-family `kc9k.json`; LightDM drop-in
@@ -148,9 +151,11 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
   (`enforce.SafeSearchEngines`, `SafeSearchOn`), each own lock. `kc9k
   browser safesearch on|off` = group (`safeSearchGroup`: lock flags set on
   each engine, one confirmation; off per engine; `unlock safesearch`
-  refused). Both GUIs show one *SafeSearch* switch (owner 2026-12-15)
-  running the group; on when every engine is; its Unlock… unlocks the
-  first engine still locked. `migrateSafeSearch` copies old `browser.safesearch` + lock to
+  (`unlockSafeSearch`): engines locked alike unlock with one challenge or
+  password and all four go off, else the first locked engine,
+  `TestSafeSearchUnlocksAsOne`). Both GUIs and Android show one
+  *SafeSearch* switch (owners 2026-12-15, 2026-12-16) running the group;
+  on when every engine is; its Unlock… runs `browser unlock safesearch`. `migrateSafeSearch` copies old `browser.safesearch` + lock to
   all four. Hosts: `blocker.SyncSafeSearch(engines)` pins only those
   engines. Rules `safesearch` + `safesearch_engines`; `kc9kSafeSearch(url,
   form, engines)` (no list = all). Brave, Yahoo, SearXNG and blocked

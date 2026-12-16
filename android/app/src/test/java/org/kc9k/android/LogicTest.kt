@@ -100,18 +100,24 @@ class EntriesTest {
         assertEquals("*.*", Entries.normalize("*.*"))
         assertEquals("*.zzz", Entries.normalize("*.zzz"))
         assertNull(Entries.normalize("*./"))
-        assertNull(Entries.normalize("a b"))
+        assertEquals("true name", Entries.normalize("  true   name "))
+        assertNull(Entries.normalize("- -"))
         assertNull(Entries.normalize(""))
         assertEquals(listOf("a.com", "b.com", "c.com"), Entries.split("a.com\nb.com, c.com "))
+        // Owner 2026-12-16: words with spaces are one entry, never split.
+        assertEquals(listOf("true name", "x.com"), Entries.split("true name\nx.com"))
+        assertEquals(listOf("a.com", "b.com"), Entries.split("a.com b.com"))
+        assertTrue(Entries.isAddress("reddit.com") && Entries.isAddress("*casino*") && !Entries.isAddress("true name"))
     }
 }
 
 class RulesTest {
     @Test fun daemonFormat() {
         val json = Rules.json(listOf("reddit.com", "a\"b"), listOf("reddit.com/r/x"), true, true, false)
-        assertTrue(json, json.contains("\"lists\":[{\"id\":1,\"block\":\"phone\",\"name\":\"Blocked\",\"url\":[\"reddit.com\",\"a\\\"b\"]"))
+        assertTrue(json, json.contains("\"lists\":[{\"id\":1,\"block\":\"phone\",\"name\":\"Blocked\",\"url\":[\"reddit.com\"],\"url_terms\":[\"a\\\"b\"]"))
         assertTrue(json.contains("\"actions\":[{\"action\":\"block\",\"distinct\":1,\"hits\":1}]"))
-        assertTrue(json.contains("\"except\":{\"url\":[\"reddit.com/r/x\"],\"title\":[],\"text\":[]}"))
+        assertTrue(json.contains("\"except\":{\"url\":[\"reddit.com/r/x\"],\"url_terms\":[],\"title\":[],\"text\":[]}"))
+        assertTrue(json.contains("\"embedded_off\":true"))
         assertTrue(json.contains("\"safesearch\":true"))
         assertTrue(json.contains("\"web_only\":false"))
         assertTrue(Rules.json(listOf("x.com"), emptyList(), false, false, false).contains("\"lists\":[]"))
@@ -219,9 +225,9 @@ class ListFileTest {
 
     @Test fun desktopExports() {
         // `kc9k list export` (bare lines) and `kc9k cluster export` (header comment), CRLF and a BOM.
-        val r = ListFile.read("﻿# kc9k cluster, looks at: url\r\nhttps://www.Reddit.com/\r\n\r\n  x.com  \nnot an address\nx.com\n")
-        assertEquals(listOf("reddit.com", "x.com"), r.entries)
-        assertEquals(listOf("not an address"), r.skipped)
+        val r = ListFile.read("﻿# kc9k cluster, looks at: url\r\nhttps://www.Reddit.com/\r\n\r\n  x.com  \nnot an address\n- -\nx.com\n")
+        assertEquals(listOf("reddit.com", "x.com", "not an address"), r.entries)
+        assertEquals(listOf("- -"), r.skipped)
     }
 
     @Test fun summary() {

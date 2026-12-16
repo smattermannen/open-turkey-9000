@@ -536,6 +536,7 @@ func Tick(d *db.DB, now time.Time) error {
 		trusted = 0
 	}
 	if err == nil {
+		keepEmbeddedUnderLock(d, now, trusted)
 		enforceLockdown(d, now, trusted)
 		finishDelayedStops(d, trusted)
 		guardPlatform(d, trusted)

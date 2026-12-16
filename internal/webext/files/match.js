@@ -1300,6 +1300,22 @@ function kc9kPhraseMatcher(phrase, scope) {
   }));
   const necessary = sets.filter((s) => s.necessary).length;
   const length = Math.min(Math.max(phrase.length || 2, necessary, 2), sets.length);
+  // Terms written together count as side by side (owner 2026-12-16:
+  // [step] [dad] matches "stepdad"): the one-word plain terms, by first
+  // letter, for kc9kPhraseJoined.
+  const joinable = new Map();
+  let shortest = Infinity;
+  sets.forEach((set, s) => {
+    for (const term of set.terms) {
+      if (term.words.length === 1 && term.words[0].exact !== undefined && term.words[0].exact !== "") {
+        const word = term.words[0].exact;
+        const list = joinable.get(word[0]) || [];
+        list.push({ word, set: s, into: term.into, out: term.out });
+        joinable.set(word[0], list);
+        shortest = Math.min(shortest, word.length);
+      }
+    }
+  });
   const prepare = (input) => (scope === "url" ? kc9kUrlWords(input) : kc9kFoldCached(input));
   const test = (input) => {
     const tokenized = kc9kPhraseTokenized(prepare(input));
@@ -1330,6 +1346,24 @@ function kc9kPhraseMatcher(phrase, scope) {
           }
         }
       });
+      for (const p of found) {
+        p.sets = [p.set];
+      }
+      if (joinable.size > 1) {
+        for (const [word, at] of index) {
+          if (word.length < 2 * shortest || !joinable.has(word[0])) {
+            continue;
+          }
+          for (const parts of kc9kPhraseJoined(word, joinable)) {
+            for (const i of at) {
+              found.push({ start: i, end: i, sets: parts.map((part) => part.set), into: parts[0].into, out: parts[parts.length - 1].out });
+            }
+            for (const part of parts) {
+              setHit[part.set] = true;
+            }
+          }
+        }
+      }
       if (sets.some((set, s) => set.necessary && !setHit[s])) {
         continue; // a necessary term set is missing from this sentence
       }
@@ -1374,27 +1408,36 @@ function kc9kPhraseMatcher(phrase, scope) {
           next.push(...at(last.end + 1).filter((p) => !p.into));
         }
         for (const p of next) {
-          if (used[p.set]) {
+          if (p.sets.some((s) => used[s])) {
             continue;
           }
-          used[p.set] = true;
-          const found = extend(p, count + 1, covered + (sets[p.set].necessary ? 1 : 0));
-          used[p.set] = false;
+          const found = take(p, (more, needed) => extend(p, count + more, covered + needed));
           if (found) {
             return true;
           }
         }
         return false;
       };
+      // take marks a place's term sets used while then runs (a word of
+      // joined terms holds several).
+      const take = (p, then) => {
+        let needed = 0;
+        for (const s of p.sets) {
+          used[s] = true;
+          needed += sets[s].necessary ? 1 : 0;
+        }
+        const found = then(p.sets.length, needed);
+        for (const s of p.sets) {
+          used[s] = false;
+        }
+        return found;
+      };
       for (const start of [...places.keys()].sort((a, b) => a - b)) {
         for (const p of places.get(start)) {
           if (p.into) {
             continue;
           }
-          used[p.set] = true;
-          const found = extend(p, 1, sets[p.set].necessary ? 1 : 0);
-          used[p.set] = false;
-          if (found) {
+          if (take(p, (more, needed) => extend(p, more, needed))) {
             return true;
           }
         }
@@ -1403,6 +1446,45 @@ function kc9kPhraseMatcher(phrase, scope) {
     return false;
   };
   return { test };
+}
+
+// kc9kPhraseJoined returns the ways a page word is two or more one-word
+// terms of different term sets written together ("stepdad" = step + dad),
+// each a list of { word, set, into, out } in order. A bridge's ends stay in
+// order inside the word as between words (big- then -gorilla). At most 8.
+function kc9kPhraseJoined(word, joinable) {
+  const out = [];
+  const used = new Set();
+  const parts = [];
+  const walk = (at) => {
+    for (const term of joinable.get(word[at]) || []) {
+      if (out.length >= 8) {
+        return;
+      }
+      if (used.has(term.set) || !word.startsWith(term.word, at)) {
+        continue;
+      }
+      const last = parts[parts.length - 1];
+      if (last ? Boolean(last.out) !== Boolean(term.into) : false) {
+        continue;
+      }
+      const end = at + term.word.length;
+      if (end === word.length && parts.length === 0) {
+        continue; // the whole word is one term: matched as a word already
+      }
+      used.add(term.set);
+      parts.push(term);
+      if (end === word.length) {
+        out.push(parts.slice());
+      } else {
+        walk(end);
+      }
+      parts.pop();
+      used.delete(term.set);
+    }
+  };
+  walk(0);
+  return out;
 }
 
 // kc9kPhraseCheck says why a phrase can't be used, or "" (R-PHRASE-1, 8).

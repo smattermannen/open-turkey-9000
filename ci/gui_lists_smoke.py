@@ -287,6 +287,7 @@ check(win.nepsis_kept_label.get_visible() and not (block_state("b").get("nepsis"
 win.finish_draft("save"); settle(); win.show_block()
 check(block_state("b").get("quota_limit") == 45 * 60 and (block_state("b").get("nepsis") or {}).get("steps")
       and not win.quota_kept_label.get_visible(), "Save edits applies them")
+cli("allowance", "end", "b")  # set opens a session itself now (A21): start one anew
 win.start_quota(None); settle()
 check("b (draft)" not in win.blocks, "an allowance session starts at once, no draft")
 cli("allowance", "end", "b"); cli("allowance", "remove", "b")

@@ -12,12 +12,16 @@
 //     default;
 //   - inactive-tabs: background tabs are blocked at once; on by default.
 //     Off, a tab open in the background is judged when it is switched to;
-//   - embedded: a blocked site inside another page gets the block page; on
-//     by default. Off, the extension leaves frames alone (hosts and the
-//     firewall still block whole domains).
+//   - embedded: a blocked site inside another page gets the block page; off
+//     by default (owner 2026-12-16; on until then). Off, the extension
+//     leaves frames alone (hosts and the firewall still block whole
+//     domains).
 package enforce
 
 import (
+	"log"
+	"time"
+
 	"github.com/smattermannen/kc9k/internal/db"
 )
 
@@ -33,7 +37,37 @@ const (
 // tamperDefaultOn are the settings that were always on before they were
 // settings: unset means on (principle 7: behaviour changes are settings,
 // not new defaults).
-var tamperDefaultOn = map[string]bool{SettingExtensionStop: true, SettingInactiveTabs: true, SettingEmbedded: true}
+var tamperDefaultOn = map[string]bool{SettingExtensionStop: true, SettingInactiveTabs: true}
+
+// settingEmbeddedDefault marks that keepEmbeddedUnderLock ran once.
+const settingEmbeddedDefault = "tamper.embedded-default-off"
+
+// keepEmbeddedUnderLock runs once, after block embedded content became off
+// by default (owner 2026-12-16): left unset while anything is locked, it
+// was on and the lock keeps it so (turning it off is refused while
+// anything is locked, R-LOCK-9), so it is written on.
+func keepEmbeddedUnderLock(d *db.DB, now time.Time, trusted int64) {
+	if v, err := d.GetSetting(settingEmbeddedDefault); err == nil && v == "done" {
+		return
+	}
+	if v, err := d.GetSetting(SettingEmbedded); err != nil {
+		return
+	} else if v == "" {
+		locked, err := AnyLock(d, now, trusted)
+		if err != nil {
+			return
+		}
+		if locked {
+			if err := d.SetSetting(SettingEmbedded, "on"); err != nil {
+				log.Printf("daemon: tamper embedded: %v", err)
+				return
+			}
+		}
+	}
+	if err := d.SetSetting(settingEmbeddedDefault, "done"); err != nil {
+		log.Printf("daemon: tamper embedded: %v", err)
+	}
+}
 
 // TamperOn reports whether a tamper protection setting stored as on/off is
 // on, its default when unset.

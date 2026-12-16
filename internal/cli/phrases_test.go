@@ -420,6 +420,7 @@ func TestRPhrase10(t *testing.T) {
 // changes nothing.
 func TestRPhrase6(t *testing.T) {
 	d := testDB(t)
+	mustRun(t, "tamper", "embedded", "on") // patterns reach the policy (off by default since 2026-12-16)
 	mustRun(t, "block", "create", "b")
 	mustRun(t, "list", "create", "b", "Url words", "--url", "--terms")
 	mustRun(t, "list", "add", "b", "Url words", "dice", "long cat", "*casino*")

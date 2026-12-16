@@ -28,7 +28,8 @@ its bypass prevention).
 | A17 | Flaky CI checks fixed: Windows desktop check's lost key left | principle 9 | testing | win-ci |
 | A19 | Owner report 2026-12-15, part 1: Windows UI tests and Android build in CI; the owner's look | §3.6, §4.3, §4.6, §4.10, R-GUI-3 | allowance, gui, gui-windows, circadian | win-ci, owner |
 | A20 | Owner report 2026-12-15, part 2: blocked page, phrase editor names, actions button, ads, wording | §4.3, §3.9, R-PAGE-1 | extension, lists, actions | agent |
-| A21 | Owner report 2026-12-16: block and phrase editor (one Save edits, speed, Apply all, locks, phrase names, Actions, no hints) | §4.3, principle 9, R-WEAK-1 | lists, gui, gui-windows | agent, win-ci |
+| A21 | Owner report 2026-12-16: allowance, multi-word entries, joined phrases, web results, embedded, ad groups, one SafeSearch, wording; blocked page, notification settings | §3.6, §3.9, §4.10, R-PAGE-1 | allowance, lists, extension, browsers, hotkeys | agent |
+| A22 | Owner report 2026-12-16: block and phrase editor (one Save edits, speed, Apply all, locks, phrase names, Actions, no hints) | §4.3, principle 9, R-WEAK-1 | lists, gui, gui-windows | agent, win-ci |
 | A1 | `no-images` GIFs: the owner's own site; pseudo-element GIFs left empty after address → text → unmatched page | §3.9 | extension | box, owner |
 | A2 | Looks from page text: real use on the laptop | §3.9 | extension | owner |
 | A4 | Brightness slider gone, night light off | §4.10 | circadian | box |
@@ -111,6 +112,24 @@ items §3.1.
 
 ### 0.1 Code contradicting `SPEC.md`
 
+- [ ] `A21` **Owner report 2026-12-16.** Built: an allowance lets the
+  app run at once (`allowance set` opened no session before applying,
+  `TestAllowanceSetLetsTheAppRun`); multi-word entries stay whole on
+  Android too (`Entries.split`, words as `url_terms`; desktop CLI and GUIs
+  already did, `TestGUIParse`). Left: the Android unit tests and
+  `ci/android_rules_test.js` in CI. Joined phrase terms (R-PHRASE-4:
+  `[step] [dad]` matches "stepdad", `kc9kPhraseJoined`, `ci/match_test.js`);
+  web-only leaves gemini.google.com (`ci/android_background_test.js`);
+  block embedded content off by default (tamper protection's setting;
+  `TestEmbeddedOffByDefaultKeptUnderLock`, Android `embedded_off`); ad
+  groups general, gambling, crypto (were there) and *Adult* (a group
+  again, `TestMigrateRetiredAdGroups`), none ticked by default; one
+  SafeSearch: GUIs already had one switch; now one unlock
+  (`browser unlock safesearch`, `TestSafeSearchUnlocksAsOne`) and one
+  Android switch named *SafeSearch*; no porn or similar words left in UI,
+  presets, data or tests (the old phrase example was already gone; ad
+  network domains kept as they are). M
+
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,
     Android: an allowance without a session limit lifts a locked block by
@@ -149,7 +168,7 @@ items §3.1.
     Windows UI tests in CI (changed, `SavingWithNoActionAsks` new); Android
     phrase names (its parser reads no names yet). M
 
-- [ ] `A21` **Owner report 2026-12-16** (block and phrase editor, all
+- [ ] `A22` **Owner report 2026-12-16** (block and phrase editor, all
   three GUIs where they have it). Built: editing in a block was slow
   (principle 9): every command's two database opens read every entry
   (`migrateRetiredAdGroups`, `migrateCombinations`; 650 ms per command

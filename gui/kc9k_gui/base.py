@@ -260,7 +260,7 @@ LIST_PLACES = (
 # a page loads (entries: ad network domains, or the ad groups below, chosen
 # with check boxes). Not phrase sets or exception lists.
 AD_PLACE = ("ads", "Ads")
-AD_GROUPS = (("general", "General ad networks"), ("gambling", "Gambling ads"), ("crypto", "Crypto ads"))
+AD_GROUPS = (("general", "General ad networks"), ("gambling", "Gambling ads"), ("crypto", "Crypto ads"), ("adult", "Adult"))
 
 
 # Helpers -----------------------------------------------------------------

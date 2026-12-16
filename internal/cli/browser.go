@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -718,8 +719,7 @@ func unlockBrowserSetting(database *db.DB, name string) error {
 		name = db.UnsupportedBrowsers
 	}
 	if name == enforce.SafeSearchGroup {
-		return fmt.Errorf("each engine's SafeSearch has its own lock: unlock it with 'kc9k browser unlock safesearch-<engine>' (%s)",
-			strings.Join(enforce.SafeSearchEngines, ", "))
+		return unlockSafeSearch(database)
 	}
 	if !enforce.IsLockableSetting(name) {
 		return fmt.Errorf("unknown setting %q (use %s)", name, strings.Join(enforce.BrowserSettings, ", "))
@@ -752,6 +752,84 @@ func unlockBrowserSetting(database *db.DB, name string) error {
 		return err
 	}
 	fmt.Printf("%s unlocked and turned off.\n", name)
+	return nil
+}
+
+// unlockSafeSearch unlocks SafeSearch, one setting to the user (owner
+// 2026-12-16): engines locked alike (as 'browser safesearch' locks them)
+// are unlocked together by one challenge or password; otherwise the first
+// engine still locked is unlocked, as 'browser unlock safesearch-<engine>'.
+func unlockSafeSearch(database *db.DB) error {
+	var locked []string
+	var first settingLockState
+	alike := true
+	for _, engine := range db.SafeSearchSettings {
+		s, err := loadSettingLock(database, engine)
+		if err != nil {
+			return err
+		}
+		if len(s.lock.LayersOn(s.trusted, s.bootID)) == 0 {
+			continue
+		}
+		if len(locked) == 0 {
+			first = s
+		} else {
+			a, b := first.lock, s.lock
+			a.Name, b.Name = "", ""
+			alike = alike && reflect.DeepEqual(a, b)
+		}
+		locked = append(locked, engine)
+	}
+	if len(locked) == 0 {
+		return fmt.Errorf("SafeSearch is not locked. Use '%s'", settingCommand(enforce.SafeSearchGroup, "off"))
+	}
+	if !alike {
+		return unlockBrowserSetting(database, locked[0])
+	}
+	s, relocked, rest, err := unlockSetting(database, locked[0], "SafeSearch", "SafeSearch is not locked")
+	if err != nil {
+		return err
+	}
+	for _, engine := range locked[1:] {
+		l := s.lock
+		l.Name = engine
+		if len(rest) == 0 && !relocked {
+			err = database.ClearSettingLock(engine)
+		} else {
+			err = database.SetSettingLock(l)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if relocked {
+		fmt.Printf("SafeSearch is unlocked for %s and stays on; then its locks are on again (re-lock).\n",
+			time.Duration(s.lock.Relock)*time.Second)
+		return nil
+	}
+	if len(rest) > 0 {
+		nextSettingLock("SafeSearch", s, rest, settingCommand(enforce.SafeSearchGroup, "unlock"))
+		return nil
+	}
+	for _, engine := range db.SafeSearchSettings {
+		if err := refuseForBlocks(database, engine, s.trusted); err != nil {
+			fmt.Printf("SafeSearch is unlocked but stays on: %v\n", err)
+			return nil
+		}
+		if err := refuseSettingWeakening(database, engine); err != nil {
+			fmt.Printf("SafeSearch is unlocked but stays on: %v\n", err)
+			return nil
+		}
+	}
+	for _, engine := range db.SafeSearchSettings {
+		if err := database.ClearSettingLock(engine); err != nil {
+			return err
+		}
+		if err := database.SetSetting(enforce.SettingKey(engine), "off"); err != nil {
+			return err
+		}
+	}
+	fmt.Println("SafeSearch unlocked and turned off.")
 	return nil
 }
 

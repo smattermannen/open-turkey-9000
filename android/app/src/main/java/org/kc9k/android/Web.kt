@@ -4,13 +4,10 @@ package org.kc9k.android
  * Browser settings, as on the desktop (`kc9k browser`). The KC9K extension in IronFox
  * enforces them; each can be locked on its own with a [SettingLock].
  */
-enum class BrowserSetting(val key: String, val label: String, val help: String) {
-    SAFESEARCH("safesearch", "Enforce SafeSearch",
-        "Strict SafeSearch on Google, Bing, DuckDuckGo, Brave Search, Yahoo and SearXNG, and " +
-            "YouTube's Restricted Mode. Search engines where it can't be forced (Startpage, Mojeek, " +
-            "Marginalia, Ecosia, Yandex) are blocked while it is on."),
-    WEB_ONLY("web-only", "Force web results",
-        "Google shows web results only: no images, videos, shopping, news or AI answers."),
+enum class BrowserSetting(val key: String, val label: String) {
+    // Owner 2026-12-16: one SafeSearch, forced on every engine KC9K knows.
+    SAFESEARCH("safesearch", "SafeSearch"),
+    WEB_ONLY("web-only", "Web results only"),
 }
 
 /** The phone's one website block: a blacklist and its exceptions, by address. */

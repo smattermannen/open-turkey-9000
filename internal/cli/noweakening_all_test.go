@@ -39,6 +39,7 @@ func TestNoWeakeningEverySetting(t *testing.T) {
 		{"browser", "safesearch-google", "off"},
 		{"browser", "safesearch-youtube", "off"},
 		{"browser", "safesearch", "off"}, // every engine at once
+		{"browser", "unlock", "safesearch"},
 		{"tamper", "clock", "off"},
 		{"tamper", "file-urls", "off"},
 		{"tamper", "private", "off"},

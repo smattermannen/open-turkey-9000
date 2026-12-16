@@ -913,14 +913,13 @@ class MainActivity : Activity() {
 
     // SafeSearch and web results, each with its own lock, as on the computer.
     private fun browserSection(root: LinearLayout) {
-        root.addView(ui.heading("Browser (enforced by the extension in IronFox)"))
+        root.addView(ui.heading("Browser"))
         for (b in BrowserSetting.entries) {
             root.addView(CheckBox(this).apply {
                 text = b.label
                 isChecked = store.isOn(b)
                 setOnCheckedChangeListener { _, on -> result(if (on) web.turnOn(b, null) else web.turnOff(b)) { web.turnOff(b) } }
             })
-            root.addView(ui.help(b.help))
             val l = web.lock(b.key)
             if (l.inForce(now, store.bootCount)) root.addView(ui.help("Locked: " + l.describe(now, store.bootCount)))
             val row = ui.row()

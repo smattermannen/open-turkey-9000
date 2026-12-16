@@ -524,7 +524,8 @@ GUI and CLI offer the same functions. Users work in the GUI.
     owner 2026-12-15)*
   - **Browser settings**, each lockable: **SafeSearch**, one setting that
     forces it on Google, Bing, DuckDuckGo and YouTube (Restricted Mode)
-    *(By claude, owner 2026-12-15; each engine keeps its own lock)*;
+    *(By claude, owner 2026-12-15; each engine keeps its own lock, and
+    engines locked together unlock together, owner 2026-12-16)*;
     *force-search* (Google only, others blocked, browser search box uses
     Google); *web-only* (Google web results only: no images, shopping, AI
     answers; Gemini isn't blocked *(By claude, owner 2026-12-16)*); block developer tools; no private windows. While SafeSearch

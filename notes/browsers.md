@@ -151,9 +151,11 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
   (`enforce.SafeSearchEngines`, `SafeSearchOn`), each own lock. `kc9k
   browser safesearch on|off` = group (`safeSearchGroup`: lock flags set on
   each engine, one confirmation; off per engine; `unlock safesearch`
-  refused). Both GUIs show one *SafeSearch* switch (owner 2026-12-15)
-  running the group; on when every engine is; its Unlock… unlocks the
-  first engine still locked. `migrateSafeSearch` copies old `browser.safesearch` + lock to
+  (`unlockSafeSearch`): engines locked alike unlock with one challenge or
+  password and all four go off, else the first locked engine,
+  `TestSafeSearchUnlocksAsOne`). Both GUIs and Android show one
+  *SafeSearch* switch (owners 2026-12-15, 2026-12-16) running the group;
+  on when every engine is; its Unlock… runs `browser unlock safesearch`. `migrateSafeSearch` copies old `browser.safesearch` + lock to
   all four. Hosts: `blocker.SyncSafeSearch(engines)` pins only those
   engines. Rules `safesearch` + `safesearch_engines`; `kc9kSafeSearch(url,
   form, engines)` (no list = all). Brave, Yahoo, SearXNG and blocked

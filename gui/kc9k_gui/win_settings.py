@@ -449,8 +449,6 @@ class _SettingsPages:
             return ["strict", verb]
         if name == "unsupported-browsers":
             return ["tamper", "unlock", name] if verb == "unlock" else ["tamper", name, verb]
-        if name == "safesearch" and verb == "unlock":
-            name = self.setting_lock_info(name).get("engine", "safesearch-google")
         return ["browser", "unlock", name] if verb == "unlock" else ["browser", name, verb]
 
     def setting_locked(self, name):

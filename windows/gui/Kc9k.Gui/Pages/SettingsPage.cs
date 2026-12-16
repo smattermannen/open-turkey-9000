@@ -312,15 +312,10 @@ public sealed class SettingsPage : IPage
         };
     }
 
-    string SafeSearchLocked() => C.State is { } s
-        ? Tables.SafeSearchEngines.FirstOrDefault(e => s.BrowserLocks.GetValueOrDefault(e) is { Parts.Count: > 0 }) ?? "safesearch-google"
-        : "safesearch-google";
-
     List<string> SettingCommand(string name, string verb) => name switch
     {
         "strict" => ["strict", verb],
         "unsupported-browsers" => verb == "unlock" ? ["tamper", "unlock", name] : ["tamper", name, verb],
-        "safesearch" when verb == "unlock" => ["browser", "unlock", SafeSearchLocked()],
         _ => verb == "unlock" ? ["browser", "unlock", name] : ["browser", name, verb],
     };
 

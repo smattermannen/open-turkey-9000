@@ -114,9 +114,10 @@ class EntriesTest {
 class RulesTest {
     @Test fun daemonFormat() {
         val json = Rules.json(listOf("reddit.com", "a\"b"), listOf("reddit.com/r/x"), true, true, false)
-        assertTrue(json, json.contains("\"lists\":[{\"id\":1,\"block\":\"phone\",\"name\":\"Blocked\",\"url\":[\"reddit.com\",\"a\\\"b\"]"))
+        assertTrue(json, json.contains("\"lists\":[{\"id\":1,\"block\":\"phone\",\"name\":\"Blocked\",\"url\":[\"reddit.com\"],\"url_terms\":[\"a\\\"b\"]"))
         assertTrue(json.contains("\"actions\":[{\"action\":\"block\",\"distinct\":1,\"hits\":1}]"))
-        assertTrue(json.contains("\"except\":{\"url\":[\"reddit.com/r/x\"],\"title\":[],\"text\":[]}"))
+        assertTrue(json.contains("\"except\":{\"url\":[\"reddit.com/r/x\"],\"url_terms\":[],\"title\":[],\"text\":[]}"))
+        assertTrue(json.contains("\"embedded_off\":true"))
         assertTrue(json.contains("\"safesearch\":true"))
         assertTrue(json.contains("\"web_only\":false"))
         assertTrue(Rules.json(listOf("x.com"), emptyList(), false, false, false).contains("\"lists\":[]"))

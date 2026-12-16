@@ -154,7 +154,20 @@ public static class Tables
     /// <summary>What a blocked page shows in its corner (kc9k notifications page, §4.10 Blocked page), least to most.</summary>
     public static readonly (string Key, string Title)[] PageShows =
     [
-        ("nothing", "Nothing"), ("blocked", "Blocked"), ("why", "Blocked, see why"), ("found", "Blocked, see why and what was found"),
+        ("nothing", "Nothing"), ("blocked", "Blocked"), ("why", "Blocked, See why"), ("found", "Blocked, See why and what was found"),
+    ];
+
+    /// <summary>How much an action's notification says (kc9k notifications action), owner 2026-12-16.</summary>
+    public static readonly (string Key, string Title)[] ActionShows =
+    [
+        ("nothing", "Nothing"), ("title", "What is done"), ("why", "What is done and why"), ("found", "What is done, why and what was found"),
+    ];
+
+    /// <summary>The actions that can notify nothing (kc9k notifications action-KIND).</summary>
+    public static readonly (string Key, string Title)[] ActionNoticeKinds =
+    [
+        ("warning", "Warning"), ("close-browser", "Close browser"), ("lock-screen", "Lock screen"), ("logout", "Log out"),
+        ("shutdown", "Shut down"), ("monk", "Monk mode"), ("mode", "Mode"),
     ];
 
     public static readonly (string Key, string Title)[] Themes = [("system", "Same as Windows"), ("light", "Light"), ("dark", "Dark")];

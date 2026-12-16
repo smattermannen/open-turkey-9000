@@ -21,8 +21,9 @@ public sealed class SettingsPage : IPage
     readonly Dictionary<string, ToggleSwitch> browserSwitches = [];
     readonly Dictionary<string, (TextBlock Status, Button Unlock)> settingLocks = [];
     readonly Dictionary<string, CheckBox> notices = [];
-    readonly ComboBox pageShow;
+    readonly ComboBox pageShow, actionShow;
     readonly CheckBox pageAvailable;
+    readonly Dictionary<string, CheckBox> actionNotices = [];
     readonly Dictionary<string, ToggleSwitch> options = [];
     readonly TextBox advance, dnsServers;
     readonly ComboBox dnsChoice, wallpaperDefault;
@@ -100,9 +101,20 @@ public sealed class SettingsPage : IPage
         pageShow.SelectionChanged += (_, _) => { if (!filling && Key(pageShow) != "") _ = C.Run(["notifications", "page", Key(pageShow)]); };
         pageAvailable = new CheckBox { Content = "When it will be available" }.Named("When it will be available", "PageAvailable");
         pageAvailable.Click += (_, _) => { if (!filling) _ = C.Run(["notifications", "page-available", pageAvailable.IsChecked == true ? "on" : "off"]); };
+        actionShow = Combo("When an action runs", "ActionShow", Tables.ActionShows, "why");
+        actionShow.SelectionChanged += (_, _) => { if (!filling && Key(actionShow) != "") _ = C.Run(["notifications", "action", Key(actionShow)]); };
+        var actionRow = Ui.Wrap(14);
+        foreach (var (key, title) in Tables.ActionNoticeKinds)
+        {
+            var check = new CheckBox { Content = title }.Named(title, "ActionNotice_" + key);
+            check.Click += (_, _) => { if (!filling) _ = C.Run(["notifications", "action-" + key, check.IsChecked == true ? "on" : "off"]); };
+            actionNotices[key] = check;
+            actionRow.Children.Add(check);
+        }
         var notifications = Ui.Section("Notifications", Ui.Gone(),
             noticeRow, Ui.Wrap(6, Ui.Text("Minutes ahead:"), advance, Ui.Button("Apply", () => _ = C.Run(["notifications", "advance", advance.Text.Replace(" ", "")]), "NoticeApply")),
-            Ui.Wrap(6, Ui.Text("A blocked page shows:"), pageShow, pageAvailable));
+            Ui.Wrap(6, Ui.Text("A blocked page shows:"), pageShow, pageAvailable),
+            Ui.Wrap(6, Ui.Text("When an action runs:"), actionShow), actionRow);
 
         dnsChoice = Combo("DNS server", "DnsChoice", [("network", "The network's own server, then Quad9"), ("quad9", "Quad9 only"), ("own", "My own servers")], "network");
         dnsServers = new TextBox { PlaceholderText = "e.g. 192.168.1.1, 9.9.9.9", MinWidth = 200, MaxWidth = 240 }.Named("My own DNS servers", "DnsServers");
@@ -374,6 +386,9 @@ public sealed class SettingsPage : IPage
             pageAvailable.IsChecked = s.Notifications.IsOn("page-available");
             var page = s.Notifications.Page.Length > 0 ? s.Notifications.Page : "found";
             pageShow.SelectedItem = pageShow.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == page) ?? pageShow.SelectedItem;
+            var action = s.Notifications.Action.Length > 0 ? s.Notifications.Action : "why";
+            actionShow.SelectedItem = actionShow.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == action) ?? actionShow.SelectedItem;
+            foreach (var (key, check) in actionNotices) check.IsChecked = s.Notifications.IsOn("action-" + key);
             if (advance.FocusState == FocusState.Unfocused)
                 advance.Text = string.Join(",", s.Notifications.Advance.Count > 0 ? s.Notifications.Advance : [5]);
             foreach (var (key, sw) in options) Ui.Set(sw, s.Options.GetValueOrDefault(key));

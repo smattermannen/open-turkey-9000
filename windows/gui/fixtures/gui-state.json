@@ -870,14 +870,15 @@
  "tamper_extension_stop": true,
  "tamper_installer": false,
  "tamper_inactive_tabs": true,
- "tamper_embedded": true,
+ "tamper_embedded": false,
  "tamper_grace": 60,
  "anything_locked": true,
  "notifications": {
   "advance": [
    2,
    5
-  ]
+  ],
+  "action": "found"
  },
  "strict_use": false,
  "strict_exempt": [],

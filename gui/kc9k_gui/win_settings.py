@@ -182,10 +182,25 @@ class _SettingsPages:
         self.page_available = Gtk.CheckButton(label="When it will be available")
         self.page_available.connect("toggled", self.toggle_notice, "page-available")
         page_row.pack_start(self.page_available, False, False, 0)
+        action_row = Gtk.Box(spacing=6)
+        action_row.pack_start(Gtk.Label(label="When an action runs:"), False, False, 0)
+        self.action_show = Gtk.ComboBoxText()
+        for key, label in ACTION_SHOWS:
+            self.action_show.append(key, label)
+        self.action_show.connect("changed", self.action_show_changed)
+        action_row.pack_start(self.action_show, False, False, 0)
+        action_flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
+                                  column_spacing=12, row_spacing=2)
+        self.action_checks = {}
+        for key, title in ACTION_NOTICE_KINDS:
+            check = Gtk.CheckButton(label=title)
+            check.connect("toggled", self.toggle_notice, "action-" + key)
+            self.action_checks[key] = check
+            action_flow.add(check)
         box.pack_start(section(
             "Notifications",
             gone(),
-            notice_flow, advance_row, page_row), False, False, 0)
+            notice_flow, advance_row, page_row, action_row, action_flow), False, False, 0)
 
         dns_row = Gtk.Box(spacing=6)
         self.dns_choice = Gtk.ComboBoxText()
@@ -822,6 +837,9 @@ class _SettingsPages:
                 check.set_active(key not in off)
             self.page_available.set_active("page-available" not in off)
             self.page_show.set_active_id(notices.get("page") or "found")
+            self.action_show.set_active_id(notices.get("action") or "why")
+            for key, check in self.action_checks.items():
+                check.set_active("action-" + key not in off)
         finally:
             self.updating = was
         if not self.notice_advance.has_focus():
@@ -1003,6 +1021,11 @@ class _SettingsPages:
         if self.updating or not combo.get_active_id():
             return
         self.run(["notifications", "page", combo.get_active_id()])
+
+    def action_show_changed(self, combo):
+        if self.updating or not combo.get_active_id():
+            return
+        self.run(["notifications", "action", combo.get_active_id()])
 
     def apply_notice_advance(self, _button):
         self.run(["notifications", "advance", self.notice_advance.get_text().replace(" ", "")])

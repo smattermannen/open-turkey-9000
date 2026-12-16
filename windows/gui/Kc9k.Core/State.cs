@@ -442,6 +442,8 @@ public sealed class NoticeOptions
     public List<string> Off { get; set; } = [];
     public List<int> Advance { get; set; } = [];
     public string Page { get; set; } = "";
+    /// <summary>How much an action's notification says (kc9k notifications action); "" is "why".</summary>
+    public string Action { get; set; } = "";
     public bool IsOn(string kind) => !Off.Contains(kind);
 }
 

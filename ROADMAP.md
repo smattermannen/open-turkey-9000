@@ -131,7 +131,9 @@ items §3.1.
   now says *See why* / *Show what was found* / *Blacklist*, HH:MM, and
   any password (the block's lock, any access password) keeps back what
   was found (`TestRulesSoonTestAndDetails`); the website's picture shows the
-  new page. M
+  new page. Notifications when an action runs: level and per-action
+  switches (`notifications action`, `TestActionNotificationLevels`, GTK
+  smoke, Windows Core fixture; Windows UI not run). M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

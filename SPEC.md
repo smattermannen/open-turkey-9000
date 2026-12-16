@@ -478,7 +478,12 @@ GUI and CLI offer the same functions. Users work in the GUI.
     (dark grey to black), open at login, tray.
   - Extension: install dialog when missing.
   - Notifications: timer lock end, window start/end, Pomodoro change,
-    allowance out, app blocked; advance warnings in minutes (`2,5`).
+    allowance out, app blocked; advance warnings in minutes (`2,5`). When
+    an action runs: which actions notify (warning, close browser, lock
+    screen, log out, shut down, monk mode, mode) and how much each says:
+    nothing, what is done, why (block and list; default), or what was
+    found too. R-WARN-1 and R-WARN-2 warnings always come, at least their
+    title. *(By claude, owner 2026-12-16)*
   - **Blocked page** (in Notifications) *(By claude, owner 2026-12-15)*:
     what the block page shows, least to most: nothing; "Blocked"; "Blocked"
     with "See why" (opens the block, its list and the kind of match:

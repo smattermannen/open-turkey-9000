@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -45,6 +46,60 @@ type NoticeOptions struct {
 	Off     []string `json:"off,omitempty"`
 	Advance []int    `json:"advance"`
 	Page    string   `json:"page,omitempty"`
+	// Action: how much a notification says when an action runs (one of
+	// ActionShows; "" is ActionWhy). Off holds "action-<kind>" for the
+	// action kinds (ActionNoticeKinds) that notify nothing.
+	Action string `json:"action,omitempty"`
+}
+
+// What an action's notification says (owner 2026-12-16), least to most:
+// nothing, its title (what is done), why (the block and list, or the app's
+// block), and what was found too (the page's address, the apps).
+const (
+	ActionNothing = "nothing"
+	ActionTitle   = "title"
+	ActionWhy     = "why"
+	ActionFound   = "found"
+)
+
+// ActionShows lists them, least to most.
+var ActionShows = []string{ActionNothing, ActionTitle, ActionWhy, ActionFound}
+
+// ActionNoticeKinds are the actions whose notification can be turned off
+// (as "action-<kind>"). The warning ahead of a logout, shutdown or lock
+// (R-WARN-1) and bypass prevention's (R-WARN-2) are never off: at least
+// their title shows.
+var ActionNoticeKinds = []string{db.ConsequenceWarning, db.ConsequenceCloseBrowser, db.ConsequenceLockScreen,
+	db.ConsequenceLogout, db.ConsequenceShutdown, db.ConsequenceMonk, db.ConsequenceMode}
+
+// ActionShow is how much an action's notification says.
+func (o NoticeOptions) ActionShow() string {
+	if slices.Contains(ActionShows, o.Action) {
+		return o.Action
+	}
+	return ActionWhy
+}
+
+// actionNotice is the notification for an action of kind ("" for none of
+// ActionNoticeKinds): its title and body, or false for none. A mandatory
+// one (R-WARN-1, R-WARN-2) shows at least its title; tail is said at every
+// level but nothing ("Save your work.").
+func actionNotice(o NoticeOptions, kind string, mandatory bool, title, why, found, tail string) (string, string, bool) {
+	show := o.ActionShow()
+	if !mandatory && (show == ActionNothing || (kind != "" && !o.On("action-"+kind))) {
+		return "", "", false
+	}
+	var parts []string
+	if show == ActionWhy || show == ActionFound {
+		parts = append(parts, why)
+	}
+	if show == ActionFound && found != "" {
+		parts = append(parts, found)
+	}
+	if tail != "" {
+		parts = append(parts, tail)
+	}
+	return title, strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), "\n"), true
 }
 
 // What a blocked page shows in its corner (§4.10 Blocked page), least to

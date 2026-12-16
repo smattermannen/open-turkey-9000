@@ -209,6 +209,7 @@ public class StateTests
         Assert.True(s.Browser["safesearch-google"]);
         Assert.True(s.AnythingLocked);
         Assert.Equal([2, 5], s.Notifications.Advance);
+        Assert.Equal("found", s.Notifications.Action);
         Assert.Equal("warning", s.Nepsis.Steps[0].Actions[0].Action);
         Assert.Equal("ctrl+alt+w", Words.HotkeyKeys(s.Hotkeys[0].Keys));
         Assert.NotEmpty(s.SocialPresets);

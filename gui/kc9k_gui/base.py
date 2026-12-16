@@ -601,8 +601,26 @@ NOTICE_KINDS = (
 PAGE_SHOWS = (
     ("nothing", "Nothing"),
     ("blocked", "Blocked"),
-    ("why", "Blocked, see why"),
-    ("found", "Blocked, see why and what was found"),
+    ("why", "Blocked, See why"),
+    ("found", "Blocked, See why and what was found"),
+)
+
+# How much an action's notification says (kc9k notifications action), and
+# the actions that can notify nothing (action-<kind>), owner 2026-12-16.
+ACTION_SHOWS = (
+    ("nothing", "Nothing"),
+    ("title", "What is done"),
+    ("why", "What is done and why"),
+    ("found", "What is done, why and what was found"),
+)
+ACTION_NOTICE_KINDS = (
+    ("warning", "Warning"),
+    ("close-browser", "Close browser"),
+    ("lock-screen", "Lock screen"),
+    ("logout", "Log out"),
+    ("shutdown", "Shut down"),
+    ("monk", "Monk mode"),
+    ("mode", "Mode"),
 )
 
 

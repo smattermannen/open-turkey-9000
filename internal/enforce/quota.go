@@ -129,7 +129,7 @@ func reconcileQuotas(d *db.DB, now time.Time, trusted int64) error {
 			s.LastUse = now.Unix()
 		}
 		s = s.Idle(now.Unix()) // §3.6: a limited session ends 3 min after switching away
-		if s.Limit == 0 { // a removal older versions queued for the refill
+		if s.Limit == 0 {      // a removal older versions queued for the refill
 			if err := d.DeleteQuota(name); err != nil {
 				log.Printf("daemon: allowance: %v", err)
 			}

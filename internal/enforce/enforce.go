@@ -295,7 +295,7 @@ func enforceTitles(d *db.DB, active []db.ActiveBlockDetail, now time.Time) {
 				logEvent(d, db.EventTitle, block, h.Keyword)
 				if actions, ok := titleActions[block]; ok {
 					fireTrigger(d, block, db.TriggerTitles, actions,
-						"A window of block '"+block+"' was open ("+h.Keyword+").", now)
+						"A window of block '"+block+"' was open.", "Title: "+h.Keyword, now)
 				}
 			}
 		}
@@ -698,9 +698,14 @@ func killAppsFor(d *db.DB, apps []string, uids []uint64, kind string, blocks ...
 	} else if killed > 0 {
 		log.Printf("daemon: %d blocked processes terminated", killed)
 		logEventFor(d, kind, blocks, "")
-		if kind == db.EventApp && LoadNoticeOptions(d).On(NoticeAppBlocked) {
-			noticeOnce("app-blocked "+time.Now().Format("2006-01-02 15:04"), "A blocked app was closed",
-				"Killer Chicken 9000 closed it: it is in a block that is on.")
+		if o := LoadNoticeOptions(d); kind == db.EventApp && o.On(NoticeAppBlocked) {
+			why := "It is in a block that is on."
+			if len(blocks) > 0 {
+				why = "It is in block '" + strings.Join(blocks, "', '") + "', which is on."
+			}
+			if title, body, ok := actionNotice(o, "", false, "A blocked app was closed", why, "Apps: "+strings.Join(apps, ", "), ""); ok {
+				noticeOnce("app-blocked "+time.Now().Format("2006-01-02 15:04"), title, body)
+			}
 		}
 	}
 	return killed

@@ -215,7 +215,7 @@ try:
         why = text_of(driver, "block") or ""
         check("the block page names the block and the list", "extras" in why)
         check("and the website entry that matched", text_of(driver, "found") == "example.org"
-              and text_of(driver, "kind") == "Website entry")
+              and text_of(driver, "kind") == "Blacklist")
 
         # A proxy address carrying a blocked site.
         visit(driver, pages.base + "/plain")

@@ -154,6 +154,9 @@ func windowEnd(d *db.DB, block string, now time.Time) int64 {
 	return 0
 }
 
+// AccessAreas are the areas an access password can guard (cli/access.go).
+var AccessAreas = []string{"app", "dashboard", "blocks", "device", "stats", "settings"}
+
 // pageShows works out how much the block page says about each active
 // block's pages (§4.10 Blocked page): what the user chose in the
 // notifications settings, "Blocked" only for a block whose see why is off,
@@ -165,8 +168,14 @@ func pageShows(d *db.DB, active []db.ActiveBlockDetail, now time.Time, trusted i
 	chosen := o.PageShow()
 	shows := map[string]string{"default": chosen}
 	available := map[string]int64{}
+	// A password anywhere (owner 2026-12-16): the settings password or any
+	// access password; and the block's own view password or password lock.
 	password := false
-	for _, key := range []string{db.SettingsPasswordSetting, db.AccessPasswordSetting + "blocks"} {
+	keys := []string{db.SettingsPasswordSetting}
+	for _, area := range AccessAreas {
+		keys = append(keys, db.AccessPasswordSetting+area)
+	}
+	for _, key := range keys {
 		if v, _ := d.GetSetting(key); v != "" {
 			password = true
 		}
@@ -176,7 +185,14 @@ func pageShows(d *db.DB, active []db.ActiveBlockDetail, now time.Time, trusted i
 		if on, err := d.SeeWhy(b.BlockName); err == nil && !on {
 			show = lessShown(show, PageBlocked)
 		}
-		if hash, _ := d.BlockViewPassword(b.BlockName); password || hash != "" {
+		own := false
+		if hash, _ := d.BlockViewPassword(b.BlockName); hash != "" {
+			own = true
+		}
+		if extras, err := d.GetLockExtras(b.BlockName); err == nil && extras.PasswordHash != "" {
+			own = true
+		}
+		if password || own {
 			show = lessShown(show, PageWhy)
 		}
 		shows[b.BlockName] = show

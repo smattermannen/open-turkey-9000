@@ -481,14 +481,15 @@ GUI and CLI offer the same functions. Users work in the GUI.
     allowance out, app blocked; advance warnings in minutes (`2,5`).
   - **Blocked page** (in Notifications) *(By claude, owner 2026-12-15)*:
     what the block page shows, least to most: nothing; "Blocked"; "Blocked"
-    with "see why" (opens the block, its list and the kind of match:
-    website entry, term, phrase, ad network, local file); and "show what
+    with "See why" (opens the block, its list and the kind of match:
+    blacklist, term, phrase, ad network, local file); and "Show what
     was found" (exactly what matched on the page; default). A block's own
     switch "See why on the blocked page" (on; saved with Save edits) keeps
-    its pages at "Blocked"; a password on the block or in the settings
-    (settings password, Blocks access password) keeps back what was found.
+    its pages at "Blocked"; a password on the block (view password or
+    password lock) or anywhere else (settings password, any access
+    password) keeps back what was found *(By claude, owner 2026-12-16)*.
     "When it will be available" (on): a page a block window took away says
-    discreetly "This page will be available *time*".
+    discreetly "This page will be available HH:MM".
   - No weakening during active locks.
   - **Tamper protection** (one group; once on, can't be turned off while
     anything is locked, and its own lock must be unlocked; turning one on

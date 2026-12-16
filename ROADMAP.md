@@ -138,7 +138,9 @@ items §3.1.
   switches (`notifications action`, `TestActionNotificationLevels`, GTK
   smoke, Windows Core fixture; Windows UI not run). Explanatory text
   gone in the touched Settings parts (tamper protection help lines,
-  *(longer weakens)*, the `2,5` hint); labels stay. M
+  *(longer weakens)*, the `2,5` hint); labels stay. `ci/integration.sh`
+  follows: an allowance opens by itself, the wildcard policy check turns
+  embedded blocking on. M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

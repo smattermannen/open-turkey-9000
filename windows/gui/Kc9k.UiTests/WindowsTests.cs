@@ -192,7 +192,7 @@ public class WindowsTests
     }
 
     // W49 (Core W14): close guest profiles also keeps Windows' Guest
-    // account off, and the tamper dialog says so.
+    // account off. The tamper dialog shows labels only (owner 2026-12-16).
     [Fact]
     public void GuestProfilesIncludeWindowsGuestAccount()
     {
@@ -200,7 +200,7 @@ public class WindowsTests
         gui.Page("settings");
         gui.Invoke("TamperChange");
         gui.Find("Tamper_guest");
-        gui.FindName("Guest browsing is turned off in every Chrome-like browser, Edge included, and Windows' Guest account stays off.");
+        gui.FindName("Close guest profiles");
         gui.Shot("guest-account");
         gui.Invoke("Tamper_guest");
         gui.Invoke(gui.FindButton("OK"));

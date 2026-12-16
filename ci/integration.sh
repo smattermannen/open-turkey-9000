@@ -161,7 +161,11 @@ check "time lock ends after real time" kc9k stop locked
 ot block create daily
 ot block add-site daily example.net
 ot quota set daily 2m
-check "quota turns the block on" grep -q 'example.net' /etc/hosts
+# An allowance without a session limit opens by itself (§3.6): its apps
+# and sites aren't cut off the moment it is set.
+check "an allowance opens by itself" fails grep -q 'example.net' /etc/hosts
+ot quota end daily
+check "ending the session turns the block on" grep -q 'example.net' /etc/hosts
 ot quota start daily --for 15s
 check "session opens the block" fails grep -q 'example.net' /etc/hosts
 sleep 25
@@ -175,6 +179,7 @@ check "a raise on an unlocked block applies at once (R-LOCK-10)" bash -c 'kc9k g
 ot block create race
 ot block add-site race example.edu
 ot quota set race 10m
+ot quota end race
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
     ot quota start race
     sleep 1.7
@@ -187,6 +192,8 @@ done
 ot block create lists
 ot block add lists reddit.com 'reddit.com/r/funny' '*.zzz' example.info
 ot block add-exception lists reddit.com/r/programming
+# Patterns reach the policy only while embedded content is blocked (§4.10 tamper protection).
+ot tamper embedded on
 ot start lists
 CR=/etc/opt/chrome/policies/managed/kc9k.json
 check "exception reaches Chromium" sudo grep -q 'reddit.com/r/programming' "$CR"

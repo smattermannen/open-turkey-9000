@@ -313,7 +313,7 @@ public class ParityRealTests
     /// add. A hidden (collapsed) button isn't in the tree at all.</summary>
     /// <summary>Whether the phrase editor is shown (it is hidden until Add
     /// phrase, or a phrase is loaded).</summary>
-    static bool EditorOpen(GuiApp gui) => gui.ById("Phrases_Gossip_Set1") is { IsOffscreen: false };
+    static bool EditorOpen(GuiApp gui) => gui.ById("Phrases_Gossip_Set1") is not null; // collapsed: not in the tree
 
     /// <summary>Whether the editor holds a stored phrase: one the set lists by the editor's name.</summary>
     static bool Loaded(GuiApp gui) => EditorOpen(gui) && gui.ById("Phrases_Gossip_PhraseName") is { } name

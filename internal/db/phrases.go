@@ -934,8 +934,7 @@ func migratePhraseNames(conn *sql.DB) error {
 			}
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO settings (key, value) SELECT ?, COALESCE(MAX(id), 0) FROM phrases
-		WHERE true ON CONFLICT(key) DO UPDATE SET value = excluded.value`, phraseNamesSeen); err != nil {
+	if err := advanceWatermark(tx, phraseNamesSeen, "phrases", seen); err != nil {
 		return err
 	}
 	return tx.Commit()

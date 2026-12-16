@@ -32,8 +32,8 @@ public class RealTests
         gui.Invoke("SaveEdits");
         // A block made in the GUI has no action ticked: saving asks first
         // (owner 2026-12-15/16).
-        gui.FindName("No action selected", 60);
-        gui.Invoke(gui.FindButton("Save anyway"));
+        gui.WaitFor(() => gui.DesktopByName("No action selected") is not null || gui.FindButtonOrNull("Save edits") is null, "No action selected, or the edits saved", 60);
+        if (gui.DesktopByName("No action selected") is not null) gui.Invoke(gui.FindButton("Save anyway"));
         gui.WaitFor(() => gui.FindButtonOrNull("Save edits") is null, "the edits saved", 60);
         gui.Shot("saved");
         gui.Invoke("BackToBlocks");

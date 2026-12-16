@@ -329,13 +329,31 @@ func migrateCombinations(conn *sql.DB) error {
 		}
 		log.Printf("word combinations of list preset '%s' moved into phrases (%d)", name, len(texts))
 	}
-	for key, table := range map[string]string{combinationsSeenLists: "web_list_entries", combinationsSeenClusters: "cluster_entries"} {
-		if _, err := tx.Exec(`INSERT INTO settings (key, value) SELECT ?, COALESCE(MAX(id), 0) FROM `+table+`
-			WHERE true ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key); err != nil {
-			return err
-		}
+	if err := advanceWatermark(tx, combinationsSeenLists, "web_list_entries", listsSeen); err != nil {
+		return err
+	}
+	if err := advanceWatermark(tx, combinationsSeenClusters, "cluster_entries", clustersSeen); err != nil {
+		return err
 	}
 	return tx.Commit()
+}
+
+// advanceWatermark stores table's highest id under key when it differs from
+// seen, and only then: an open that finds nothing new runs no write
+// statement (no write lock taken at every command's open). Lower than seen
+// (the last row deleted, its id free again) is stored as well, so a row
+// that takes that id again is read.
+func advanceWatermark(tx *sql.Tx, key, table string, seen int64) error {
+	var top int64
+	if err := tx.QueryRow("SELECT COALESCE(MAX(id), 0) FROM " + table).Scan(&top); err != nil {
+		return err
+	}
+	if top == seen {
+		return nil
+	}
+	_, err := tx.Exec(`INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, strconv.FormatInt(top, 10))
+	return err
 }
 
 // The highest entry ids migrateCombinations has read.

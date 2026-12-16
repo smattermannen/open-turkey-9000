@@ -144,8 +144,24 @@ public sealed class GuiApp : IDisposable
             timeoutMessage: $"no element {id}").Result!;
 
     public AutomationElement FindName(string text, int seconds = 15) =>
-        Retry.WhileNull(() => ByName(text) ?? DesktopByName(text), TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200), throwOnTimeout: true,
-            timeoutMessage: $"nothing named {text}").Result!;
+        Retry.WhileNull(() => ByName(text) ?? DesktopByName(text), TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200), throwOnTimeout: false).Result
+        ?? throw new TimeoutException($"nothing named {text}; shown: {OnScreen()}");
+
+    /// <summary>For a timeout's message: the texts and buttons the GUI shows
+    /// (dialogs too), so a failure says what was there instead.</summary>
+    public string OnScreen()
+    {
+        try
+        {
+            var names = Automation.GetDesktop().FindAllDescendants(c => c.ByProcessId(App.ProcessId))
+                .Where(e => e.Properties.ControlType.ValueOrDefault is ControlType.Text or ControlType.Button or ControlType.Window)
+                .Where(e => !e.Properties.IsOffscreen.ValueOrDefault)
+                .Select(e => e.Properties.Name.ValueOrDefault ?? "").Where(n => n.Length > 0).Distinct().Take(80);
+            var text = string.Join(" | ", names);
+            return text.Length > 2000 ? text[..2000] + "…" : text;
+        }
+        catch (Exception e) { return "(not read: " + e.Message + ")"; }
+    }
 
     /// <summary>Menus and flyouts open in their own popup windows.</summary>
     public AutomationElement? DesktopByName(string text) =>
@@ -268,7 +284,7 @@ public sealed class GuiApp : IDisposable
     {
         var ok = Retry.WhileFalse(() => { try { return condition(); } catch (Exception) { return false; } },
             TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200)).Result;
-        if (!ok) throw new TimeoutException("waited for " + what);
+        if (!ok) throw new TimeoutException($"waited for {what}; shown: {OnScreen()}");
     }
 
     /// <summary>The Blocks page's cards (out of an opened block, mode or automation).</summary>

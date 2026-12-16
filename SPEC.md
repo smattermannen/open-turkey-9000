@@ -262,7 +262,7 @@ required, tamper protection settings can't be turned off.
 | **Threshold** | Per action. List: different rendered terms in page text. Phrase set: different phrases (default 1). |
 | **Hit count** | Per action, lists only (text): total matches incl. repeats. |
 | **Rate** | Per action, lists only (text): matches ÷ words, %; pages of ≥ 200 words. |
-| **Ad trigger** | Fourth scope: ad networks a page loads, by group (general, gambling, crypto; check boxes, none preloaded) or by domain. *(By claude, owner 2026-12-15)* |
+| **Ad trigger** | Fourth scope: ad networks a page loads, by group (general, gambling, crypto, Adult: their ad networks ship with KC9K; check boxes, none ticked by default) or by domain. *(By claude, owner 2026-12-15, 2026-12-16)* |
 
 ### 3.10 Bypass prevention
 

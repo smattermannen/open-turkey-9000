@@ -141,7 +141,7 @@ public static class Tables
 
     /// <summary>§3.9: the ad groups a list that looks at ads can block (none preloaded).</summary>
     public static readonly (string Key, string Title)[] AdGroups =
-        [("general", "General ad networks"), ("gambling", "Gambling ads"), ("crypto", "Crypto ads")];
+        [("general", "General ad networks"), ("gambling", "Gambling ads"), ("crypto", "Crypto ads"), ("adult", "Adult")];
 
     /// <summary>Notifications (§4.10).</summary>
     public static readonly (string Key, string Title)[] NoticeKinds =

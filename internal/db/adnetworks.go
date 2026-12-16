@@ -31,17 +31,19 @@ var AdIndustries = map[string][]string{
 	"gambling": {"netrefer.com", "myaffiliates.com", "gambling-affiliation.com"},
 	"crypto": {"coinzilla.com", "coinzilla.io", "coinzillatag.com", "czilladx.com", "bitmedia.io", "a-ads.com",
 		"cointraffic.io", "adshares.net", "mellowads.com", "blockchain-ads.com", "hypelab.com"},
-}
-
-// retiredAdGroups were industry names until 2026-12-15 (owner: no such
-// words in the app). Lists that named one get its domains instead
-// (migrateRetiredAdGroups), so they keep matching what they matched.
-var retiredAdGroups = map[string][]string{
+	// Adult (owner 2026-12-16: a group again, under this name).
 	"adult": {"exoclick.com", "exosrv.com", "trafficjunky.net", "trafficjunky.com", "juicyads.com",
 		"ero-advertising.com", "adxpansion.com", "plugrush.com", "trafficstars.com", "tsyndicate.com",
 		"trafficfactory.biz", "adspyglass.com", "realsrv.com", "magsrv.com", "pemsrv.com", "orbsrv.com",
 		"twinrdsrv.com", "twinrdengine.com", "adsco.re", "clickadu.com", "hilltopads.net", "tubecorporate.com",
 		"traffichaus.com", "trafficshop.com", "clickadilla.com", "sexad.net", "adspector.io"},
+}
+
+// retiredAdGroups were industry names until 2026-12-15. Lists that named
+// one get its domains instead (migrateRetiredAdGroups), so they keep
+// matching what they matched. (Adult was one from 2026-12-15 to 12-16;
+// lists migrated then keep its domains, which match the same.)
+var retiredAdGroups = map[string][]string{
 	"dating": {"adultfriendfinder.com", "sexsearchcom.com"},
 }
 
@@ -95,7 +97,7 @@ func AdIndustryNames() []string {
 }
 
 // PageEntries are the entries matched in pages: in a list that looks at
-// ads, an ad group's name (general, gambling, crypto) is only an ad group,
+// ads, an ad group's name (general, gambling, crypto, adult) is only an ad group,
 // never a term.
 func (l WebList) PageEntries() []string {
 	if !l.Where.Ads {

@@ -120,7 +120,9 @@ items §3.1.
   `[step] [dad]` matches "stepdad", `kc9kPhraseJoined`, `ci/match_test.js`);
   web-only leaves gemini.google.com (`ci/android_background_test.js`);
   block embedded content off by default (tamper protection's setting;
-  `TestEmbeddedOffByDefaultKeptUnderLock`, Android `embedded_off`). M
+  `TestEmbeddedOffByDefaultKeptUnderLock`, Android `embedded_off`); ad
+  groups general, gambling, crypto (were there) and *Adult* (a group
+  again, `TestMigrateRetiredAdGroups`), none ticked by default. M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

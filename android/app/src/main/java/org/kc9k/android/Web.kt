@@ -29,7 +29,12 @@ object Entries {
     /** The entry as stored, or null if it can't match an address. */
     fun normalize(raw: String): String? {
         var e = raw.trim()
-        if (e.isEmpty() || e.any { it.isWhitespace() }) return null
+        if (e.isEmpty()) return null
+        // Words with spaces are one rendered term ("true name", owner 2026-12-16).
+        if (e.any { it.isWhitespace() }) {
+            e = e.split(Regex("\\s+")).joinToString(" ")
+            return if (e.any { it.isLetterOrDigit() }) e else null
+        }
         if (e == "*" || e == "*.*") return e
         if (e.trim('*', '.', '/').isEmpty()) return null
         val scheme = e.indexOf("://")
@@ -52,8 +57,17 @@ object Entries {
         return tld.length >= 2 && tld.any { it.isLetter() }
     }
 
-    /** Splits pasted text (one entry per line, or separated by spaces or commas). */
-    fun split(text: String): List<String> = text.split(Regex("[\\s,]+")).filter { it.isNotBlank() }
+    /** An entry matched as an address (site, path or pattern); else a rendered term,
+     *  matched as words in the address as on the desktop (blocker.IsAddressEntry). */
+    fun isAddress(e: String): Boolean = e.contains('/') || e.contains('*') || isDomain(e)
+
+    /** Splits typed text as the desktop (cli splitTypedEntries): one entry per line, and a line
+     *  at spaces or commas only when every part is an address; words stay one entry. */
+    fun split(text: String): List<String> = text.lines().flatMap { line ->
+        val parts = line.split(Regex("[\\s,]+")).filter { it.isNotBlank() }
+        if (parts.size > 1 && parts.all { p -> p.any { it in "./*:" } }) parts
+        else listOfNotNull(parts.joinToString(" ").ifEmpty { null })
+    }
 }
 
 /**
@@ -113,7 +127,8 @@ object Rules {
         var phraseId = 0
         for ((i, r) in blocks.filter { it.sites.isNotEmpty() }.withIndex()) {
             lists += "{\"id\":${WebBlock.BLOCKED_ID + i},\"block\":${str(r.block)},\"name\":${str(WebBlock.BLOCKED)}," +
-                "\"url\":${arr(r.sites)},\"title\":[],\"text\":[]," +
+                "\"url\":${arr(r.sites.filter(Entries::isAddress))}," +
+                "\"url_terms\":${arr(r.sites.filterNot(Entries::isAddress))},\"title\":[],\"text\":[]," +
                 "\"actions\":[{\"action\":\"block\",\"distinct\":1,\"hits\":1}]," +
                 "\"except\":${except(r)}}"
         }
@@ -130,7 +145,8 @@ object Rules {
             "\"details\":false,\"ends\":{},\"soon\":[],\"blocks\":[],\"social\":${arr(social)}}"
     }
 
-    private fun except(r: WebRule) = "{\"url\":${arr(r.exceptions)},\"title\":[],\"text\":[]}"
+    private fun except(r: WebRule) = "{\"url\":${arr(r.exceptions.filter(Entries::isAddress))}," +
+        "\"url_terms\":${arr(r.exceptions.filterNot(Entries::isAddress))},\"title\":[],\"text\":[]}"
 
     /** As the desktop's db.Phrase JSON (length left out when 0). */
     private fun phrase(p: Phrase) = "{\"sets\":[" + p.sets.joinToString(",") {

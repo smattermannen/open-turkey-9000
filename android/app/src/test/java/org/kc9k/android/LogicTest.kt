@@ -100,9 +100,14 @@ class EntriesTest {
         assertEquals("*.*", Entries.normalize("*.*"))
         assertEquals("*.zzz", Entries.normalize("*.zzz"))
         assertNull(Entries.normalize("*./"))
-        assertNull(Entries.normalize("a b"))
+        assertEquals("true name", Entries.normalize("  true   name "))
+        assertNull(Entries.normalize("- -"))
         assertNull(Entries.normalize(""))
         assertEquals(listOf("a.com", "b.com", "c.com"), Entries.split("a.com\nb.com, c.com "))
+        // Owner 2026-12-16: words with spaces are one entry, never split.
+        assertEquals(listOf("true name", "x.com"), Entries.split("true name\nx.com"))
+        assertEquals(listOf("a.com", "b.com"), Entries.split("a.com b.com"))
+        assertTrue(Entries.isAddress("reddit.com") && Entries.isAddress("*casino*") && !Entries.isAddress("true name"))
     }
 }
 
@@ -219,9 +224,9 @@ class ListFileTest {
 
     @Test fun desktopExports() {
         // `kc9k list export` (bare lines) and `kc9k cluster export` (header comment), CRLF and a BOM.
-        val r = ListFile.read("﻿# kc9k cluster, looks at: url\r\nhttps://www.Reddit.com/\r\n\r\n  x.com  \nnot an address\nx.com\n")
-        assertEquals(listOf("reddit.com", "x.com"), r.entries)
-        assertEquals(listOf("not an address"), r.skipped)
+        val r = ListFile.read("﻿# kc9k cluster, looks at: url\r\nhttps://www.Reddit.com/\r\n\r\n  x.com  \nnot an address\n- -\nx.com\n")
+        assertEquals(listOf("reddit.com", "x.com", "not an address"), r.entries)
+        assertEquals(listOf("- -"), r.skipped)
     }
 
     @Test fun summary() {

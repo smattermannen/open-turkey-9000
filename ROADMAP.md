@@ -113,7 +113,10 @@ items §3.1.
 
 - [ ] `A21` **Owner report 2026-12-16.** Built: an allowance lets the
   app run at once (`allowance set` opened no session before applying,
-  `TestAllowanceSetLetsTheAppRun`). M
+  `TestAllowanceSetLetsTheAppRun`); multi-word entries stay whole on
+  Android too (`Entries.split`, words as `url_terms`; desktop CLI and GUIs
+  already did, `TestGUIParse`). Left: the Android unit tests and
+  `ci/android_rules_test.js` in CI. M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

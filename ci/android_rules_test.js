@@ -19,6 +19,9 @@ const cases = [
   ["https://site.zzz/", true],
   ["https://web.archive.org/web/2024/https://reddit.com/", true],
   ["https://example.com/", false],
+  // A term with a space is one entry, matched as words in the address.
+  ["https://news.example/the-true-name-of-it", true],
+  ["https://news.example/true-story/name", false],
 ];
 // Phrase sets: [url, page text, taken away].
 const pages = [

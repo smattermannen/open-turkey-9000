@@ -373,7 +373,7 @@ GUI and CLI offer the same functions. Users work in the GUI.
 - **4.3 Block editor**:
   - Add: type, Enter; focus stays. One line is one entry (`true name`
     stays whole); a line is split at spaces only when every part is a
-    site, address or pattern. *(By claude, owner 2026-12-15)* Remove: button or Delete/Backspace;
+    site, address or pattern; the same on every device and in every input. *(By claude, owner 2026-12-15, 2026-12-16)* Remove: button or Delete/Backspace;
     selection moves to next. Multi-select: Ctrl/Shift-click, Select all,
     Ctrl+A. Edit: double-click moves entry to text box (remove + add).
     Find: Ctrl+F.

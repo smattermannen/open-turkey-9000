@@ -142,8 +142,12 @@ schedule lock). Device Owner. GrapheneOS/Pixel, Android 16, Kotlin, minSdk
 - `Picker.kt`: DocumentsUI let through ≤ 5 min while KC9K opens it;
   `Picker.done` + `GuardService.resync` re-pause.
 - Lists (`ListFile` in `Web.kt`, `Commands.importSites`): the computer's
-  list format. Import adds, skips non-addresses; into exceptions only when
-  the block isn't locked.
+  list format. Import adds, skips entries with no letter or digit; into
+  exceptions only when the block isn't locked. Typed text splits as the
+  desktop's (`Entries.split`): one entry per line, a line at spaces or
+  commas only when every part is an address; words with spaces are one
+  entry ("true name"). Entries that aren't addresses (`Entries.isAddress`)
+  go to the rules as `url_terms` (words in the address).
 - IronFox (`ExtensionGuard.kt`, `RulesServer.kt`, `Web.kt`,
   `WebSettings.kt`, `Locks.kt`, `ChallengeActivity.kt`): desktop extension
   from `internal/webext/files`, packed by Gradle `packExtension`.

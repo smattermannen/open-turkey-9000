@@ -114,6 +114,31 @@ func TestRulesSoonTestAndDetails(t *testing.T) {
 	if rules, _ = BuildRules(d); rules.PageShows["on"] != PageWhy || len(rules.Blocks) != 0 {
 		t.Errorf("page shows %v, blocks %v; want why and none", rules.PageShows, rules.Blocks)
 	}
+	// Owner 2026-12-16: a password anywhere keeps back what was found: any
+	// access password, or the block's own password lock.
+	if err := d.SetSetting(db.AccessPasswordSetting+"blocks", ""); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ = BuildRules(d); rules.PageShows["on"] != PageFound {
+		t.Errorf("no password: page shows %v; want found", rules.PageShows)
+	}
+	if err := d.SetSetting(db.AccessPasswordSetting+"stats", "x:y"); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ = BuildRules(d); rules.PageShows["on"] != PageWhy {
+		t.Errorf("statistics password: page shows %v; want why", rules.PageShows)
+	}
+	if err := d.SetSetting(db.AccessPasswordSetting+"stats", ""); err != nil {
+		t.Fatal(err)
+	}
+	extras, _ := d.GetLockExtras("on")
+	extras.PasswordHash = "x:y"
+	if err := d.SetLockExtras("on", extras); err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ = BuildRules(d); rules.PageShows["on"] != PageWhy || rules.PageShows["default"] != PageFound {
+		t.Errorf("block's password lock: page shows %v; want why for it alone", rules.PageShows)
+	}
 	if err := SaveNoticeOptions(d, NoticeOptions{Advance: []int{5}, Page: PageNothing}); err != nil {
 		t.Fatal(err)
 	}

@@ -639,3 +639,53 @@ func TestAllowanceOpensByItself(t *testing.T) {
 		t.Fatalf("the next period didn't open it: %+v", q)
 	}
 }
+
+// Owner 2026-12-16: the notifications settings say what an action's
+// notification shows and how much; the warnings R-WARN-1 and R-WARN-2 ask
+// for always come.
+func TestActionNotificationLevels(t *testing.T) {
+	d := testDB(t)
+	fakeDevice(t)
+	var got []string
+	notifyDesktop = func(title, body string) { got = append(got, title+"|"+body) }
+	warn := Consequence{Kind: db.ConsequenceWarning, Found: "Page: https://x.example/"}
+	run := func() string {
+		t.Helper()
+		got = nil
+		if err := Run(d, warn, "A page matched the list 'L' of block 'b'."); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(got, ";")
+	}
+	set := func(o NoticeOptions) {
+		t.Helper()
+		if err := SaveNoticeOptions(d, o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := "Killer Chicken 9000: warning|A page matched the list 'L' of block 'b'."; run() != want {
+		t.Errorf("default: %q, want %q", run(), want)
+	}
+	set(NoticeOptions{Advance: []int{5}, Action: ActionFound})
+	if want := "Killer Chicken 9000: warning|A page matched the list 'L' of block 'b'.\nPage: https://x.example/"; run() != want {
+		t.Errorf("found: %q, want %q", run(), want)
+	}
+	set(NoticeOptions{Advance: []int{5}, Action: ActionTitle})
+	if want := "Killer Chicken 9000: warning|"; run() != want {
+		t.Errorf("title: %q, want %q", run(), want)
+	}
+	set(NoticeOptions{Advance: []int{5}, Action: ActionNothing})
+	if s := run(); s != "" {
+		t.Errorf("nothing: %q", s)
+	}
+	set(NoticeOptions{Advance: []int{5}, Off: []string{"action-warning"}})
+	if s := run(); s != "" {
+		t.Errorf("warnings off: %q", s)
+	}
+	// R-WARN-1: the minute's warning before a logout comes at every level.
+	title, body, ok := actionNotice(NoticeOptions{Action: ActionNothing, Off: []string{"action-logout"}}, db.ConsequenceLogout, true,
+		"Killer Chicken 9000: you will be logged out in 60 seconds", "why", "found", "Save your work.")
+	if !ok || title == "" || body != "Save your work." {
+		t.Errorf("mandatory warning: %v %q %q", ok, title, body)
+	}
+}

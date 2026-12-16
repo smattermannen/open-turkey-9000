@@ -167,7 +167,7 @@ class _SettingsPages:
             notice_flow.add(check)
         advance_row = Gtk.Box(spacing=6)
         advance_row.pack_start(Gtk.Label(label="Minutes ahead:"), False, False, 0)
-        self.notice_advance = Gtk.Entry(width_chars=10, placeholder_text="2,5")
+        self.notice_advance = Gtk.Entry(width_chars=10)
         advance_apply = Gtk.Button(label="Apply")
         advance_apply.connect("clicked", self.apply_notice_advance)
         advance_row.pack_start(self.notice_advance, False, False, 0)
@@ -182,10 +182,25 @@ class _SettingsPages:
         self.page_available = Gtk.CheckButton(label="When it will be available")
         self.page_available.connect("toggled", self.toggle_notice, "page-available")
         page_row.pack_start(self.page_available, False, False, 0)
+        action_row = Gtk.Box(spacing=6)
+        action_row.pack_start(Gtk.Label(label="When an action runs:"), False, False, 0)
+        self.action_show = Gtk.ComboBoxText()
+        for key, label in ACTION_SHOWS:
+            self.action_show.append(key, label)
+        self.action_show.connect("changed", self.action_show_changed)
+        action_row.pack_start(self.action_show, False, False, 0)
+        action_flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
+                                  column_spacing=12, row_spacing=2)
+        self.action_checks = {}
+        for key, title in ACTION_NOTICE_KINDS:
+            check = Gtk.CheckButton(label=title)
+            check.connect("toggled", self.toggle_notice, "action-" + key)
+            self.action_checks[key] = check
+            action_flow.add(check)
         box.pack_start(section(
             "Notifications",
             gone(),
-            notice_flow, advance_row, page_row), False, False, 0)
+            notice_flow, advance_row, page_row, action_row, action_flow), False, False, 0)
 
         dns_row = Gtk.Box(spacing=6)
         self.dns_choice = Gtk.ComboBoxText()
@@ -362,20 +377,21 @@ class _SettingsPages:
             note = detail
             if key == "unsupported-browsers" and self.setting_locked(key):
                 check.set_sensitive(False)
-                note += " It has its own lock now."
+                note = "It has its own lock now."
             elif key == "unsupported-browsers" and not current[key] and not has_supported:
                 check.set_sensitive(False)
-                note += " Install a supported browser first (Browsers, below)."
+                note = "Install a supported browser first (Browsers, below)."
             elif current[key] and self.state.get("anything_locked"):
                 # §4.10: stuck on while anything is locked.
                 check.set_sensitive(False)
-                note += " Something is locked, so it stays on."
+                note = "Something is locked, so it stays on."
             checks[key] = check
             item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             item.pack_start(check, False, False, 0)
-            text = dim(note)
-            text.set_margin_start(26)
-            item.pack_start(text, False, False, 0)
+            if note:
+                text = dim(note)
+                text.set_margin_start(26)
+                item.pack_start(text, False, False, 0)
             box.pack_start(item, False, False, 0)
         self.tamper_checks = checks  # for tests
         grace_row = Gtk.Box(spacing=8)
@@ -383,8 +399,6 @@ class _SettingsPages:
                                        valign=Gtk.Align.START, margin_top=6), False, False, 0)
         grace = DurationField(self.state.get("tamper_grace", 60), minimum=10, maximum=600, bare=1, width=8)
         grace_row.pack_start(grace, False, False, 0)
-        grace_row.pack_start(Gtk.Label(label="(longer weakens)", valign=Gtk.Align.START, margin_top=6),
-                             False, False, 0)
         top_align(grace_row)
         ok_button = dialog.get_widget_for_response(Gtk.ResponseType.OK)
         if ok_button is not None:
@@ -822,6 +836,9 @@ class _SettingsPages:
                 check.set_active(key not in off)
             self.page_available.set_active("page-available" not in off)
             self.page_show.set_active_id(notices.get("page") or "found")
+            self.action_show.set_active_id(notices.get("action") or "why")
+            for key, check in self.action_checks.items():
+                check.set_active("action-" + key not in off)
         finally:
             self.updating = was
         if not self.notice_advance.has_focus():
@@ -1003,6 +1020,11 @@ class _SettingsPages:
         if self.updating or not combo.get_active_id():
             return
         self.run(["notifications", "page", combo.get_active_id()])
+
+    def action_show_changed(self, combo):
+        if self.updating or not combo.get_active_id():
+            return
+        self.run(["notifications", "action", combo.get_active_id()])
 
     def apply_notice_advance(self, _button):
         self.run(["notifications", "advance", self.notice_advance.get_text().replace(" ", "")])

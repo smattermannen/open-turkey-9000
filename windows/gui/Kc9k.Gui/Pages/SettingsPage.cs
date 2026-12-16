@@ -21,8 +21,9 @@ public sealed class SettingsPage : IPage
     readonly Dictionary<string, ToggleSwitch> browserSwitches = [];
     readonly Dictionary<string, (TextBlock Status, Button Unlock)> settingLocks = [];
     readonly Dictionary<string, CheckBox> notices = [];
-    readonly ComboBox pageShow;
+    readonly ComboBox pageShow, actionShow;
     readonly CheckBox pageAvailable;
+    readonly Dictionary<string, CheckBox> actionNotices = [];
     readonly Dictionary<string, ToggleSwitch> options = [];
     readonly TextBox advance, dnsServers;
     readonly ComboBox dnsChoice, wallpaperDefault;
@@ -95,14 +96,25 @@ public sealed class SettingsPage : IPage
             notices[key] = check;
             noticeRow.Children.Add(check);
         }
-        advance = new TextBox { PlaceholderText = "2,5", Width = 100 }.Named("Minutes ahead", "NoticeAdvance");
+        advance = new TextBox { Width = 100 }.Named("Minutes ahead", "NoticeAdvance");
         pageShow = Combo("A blocked page shows", "PageShow", Tables.PageShows, "found");
         pageShow.SelectionChanged += (_, _) => { if (!filling && Key(pageShow) != "") _ = C.Run(["notifications", "page", Key(pageShow)]); };
         pageAvailable = new CheckBox { Content = "When it will be available" }.Named("When it will be available", "PageAvailable");
         pageAvailable.Click += (_, _) => { if (!filling) _ = C.Run(["notifications", "page-available", pageAvailable.IsChecked == true ? "on" : "off"]); };
+        actionShow = Combo("When an action runs", "ActionShow", Tables.ActionShows, "why");
+        actionShow.SelectionChanged += (_, _) => { if (!filling && Key(actionShow) != "") _ = C.Run(["notifications", "action", Key(actionShow)]); };
+        var actionRow = Ui.Wrap(14);
+        foreach (var (key, title) in Tables.ActionNoticeKinds)
+        {
+            var check = new CheckBox { Content = title }.Named(title, "ActionNotice_" + key);
+            check.Click += (_, _) => { if (!filling) _ = C.Run(["notifications", "action-" + key, check.IsChecked == true ? "on" : "off"]); };
+            actionNotices[key] = check;
+            actionRow.Children.Add(check);
+        }
         var notifications = Ui.Section("Notifications", Ui.Gone(),
             noticeRow, Ui.Wrap(6, Ui.Text("Minutes ahead:"), advance, Ui.Button("Apply", () => _ = C.Run(["notifications", "advance", advance.Text.Replace(" ", "")]), "NoticeApply")),
-            Ui.Wrap(6, Ui.Text("A blocked page shows:"), pageShow, pageAvailable));
+            Ui.Wrap(6, Ui.Text("A blocked page shows:"), pageShow, pageAvailable),
+            Ui.Wrap(6, Ui.Text("When an action runs:"), actionShow), actionRow);
 
         dnsChoice = Combo("DNS server", "DnsChoice", [("network", "The network's own server, then Quad9"), ("quad9", "Quad9 only"), ("own", "My own servers")], "network");
         dnsServers = new TextBox { PlaceholderText = "e.g. 192.168.1.1, 9.9.9.9", MinWidth = 200, MaxWidth = 240 }.Named("My own DNS servers", "DnsServers");
@@ -374,6 +386,9 @@ public sealed class SettingsPage : IPage
             pageAvailable.IsChecked = s.Notifications.IsOn("page-available");
             var page = s.Notifications.Page.Length > 0 ? s.Notifications.Page : "found";
             pageShow.SelectedItem = pageShow.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == page) ?? pageShow.SelectedItem;
+            var action = s.Notifications.Action.Length > 0 ? s.Notifications.Action : "why";
+            actionShow.SelectedItem = actionShow.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == action) ?? actionShow.SelectedItem;
+            foreach (var (key, check) in actionNotices) check.IsChecked = s.Notifications.IsOn("action-" + key);
             if (advance.FocusState == FocusState.Unfocused)
                 advance.Text = string.Join(",", s.Notifications.Advance.Count > 0 ? s.Notifications.Advance : [5]);
             foreach (var (key, sw) in options) Ui.Set(sw, s.Options.GetValueOrDefault(key));
@@ -491,17 +506,18 @@ public sealed class SettingsPage : IPage
             var current = Tables.TamperValue(s, key);
             var check = new CheckBox { Content = title, IsChecked = current }.Named(title, "Tamper_" + key);
             var note = help;
-            if (key == "unsupported-browsers" && SettingLocked(key)) { check.IsEnabled = false; note += " It has its own lock now."; }
-            else if (key == "unsupported-browsers" && !current && !hasSupported) { check.IsEnabled = false; note += " No supported browser is installed."; }
-            else if (current && s.AnythingLocked) { check.IsEnabled = false; note += " Something is locked, so it stays on."; }
+            if (key == "unsupported-browsers" && SettingLocked(key)) { check.IsEnabled = false; note = "It has its own lock now."; }
+            else if (key == "unsupported-browsers" && !current && !hasSupported) { check.IsEnabled = false; note = "No supported browser is installed."; }
+            else if (current && s.AnythingLocked) { check.IsEnabled = false; note = "Something is locked, so it stays on."; }
             checks[key] = check;
+            if (note.Length == 0) { body.Children.Add(check); continue; }
             var n = Ui.Note(note);
             n.Margin = new Thickness(28, 0, 0, 0);
             body.Children.Add(Ui.Column(2, check, n));
         }
         var grace = new DurationField(new DurationRule { Minimum = 10, Maximum = 600, Bare = 1 }, s.TamperGrace > 0 ? s.TamperGrace : 60, width: 100);
         grace.Named("Close browsers without the extension after", "TamperGrace");
-        body.Children.Add(Ui.Wrap(8, Ui.Text("Close browsers without the extension after"), grace, Ui.Text("(longer weakens)")));
+        body.Children.Add(Ui.Wrap(8, Ui.Text("Close browsers without the extension after"), grace));
         if (!await C.Dialogs.Ask("Tamper protection", body, "OK", () => grace.IsValid, w => grace.Changed += w, width: 720)) return;
         if (grace.Seconds is long g && g != (s.TamperGrace > 0 ? s.TamperGrace : 60) && !await C.Run(["tamper", "grace", g.ToString(System.Globalization.CultureInfo.InvariantCulture)])) return;
         foreach (var (key, _, _, command, _) in Tables.Tamper)

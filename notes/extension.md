@@ -95,9 +95,13 @@ Phrases as "name: phrase" (`kc9kCompileLists` sets the phrase `name`).
 `page-hits`; the background keeps it (`cleanFound`: known kind, 20 short
 strings) in `lastHit`. `why` answers by `rules.page_shows[block]`
 (`enforce.pageShows`: notifications `page` level, capped at `blocked` by
-the block's `see_why` column, at `why` by a block, settings or Blocks
-access password) and `rules.available[block]` (window end, `windowEnd`,
-not for timers; off with `page-available` in notifications Off). `kc9k
+the block's `see_why` column, at `why` by the block's view password or
+password lock, the settings password or any access password,
+`enforce.AccessAreas`) and `rules.available[block]` (window end,
+`windowEnd`, not for timers; off with `page-available` in notifications
+Off; shown as HH:MM). Words: *Blocked*, *See why*, *Show what was found*;
+kinds *Blacklist*, *Term*, *Phrase*, *Ad network*, *Local file*. The
+website's picture shows this page. `kc9k
 block why B on|off` is kept in a draft (`draftQueued` "See why").
 Browser test: `ci/extras_test.py` (ids `block`, `kind`, `found`).
 

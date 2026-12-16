@@ -35,6 +35,9 @@ type Consequence struct {
 	Kind    string // a db.Consequence* name
 	Minutes int
 	Param   string // mode: the mode; custom: what it opens or runs (db.CustomParam)
+	// Found is what set it off (a page's address, apps), for its
+	// notification at the level that says so (NoticeOptions.Action).
+	Found string
 }
 
 func (c Consequence) String() string {
@@ -109,7 +112,9 @@ func Run(d *db.DB, c Consequence, why string) error {
 	}
 	log.Printf("consequence: %s (%s)", c, why)
 	if why != "" && c.Kind != db.ConsequenceCustom {
-		notifyDesktop("Killer Chicken 9000: "+c.String(), why)
+		if title, body, ok := actionNotice(LoadNoticeOptions(d), c.Kind, false, "Killer Chicken 9000: "+c.String(), why, c.Found, ""); ok {
+			notifyDesktop(title, body)
+		}
 	}
 	switch c.Kind {
 	case db.ConsequenceWarning, db.ConsequenceCloseTab:

@@ -176,6 +176,15 @@ check(state()["notifications"].get("page") == "blocked", "blocked page level sav
 win.page_available.set_active(False); settle()
 check("page-available" in (state()["notifications"].get("off") or []), "available turned off")
 check(win.page_show.get_active_id() == "blocked" and not win.page_available.get_active(), "blocked page shown as saved")
+# Owner 2026-12-16: what an action's notification says, and which actions notify.
+check(win.action_show.get_active_id() == "why" and all(c.get_active() for c in win.action_checks.values()),
+      "action notifications: why, every action, by default")
+win.action_show.set_active_id("found"); settle()
+check(state()["notifications"].get("action") == "found", "action level saved")
+win.action_checks["close-browser"].set_active(False); settle()
+check("action-close-browser" in (state()["notifications"].get("off") or []), "an action's notifications turned off")
+check(win.action_show.get_active_id() == "found" and not win.action_checks["close-browser"].get_active()
+      and win.action_checks["logout"].get_active(), "action notifications shown as saved")
 
 # §3.8 strict mode's exempt folders from Device protection.
 exempt = tempfile.mkdtemp(prefix="kc9k-exempt-")

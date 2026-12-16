@@ -62,6 +62,7 @@ k browser safesearch-google on
 k browser safesearch-youtube on
 k notifications window-start on
 k notifications advance 2,5
+k notifications action found
 k tamper clock on
 k bypass set --count 5 --within 10m --then warning
 

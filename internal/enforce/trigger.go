@@ -7,6 +7,7 @@ package enforce
 
 import (
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -55,7 +56,7 @@ func triggerConsequences(actions []db.TriggerAction) []Consequence {
 
 // fireTrigger carries out a group's consequences, at most once per
 // triggerEvery for one block and group. It reports whether it fired.
-func fireTrigger(d *db.DB, block, group string, actions []db.TriggerAction, why string, now time.Time) bool {
+func fireTrigger(d *db.DB, block, group string, actions []db.TriggerAction, why, found string, now time.Time) bool {
 	consequences := triggerConsequences(actions)
 	if len(consequences) == 0 {
 		return false
@@ -69,6 +70,7 @@ func fireTrigger(d *db.DB, block, group string, actions []db.TriggerAction, why 
 	triggerFired.at[key] = now
 	triggerFired.Unlock()
 	for _, c := range consequences {
+		c.Found = found
 		runAnnounced(d, c, why)
 	}
 	return true
@@ -84,12 +86,12 @@ func appsTrigger(d *db.DB, b db.ActiveBlockDetail, now time.Time) {
 	why := "An app of block '" + b.BlockName + "' was running."
 	if hasTriggerAction(actions, db.TriggerClose) {
 		if killAppsFor(d, b.Apps, blockUIDs(b), db.EventApp, b.BlockName) > 0 {
-			fireTrigger(d, b.BlockName, db.TriggerApps, actions, why, now)
+			fireTrigger(d, b.BlockName, db.TriggerApps, actions, why, "Apps: "+strings.Join(b.Apps, ", "), now)
 		}
 		return
 	}
-	if len(triggerConsequences(actions)) > 0 && len(runningApps(b.Apps)) > 0 {
-		if fireTrigger(d, b.BlockName, db.TriggerApps, actions, why, now) {
+	if running := runningApps(b.Apps); len(triggerConsequences(actions)) > 0 && len(running) > 0 {
+		if fireTrigger(d, b.BlockName, db.TriggerApps, actions, why, "Apps: "+strings.Join(running, ", "), now) {
 			logEvent(d, db.EventApp, b.BlockName, "")
 		}
 	}

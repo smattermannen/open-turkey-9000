@@ -63,8 +63,11 @@ func runAnnounced(d *db.DB, c Consequence, why string) {
 		delay = warnDelay
 		what := map[string]string{db.ConsequenceLogout: "You will be logged out",
 			db.ConsequenceShutdown: "The computer will shut down", db.ConsequenceLockScreen: "The screen will lock"}[c.Kind]
-		notifyDesktop(fmt.Sprintf("Killer Chicken 9000: %s in %d seconds", strings.ToLower(what[:1])+what[1:], int(warnDelay/time.Second)),
-			why+" "+what+". Save your work.")
+		// R-WARN-1: always announced; the notifications settings say how much.
+		title, body, _ := actionNotice(LoadNoticeOptions(d), c.Kind, true,
+			fmt.Sprintf("Killer Chicken 9000: %s in %d seconds", strings.ToLower(what[:1])+what[1:], int(warnDelay/time.Second)),
+			why+" "+what+".", c.Found, "Save your work.")
+		notifyDesktop(title, body)
 		defer func() {
 			time.AfterFunc(delay, func() {
 				announced.Lock()
@@ -238,7 +241,7 @@ func hitHandler(d *db.DB) http.HandlerFunc {
 		for _, a := range device {
 			c := Consequence{Kind: map[string]string{db.ActionLogout: db.ConsequenceLogout,
 				db.ActionShutdown: db.ConsequenceShutdown, db.ActionMonk: db.ConsequenceMonk,
-				db.ActionMode: db.ConsequenceMode}[a.Name], Minutes: a.Minutes, Param: a.Param}
+				db.ActionMode: db.ConsequenceMode}[a.Name], Minutes: a.Minutes, Param: a.Param, Found: "Page: " + hit.URL}
 			why := "A page matched the list '" + list.Name + "' of block '" + block + "'."
 			runAnnounced(d, c, why)
 		}

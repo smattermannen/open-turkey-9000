@@ -61,7 +61,8 @@ func checkScopes(d *db.DB, now time.Time, scopes []string) (closeTab bool) {
 	// R-WARN-2: every new event is announced, once even when several
 	// ladders count it; a step that fired has said more already.
 	if !fired && len(warnings) > 0 {
-		notifyDesktop("Event triggered, be careful", strings.Join(warnings, "\n"))
+		title, body, _ := actionNotice(LoadNoticeOptions(d), "", true, "Event triggered, be careful", strings.Join(warnings, "\n"), "", "")
+		notifyDesktop(title, body)
 	}
 	return closeTab
 }
@@ -183,7 +184,8 @@ func checkNepsis(d *db.DB, now time.Time, scope string, n db.Nepsis) (r judgemen
 		who, count, fmtMinutes(step.Minutes), fired+1, len(n.Steps), describeActions(step))
 	log.Printf("nepsis: %s", why)
 	d.PartnerAlert("Bypass prevention: step "+fmt.Sprint(fired+1)+" fired", why) // §4.15
-	notifyDesktop("Killer Chicken 9000: bypass prevention", why)
+	title, body, _ := actionNotice(LoadNoticeOptions(d), "", true, "Killer Chicken 9000: bypass prevention", why, "", "")
+	notifyDesktop(title, body)
 	for _, a := range step.Actions {
 		if a.Kind == db.ConsequenceCloseTab {
 			r.closeTab = true

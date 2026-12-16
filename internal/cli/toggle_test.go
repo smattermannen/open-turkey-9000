@@ -78,6 +78,26 @@ func TestBlockedPageSettings(t *testing.T) {
 		t.Error("available not back on")
 	}
 
+	// Owner 2026-12-16: how much an action's notification says, and which.
+	mustRun(t, "notifications", "action", "found")
+	mustRun(t, "notifications", "action-close-browser", "off")
+	o = enforce.LoadNoticeOptions(d)
+	if o.ActionShow() != enforce.ActionFound || o.On("action-close-browser") || !o.On("action-logout") {
+		t.Errorf("action options = %+v", o)
+	}
+	if err := runCLI(t, "notifications", "action", "everything"); err == nil {
+		t.Error("an unknown action level accepted")
+	}
+	if err := runCLI(t, "notifications", "action-custom", "off"); err == nil {
+		t.Error("an action kind without a notification accepted")
+	}
+	if out := capture(t, "notifications"); !strings.Contains(out, "action        found\n") || !strings.Contains(out, "action-close-browser off\n") {
+		t.Errorf("listing:\n%s", out)
+	}
+	if state := capture(t, "gui-state"); !strings.Contains(state, `"action":"found"`) {
+		t.Error("gui-state lacks the action level")
+	}
+
 	mustRun(t, "block", "create", "w")
 	if on, _ := d.SeeWhy("w"); !on {
 		t.Error("see why is off for a new block")

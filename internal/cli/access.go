@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/smattermannen/kc9k/internal/db"
+	"github.com/smattermannen/kc9k/internal/enforce"
 	"github.com/spf13/cobra"
 )
 
@@ -40,7 +41,7 @@ const (
 	areaSettings  = "settings"
 )
 
-var accessAreas = []string{areaApp, areaDashboard, areaBlocks, areaDevice, areaStats, areaSettings}
+var accessAreas = enforce.AccessAreas // app, dashboard, blocks, device, stats, settings
 
 // settingAccessPrefix + area holds that area's salted hash. Areas given one
 // password in one command share the same hash, so it is checked once.

@@ -58,36 +58,17 @@ public static class Tables
     /// <summary>Tamper protection settings (§4.10): key, title, help, command.</summary>
     public static readonly (string Key, string Title, string Help, string[] Command, string StateField)[] Tamper =
     [
-        ("clock", "Clock: ignore time and date changes",
-            "While a timer lock runs, changing the date or time doesn't move it, and time the computer is off isn't counted.",
-            ["tamper", "clock"], "tamper_clock"),
-        ("task-managers", "Block task managers while locked",
-            "While a block or setting is locked, Task Manager, Process Explorer and other task managers are closed.",
-            ["tamper", "task-managers"], "tamper_task_managers"),
-        ("private", "Close private windows and Tor",
-            "Private windows are turned off in every browser (open ones close when it restarts) and Tor Browser is closed.",
-            ["tamper", "private"], "tamper_private"),
-        ("guest", "Close guest profiles",
-            "Guest browsing is turned off in every Chrome-like browser, Edge included, and Windows' Guest account stays off.",
-            ["tamper", "guest"], "tamper_guest"),
-        ("extension-stop", "Close browsers if the extension stops",
-            "A browser whose Killer Chicken extension stops checking in is closed while a block needs it. Off, only while something is locked.",
-            ["tamper", "extension-stop"], "tamper_extension_stop"),
-        ("installer", "Block the installer",
-            "While anything is locked, reinstalling Killer Chicken 9000 or installing an older version is refused. Removing it always is.",
-            ["tamper", "installer"], "tamper_installer"),
-        ("inactive-tabs", "Block inactive tabs",
-            "Tabs in the background are blocked at once. Off, a background tab is blocked when you switch to it.",
-            ["tamper", "inactive-tabs"], "tamper_inactive_tabs"),
-        ("embedded", "Block embedded content",
-            "A blocked site shown inside another page (a video, a frame) gets the block page. Off, the extension leaves embedded pages alone; whole blocked domains stay blocked.",
-            ["tamper", "embedded"], "tamper_embedded"),
-        ("file-urls", "Allow file:// blocking",
-            "Blacklist entries such as file:///C:/Games/* block local files in the browsers. Each block's own file:// exceptions (file://* by default) still spare them.",
-            ["tamper", "file-urls"], "tamper_file_urls"),
-        ("unsupported-browsers", "Block unsupported browsers",
-            "Only supported browsers running the Killer Chicken extension stay open, even when no block is on. Every other browser is closed at once; a supported browser without the extension a minute after it starts. Needs a supported browser installed.",
-            ["tamper", "unsupported-browsers"], "unsupported_browsers"),
+        // Labels only (owner 2026-12-16): no help texts.
+        ("clock", "Clock: ignore time and date changes", "", ["tamper", "clock"], "tamper_clock"),
+        ("task-managers", "Block task managers while locked", "", ["tamper", "task-managers"], "tamper_task_managers"),
+        ("private", "Close private windows and Tor", "", ["tamper", "private"], "tamper_private"),
+        ("guest", "Close guest profiles", "", ["tamper", "guest"], "tamper_guest"),
+        ("extension-stop", "Close browsers if the extension stops", "", ["tamper", "extension-stop"], "tamper_extension_stop"),
+        ("installer", "Block the installer", "", ["tamper", "installer"], "tamper_installer"),
+        ("inactive-tabs", "Block inactive tabs", "", ["tamper", "inactive-tabs"], "tamper_inactive_tabs"),
+        ("embedded", "Block embedded content", "", ["tamper", "embedded"], "tamper_embedded"),
+        ("file-urls", "Allow file:// blocking", "", ["tamper", "file-urls"], "tamper_file_urls"),
+        ("unsupported-browsers", "Block unsupported browsers", "", ["tamper", "unsupported-browsers"], "unsupported_browsers"),
     ];
 
     public static bool TamperValue(GuiState s, string key) => key switch
@@ -154,7 +135,20 @@ public static class Tables
     /// <summary>What a blocked page shows in its corner (kc9k notifications page, §4.10 Blocked page), least to most.</summary>
     public static readonly (string Key, string Title)[] PageShows =
     [
-        ("nothing", "Nothing"), ("blocked", "Blocked"), ("why", "Blocked, see why"), ("found", "Blocked, see why and what was found"),
+        ("nothing", "Nothing"), ("blocked", "Blocked"), ("why", "Blocked, See why"), ("found", "Blocked, See why and what was found"),
+    ];
+
+    /// <summary>How much an action's notification says (kc9k notifications action), owner 2026-12-16.</summary>
+    public static readonly (string Key, string Title)[] ActionShows =
+    [
+        ("nothing", "Nothing"), ("title", "What is done"), ("why", "What is done and why"), ("found", "What is done, why and what was found"),
+    ];
+
+    /// <summary>The actions that can notify nothing (kc9k notifications action-KIND).</summary>
+    public static readonly (string Key, string Title)[] ActionNoticeKinds =
+    [
+        ("warning", "Warning"), ("close-browser", "Close browser"), ("lock-screen", "Lock screen"), ("logout", "Log out"),
+        ("shutdown", "Shut down"), ("monk", "Monk mode"), ("mode", "Mode"),
     ];
 
     public static readonly (string Key, string Title)[] Themes = [("system", "Same as Windows"), ("light", "Light"), ("dark", "Dark")];

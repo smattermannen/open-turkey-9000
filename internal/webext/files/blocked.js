@@ -22,7 +22,7 @@ if (/^[0-9a-f]{64}\.(png|jpg|gif|webp)$/.test(image)) {
 }
 
 const KINDS = {
-  website: "Website entry",
+  website: "Blacklist",
   term: "Term",
   phrase: "Phrase",
   ad: "Ad network",
@@ -37,7 +37,8 @@ const REASONS = {
 
 function at(seconds) {
   const when = new Date(seconds * 1000);
-  const time = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const pad = (n) => String(n).padStart(2, "0");
+  const time = pad(when.getHours()) + ":" + pad(when.getMinutes()); // HH:MM (owner 2026-12-16)
   return when.toDateString() === new Date().toDateString() ? time : when.toLocaleDateString() + " " + time;
 }
 

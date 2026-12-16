@@ -128,7 +128,15 @@ items §3.1.
   (`browser unlock safesearch`, `TestSafeSearchUnlocksAsOne`) and one
   Android switch named *SafeSearch*; no porn or similar words left in UI,
   presets, data or tests (the old phrase example was already gone; ad
-  network domains kept as they are). M
+  network domains kept as they are). Part B: blocked page (built in A20)
+  now says *See why* / *Show what was found* / *Blacklist*, HH:MM, and
+  any password (the block's lock, any access password) keeps back what
+  was found (`TestRulesSoonTestAndDetails`); the website's picture shows the
+  new page. Notifications when an action runs: level and per-action
+  switches (`notifications action`, `TestActionNotificationLevels`, GTK
+  smoke, Windows Core fixture; Windows UI not run). Explanatory text
+  gone in the touched Settings parts (tamper protection help lines,
+  *(longer weakens)*, the `2,5` hint); labels stay. M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

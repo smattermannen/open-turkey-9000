@@ -35,3 +35,15 @@ timer lock end, Pomodoro, allowance, app closed) and advance minutes
 (default 5, each once); windows only of blocks that are on; scheduled
 freeze always (5 and 1 min). `page` and `page-available` choose the block
 page's corner (`notes/extension.md`).
+
+When an action runs (owner 2026-12-16): `notifications action
+nothing|title|why|found` (`NoticeOptions.Action`, default why) and
+`action-<kind> on|off` (`ActionNoticeKinds`: warning, close-browser,
+lock-screen, logout, shutdown, monk, mode; in `Off`). `actionNotice` builds
+title and body for `Run`, `runAnnounced` (R-WARN-1, mandatory: at least the
+title and "Save your work."), bypass prevention (R-WARN-2, mandatory) and
+the app-closed notice. found = `Consequence.Found` (page address, apps,
+window title). GUIs: *When an action runs* list and a box per kind in
+Notifications (`ACTION_SHOWS`, `Tables.ActionShows`);
+`TestActionNotificationLevels`, `ci/gui_settings_smoke.py`. Android has
+no actions yet.

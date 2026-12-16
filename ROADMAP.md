@@ -125,7 +125,9 @@ items §3.1.
   again, `TestMigrateRetiredAdGroups`), none ticked by default; one
   SafeSearch: GUIs already had one switch; now one unlock
   (`browser unlock safesearch`, `TestSafeSearchUnlocksAsOne`) and one
-  Android switch named *SafeSearch*. M
+  Android switch named *SafeSearch*; no porn or similar words left in UI,
+  presets, data or tests (the old phrase example was already gone; ad
+  network domains kept as they are). M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

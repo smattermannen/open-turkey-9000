@@ -350,7 +350,7 @@ func TestJoinSplitLists(t *testing.T) {
 	// The column an older version had, with its values.
 	exec("ALTER TABLE web_lists ADD COLUMN type TEXT NOT NULL DEFAULT ''")
 	exec("ALTER TABLE clusters ADD COLUMN type TEXT NOT NULL DEFAULT ''")
-	entries := []string{"reddit.com", "*hentai*", "dice"}
+	entries := []string{"reddit.com", "*poker*", "dice"}
 	pair := func(block, name string, kind string, termEntries []string, termsWhere Where) (int, int) {
 		t.Helper()
 		if _, err := d.GetBlock(block); err != nil {
@@ -387,7 +387,7 @@ func TestJoinSplitLists(t *testing.T) {
 		return url, terms
 	}
 	// Joined: same entries in another case and order.
-	same := []string{"DICE", "reddit.com", "*Hentai*"}
+	same := []string{"DICE", "reddit.com", "*Poker*"}
 	joinedID, _ := pair("join", "Mine", ListBlacklist, same, Where{Title: true, Text: true})
 	exceptID, _ := pair("join", "Spare", ListExceptions, same, Where{Text: true})
 	// Kept apart: other entries, another threshold, test mode, a queued edit,

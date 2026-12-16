@@ -445,7 +445,7 @@ const keywordCases = [
   ["spam", "spamish", false],
   ["free money", "get free   money now", true],
   ["free money", "freemoney", false],
-  ["hentai", "ヘンタイ hentai!", true],
+  ["anime", "アニメ anime!", true],
   ["café", "the cafés", false],
   ["café", "le café ouvert", true],
   // Word combinations: a word of one group right next to one of the other.

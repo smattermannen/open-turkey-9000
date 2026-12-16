@@ -102,11 +102,13 @@ items §3.1.
   `TestPolicySetsFollowThePolicy` judge by the fastest of 5 rounds, same
   bound. Fixed 2026-12-11: `TestWinProcKillTree` looked for cmd.exe's
   ping after a fixed second (a busy runner was slower, main's run after
-  W61); it waits for the child up to 10 s. Left, Windows: seen (Windows run 215,
+  W61); it waits for the child up to 10 s. Fixed 2026-12-16:
+  `TestListLogoutAnnounced`'s logout came after its fixed 500 ms (a DB write
+  on a loaded runner, main's `Test` on A21); it waits up to 5 s. Left, Windows: seen (Windows run 215,
   no Windows change): `ci/windows_desktop_test.ps1`'s "the challenge typed
   in the window unlocks the block" got 50 % accuracy (a posted key lost),
   so `ci-lock` stayed locked and "uninstall" failed after it; passed in
-  runs 211 and 213. Not fixed. Done when: each passes 10 runs in a row
+  runs 211 and 213; seen again 2026-12-14 and 2026-12-16. Not fixed. Done when: each passes 10 runs in a row
   (`Test` dispatched by hand on the fix).
 
 ### 0.1 Code contradicting `SPEC.md`

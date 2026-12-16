@@ -529,8 +529,15 @@ func TestListLogoutAnnounced(t *testing.T) {
 	if got := joinDid(did); got != "notify" {
 		t.Fatalf("before the delay: %q; want one announcement", got)
 	}
-	time.Sleep(500 * time.Millisecond)
-	if got := joinDid(did); got != "notify notify logout" {
+	// The logout runs on the timer's goroutine after a DB write: a loaded
+	// runner can take longer than the delay (ROADMAP A17), so wait for it.
+	got := ""
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if got = joinDid(did); got == "notify notify logout" {
+			break
+		}
+	}
+	if got != "notify notify logout" {
 		t.Errorf("after the delay: %q", got)
 	}
 }

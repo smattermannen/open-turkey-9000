@@ -70,7 +70,7 @@ public abstract partial class ActionCard : UserControl
             Body.Children.Add(expander);
         }
 
-        TestCheck = new CheckBox { Content = "Test mode: show what it finds in pages instead of acting" }.Named("Test mode", id + "_Test");
+        TestCheck = new CheckBox { Content = "Test mode" }.Named("Test mode", id + "_Test");
         TestCheck.Tip("Turning it on weakens the block.");
         TestCheck.Click += (_, _) => { if (!Filling) _ = Window.Controller.Run(Command("test", TestCheck.IsChecked == true ? "on" : "off")); };
         if (!exceptions)
@@ -377,14 +377,18 @@ public sealed partial class PhraseSetCard : ActionCard
     PhraseSet data;
     readonly EditableList entries;
     readonly PhraseEditor editor;
-    readonly TextBlock editorTitle = Ui.Strong("New phrase");
-    readonly Button save, cancel, deleteButton;
+    readonly StackPanel editorBox;
+    readonly Button addButton, deleteButton;
     readonly Grid numbers = new() { ColumnSpacing = 8, RowSpacing = 4 };
     readonly StackPanel thresholds;
     readonly Dictionary<string, NumberBox> spins = [];
+    /// <summary>The stored phrase in the editor; or newName, the place of a new one.</summary>
     Phrase? editing;
+    string? newName;
+    /// <summary>New phrases waiting for Save edits, by place (their first name).</summary>
+    readonly Dictionary<string, Phrase> pendingNew = [];
     string? savedAs;
-    bool saving;
+    const string NotSaved = " (not saved)";
 
     protected override string ItemName => data.Name;
     protected override List<ListAction> Actions => data.Actions;
@@ -401,23 +405,24 @@ public sealed partial class PhraseSetCard : ActionCard
         numbers.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         thresholds = Ui.Column(6, numbers);
         Body.Children.Add(thresholds);
-        entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => Window.Controller.Run(CliArgs.Typed(Command("remove"), Named(value)?.Text ?? value)),
+        entries = new EditableList("", "", _ => Task.CompletedTask, (value, _) => RemoveRow(value),
             () => ImportInto(),
             () => Files.Export(Window, ["phrase-set", "export", Block(), data.Name], data.Name),
             searchBox: true, hidden: true, split: EditableList.Whole, entryBox: false, multi: true,
             sizeKey: "phrase set", id: Id + "_Phrases", showTitle: false);
         entries.Activated += text => _ = EditPhrase(text);
         Body.Children.Add(entries);
-        Body.Children.Add(editorTitle);
+        // Owner 2026-12-16: a phrase is made only with Add phrase, which opens
+        // the editor on a new phrase named Phrase N; like every edit in a block
+        // it is stored by Save edits.
+        addButton = Ui.Button("Add phrase", () => _ = AddPhrase(), Id + "_AddPhrase");
+        Body.Children.Add(addButton);
         editor = new PhraseEditor(Id);
         editor.Changed += EditorChanged;
-        Body.Children.Add(editor);
-        save = Ui.Button("Add phrase", () => _ = Commit(), Id + "_Save", accent: true);
-        cancel = Ui.Button("New phrase", () => _ = EditPhrase(null), Id + "_Cancel");
         deleteButton = Ui.Button("Delete phrase", () => _ = RemoveLoaded(), Id + "_DeletePhrase");
-        Body.Children.Add(Ui.Row(6, save, cancel, deleteButton));
+        editorBox = Ui.Column(8, editor, Ui.Row(6, deleteButton));
+        Body.Children.Add(editorBox);
         Update(set);
-        editor.Load(null);
         ShowMode();
     }
 
@@ -436,19 +441,18 @@ public sealed partial class PhraseSetCard : ActionCard
             TitleNote.Text = $"phrase set · {Words.Plural(data.Phrases.Count, "phrase")}";
             FillCommon(data.Where, data.Test);
             FillNumbers();
-            // Owner 2026-12-15: the set lists its phrases by name.
-            entries.SetItems(data.Phrases.Select(PhraseText.Shown), Block());
-            // A saved change replaced the phrase being edited: keep editing
-            // the new one, never fall back to adding a copy.
-            saving = false;
-            if (editing is null && savedAs is not null)
+            // Owner 2026-12-15: the set lists its phrases by name; new ones not
+            // saved yet follow, marked (gone once saved or discarded).
+            var gone = pendingNew.Keys.Where(k => !Edits.IsPending(NewKey(k))).ToList();
+            foreach (var place in gone) pendingNew.Remove(place);
+            ListPhrases();
+            // A new phrase saved: keep editing it, never a copy; discarded: the editor closes.
+            if (editing is null && newName is not null && gone.Contains(newName))
             {
-                var added = data.Phrases.FirstOrDefault(p => PhraseText.Key(p.Text) == savedAs);
-                if (added is not null)
-                {
-                    editing = added;
-                    ShowMode();
-                }
+                editing = savedAs is null ? null : data.Phrases.FirstOrDefault(p => PhraseText.Key(p.Text) == savedAs);
+                newName = null;
+                if (editing is not null) editor.Load(editing);
+                ShowMode();
             }
             else if (editing is not null)
             {
@@ -504,77 +508,138 @@ public sealed partial class PhraseSetCard : ActionCard
             .Select(s => Command("threshold", s.Key, ((int)s.Value.Value).ToString(CultureInfo.InvariantCulture)))];
     }
 
-    /// <summary>Whether the editor holds work that isn't saved.</summary>
-    bool Unsaved() => editing is null && editor.WordSets().Any(s => s.Terms.Count > 0);
+    string NewKey(string place) => $"newphrase:{Id}:{place}";
+
+    void ListPhrases() =>
+        entries.SetItems(data.Phrases.Select(PhraseText.Shown).Concat(pendingNew.Select(p => (p.Value.Name.Length > 0 ? p.Value.Name : p.Key) + NotSaved)), Block());
+
+    /// <summary>Whether the editor holds a new phrase typed only in part (one that
+    /// reads as a phrase waits for Save edits, as every change).</summary>
+    bool Unsaved() => editing is null && newName is not null && !pendingNew.ContainsKey(newName) && editor.WordSets().Any(s => s.Terms.Count > 0);
 
     /// <summary>The phrase a row of the list stands for (its name, or its text).</summary>
     Phrase? Named(string? value) => data.Phrases.FirstOrDefault(p => PhraseText.Shown(p) == value);
 
-    /// <summary>Loads a phrase into the editor to change it, or empties it for
-    /// a new one (null). Unsaved work is dropped only after asking.</summary>
-    async Task EditPhrase(string? text, bool ask = true)
+    /// <summary>The place of the unsaved new phrase a row stands for, or null.</summary>
+    string? PendingNamed(string? value)
     {
-        var old = text is null ? null : Named(text) ?? data.Phrases.FirstOrDefault(p => p.Text == text);
-        if (text is not null && old is null) return;
-        if (ask && Unsaved() && !await Window.Controller.Dialogs.Confirm("Drop the unsaved phrase?",
-                "The phrase in the editor has changes that aren't saved. They will be lost.", "Drop changes", destructive: true))
-            return;
-        editing = old;
-        savedAs = null;
-        ShowMode();
-        editor.Load(old, PhraseText.NextName(data.Phrases));
+        if (value is null || !value.EndsWith(NotSaved, StringComparison.Ordinal)) return null;
+        var shown = value[..^NotSaved.Length];
+        return pendingNew.FirstOrDefault(p => (p.Value.Name.Length > 0 ? p.Value.Name : p.Key) == shown).Key;
     }
 
-    void ShowMode()
+    /// <summary>Forgets an unsaved new phrase (no command: it was never run).</summary>
+    void DropNew(string place)
     {
-        editorTitle.Text = editing is not null ? "Change phrase" : "New phrase";
-        deleteButton.Visibility = cancel.Visibility = editing is not null ? Visibility.Visible : Visibility.Collapsed;
+        pendingNew.Remove(place);
+        Edits.FormEdit(NewKey(place), null);
+        if (newName == place) newName = null;
+        ShowMode();
+        ListPhrases();
     }
+
+    Task RemoveRow(string value)
+    {
+        if (PendingNamed(value) is { } place)
+        {
+            DropNew(place);
+            return Task.CompletedTask;
+        }
+        return Window.Controller.Run(CliArgs.Typed(Command("remove"), Named(value)?.Text ?? value));
+    }
+
+    async Task<bool> AskDrop() => !Unsaved() || await Window.Controller.Dialogs.Confirm("Drop the unsaved phrase?",
+        "The phrase in the editor isn't complete. It will be lost.", "Drop changes", destructive: true);
+
+    /// <summary>Add phrase: the editor on a new phrase, named with the first
+    /// Phrase N no phrase has, saved ones or new ones.</summary>
+    async Task AddPhrase()
+    {
+        if (!await AskDrop()) return;
+        editing = null;
+        savedAs = null;
+        newName = PhraseText.NextName(data.Phrases.Concat(pendingNew.Keys.Select(k => new Phrase { Name = k })).Concat(pendingNew.Values));
+        editor.Load(null, newName);
+        ShowMode();
+    }
+
+    /// <summary>Imported terms become a term set of the phrase in the editor (a new one when none is open).</summary>
+    async Task ImportTerms(IReadOnlyList<string> terms)
+    {
+        if (editing is null && newName is null) await AddPhrase();
+        editor.AddImported(terms);
+    }
+
+    /// <summary>Opens a phrase (a row of the list: its name, or its text) in the
+    /// editor; null closes it. A new phrase typed only in part is dropped only after asking.</summary>
+    async Task EditPhrase(string? text, bool ask = true)
+    {
+        var place = PendingNamed(text);
+        Phrase? old = null;
+        if (text is not null && place is null)
+        {
+            old = Named(text) ?? data.Phrases.FirstOrDefault(p => p.Text == text);
+            if (old is null) return;
+        }
+        if (ask && !await AskDrop()) return;
+        editing = old;
+        savedAs = null;
+        newName = place;
+        ShowMode();
+        if (place is not null) editor.Load(pendingNew[place]);
+        else if (old is not null) editor.Load(old);
+    }
+
+    void ShowMode() => editorBox.Visibility = Ui.Shown(editing is not null || newName is not null);
 
     void EditorChanged(string text)
     {
         var plain = editor.Plain;
-        var same = editing is not null && PhraseText.Key(text) == PhraseText.Key(PhraseText.Named(editing));
-        var known = editing is null && data.Phrases.Any(p => PhraseText.Key(p.Text) == PhraseText.Key(plain));
-        // Owner 2026-12-15: a new phrase is added with Add phrase; a change
-        // to a loaded one waits for the block's Save edits.
-        save.Visibility = editing is null && text.Length > 0 && !known && !saving ? Visibility.Visible : Visibility.Collapsed;
-        if (editing is null || Filling) return;
+        if (editing is null)
+        {
+            // Owner 2026-12-16: a new phrase waits for the block's Save edits too.
+            if (newName is null || Filling) return;
+            var key = NewKey(newName);
+            var known = data.Phrases.Any(p => PhraseText.Key(p.Text) == PhraseText.Key(plain));
+            if (text.Length > 0 && !known)
+            {
+                pendingNew[newName] = editor.Snapshot();
+                Edits.FormEdit(key, () =>
+                {
+                    savedAs = PhraseText.Key(plain);
+                    return Task.FromResult<List<List<string>>?>([CliArgs.Typed(Command("add"), text)]);
+                });
+            }
+            else if (pendingNew.Remove(newName)) Edits.FormEdit(key, null);
+            ListPhrases();
+            return;
+        }
+        if (Filling) return;
+        var same = PhraseText.Key(text) == PhraseText.Key(PhraseText.Named(editing));
         var old = editing.Text;
-        var key = $"phrase:{Id}:{PhraseText.Key(old)}";
-        if (same || text.Length == 0) Edits.FormEdit(key, null);
+        var changeKey = $"phrase:{Id}:{PhraseText.Key(old)}";
+        if (same || text.Length == 0) Edits.FormEdit(changeKey, null);
         else
         {
             savedAs = PhraseText.Key(plain);
-            Edits.FormEdit(key, () => Task.FromResult<List<List<string>>?>([CliArgs.Typed(Command("change"), old, text)]));
+            Edits.FormEdit(changeKey, () => Task.FromResult<List<List<string>>?>([CliArgs.Typed(Command("change"), old, text)]));
         }
     }
 
-    /// <summary>Adds the editor's phrase, or changes the loaded one in one step
-    /// (`phrase-set change`, R-WEAK-5). Saving stays off until the new state is read.</summary>
-    async Task Commit()
-    {
-        var text = editor.Text;
-        var old = editing;
-        if (text.Length == 0 || saving || old is not null) return;
-        saving = true;
-        save.Visibility = Visibility.Collapsed;
-        savedAs = PhraseText.Key(editor.Plain);
-        var ok = await Window.Controller.Run(CliArgs.Typed(Command("add"), text));
-        // The command and its state read are done: Save works again even if
-        // the state showed nothing new (savedAs still follows the phrase).
-        saving = false;
-        if (!ok) savedAs = null;
-        EditorChanged(editor.Text);
-    }
-
+    /// <summary>Delete phrase: an unsaved new phrase is just dropped; a stored one
+    /// is removed after asking. Either way the editor closes.</summary>
     async Task RemoveLoaded()
     {
         var old = editing;
-        if (old is null || !await Window.Controller.Dialogs.Confirm("Delete this phrase?", PhraseText.Named(old), "Delete", destructive: true))
+        if (old is null)
+        {
+            if (newName is not null) DropNew(newName);
+            return;
+        }
+        if (!await Window.Controller.Dialogs.Confirm("Delete this phrase?", PhraseText.Shown(old), "Delete", destructive: true))
             return;
         if (await Window.Controller.Run(CliArgs.Typed(Command("remove"), old.Text)))
-            if (editing == old || (editing is null && PhraseText.Key(editor.Plain) == PhraseText.Key(old.Text)))
+            if (editing == old || editing is null)
                 await EditPhrase(null, ask: false);
     }
 
@@ -591,8 +656,8 @@ public sealed partial class PhraseSetCard : ActionCard
         {
             var terms = await Files.PickTerms(Window);
             if (terms.Count == 0) return;
-            editor.AddImported(terms);
-            await c.Dialogs.Message($"{terms.Count} rendered terms are now a term set in the phrase editor of '{data.Name}'. Fill the other term set and click Add phrase.", "Imported");
+            await ImportTerms(terms);
+            await c.Dialogs.Message($"{terms.Count} rendered terms are now a term set in the phrase editor of '{data.Name}'. Fill the other term set and click Save edits.", "Imported");
             return;
         }
         if (answer != "file") return;
@@ -603,9 +668,9 @@ public sealed partial class PhraseSetCard : ActionCard
         if (found.Phrases.Count > 0) await Files.RunSteps(Window, [["phrase-set", "import", block, data.Name, path]]);
         else if (found.Terms.Count > 0)
         {
-            editor.AddImported(PhraseText.WordSetTerms(found.Terms));
+            await ImportTerms(PhraseText.WordSetTerms(found.Terms));
             var note = found.Sites.Count > 0 ? $" ({found.Sites.Count} sites in the file were left out)" : "";
-            await c.Dialogs.Message($"{found.Terms.Count} rendered terms are now a term set in the phrase editor of '{data.Name}'{note}. Fill the other term set and click Add phrase.", "Imported");
+            await c.Dialogs.Message($"{found.Terms.Count} rendered terms are now a term set in the phrase editor of '{data.Name}'{note}. Fill the other term set and click Save edits.", "Imported");
         }
         else if (found.Sites.Count > 0)
         {
@@ -643,9 +708,9 @@ public sealed partial class PhraseEditor : StackPanel
         addSet = Ui.Button("Add term set", () => AddRow([], true), id + "_AddSet", glyph: Glyphs.Add);
         Children.Add(addSet);
         length = new NumberBox { Minimum = 2, Maximum = MaxWordSets, Value = 2, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Width = 130 };
-        length.Named("Phrase length (terms a match needs)", id + "_Length");
+        length.Named("Phrase length", id + "_Length");
         length.ValueChanged += (_, _) => Change();
-        Children.Add(Ui.Row(8, Ui.Text("Phrase length (terms a match needs):"), length));
+        Children.Add(Ui.Row(8, Ui.Text("Phrase length"), length));
         preview.IsTextSelectionEnabled = true;
         Children.Add(preview);
     }
@@ -689,6 +754,17 @@ public sealed partial class PhraseEditor : StackPanel
         check.Click += (_, _) => Change();
         rows.Children.Add(row);
         Change();
+    }
+
+    /// <summary>The editor's phrase as Load takes it (an unsaved new phrase).</summary>
+    public Phrase Snapshot()
+    {
+        var names = SetNames();
+        return new Phrase
+        {
+            Name = name.Text, Length = Length,
+            Sets = [.. WordSets().Select((s, i) => new WordSet { Name = names[i], Terms = s.Terms, Necessary = s.Necessary })],
+        };
     }
 
     /// <summary>Fills the first empty term set with terms, or adds a new one.</summary>
@@ -763,7 +839,11 @@ public sealed partial class PhraseEditor : StackPanel
         if (length.Value > high) length.Value = high;
         addSet.Visibility = Ui.Shown(count < MaxWordSets);
         var text = Text;
-        preview.Text = text.Length > 0 ? $"Phrase: {Plain}" : WordSets().Count < 2 ? "A phrase needs at least two term sets." : "Every term set needs at least one term.";
+        // Only what keeps it from being a phrase, once something is typed
+        // (owner 2026-12-16: labels, no explaining texts).
+        var typed = WordSets().Any(s => s.Terms.Count > 0);
+        preview.Text = text.Length > 0 || !typed ? "" : WordSets().Count < 2 ? "A phrase needs at least two term sets." : "Every term set needs at least one term.";
+        preview.Visibility = Ui.Shown(preview.Text.Length > 0);
         Changed?.Invoke(text);
     }
 }

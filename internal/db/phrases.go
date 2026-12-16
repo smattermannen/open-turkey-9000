@@ -771,7 +771,8 @@ func (d *DB) AddPhraseSet(block string, s PhraseSet) error {
 		}
 	}
 	seen := map[string]bool{}
-	for _, p := range s.Phrases {
+	// A file from before names (2026-12-15) gives none: stored named.
+	for _, p := range namedPhrases(s.Phrases) {
 		p = p.Normalize()
 		if err := p.Check(); err != nil {
 			return fmt.Errorf("%s: %w", p, err)
@@ -843,4 +844,99 @@ func (d *DB) CopyPhraseSets(from, to string) error {
 		}
 	}
 	return nil
+}
+
+// phraseNamesSeen: the highest phrase row migratePhraseNames has read.
+const phraseNamesSeen = "migrated.phrase_names"
+
+// migratePhraseNames stores the names of phrases and term sets that were
+// stored without them (before 2026-12-15, or moved from combinations):
+// the names they are shown with now (namedPhrases, in row order), so a
+// name no longer shifts when an earlier phrase goes (owner 2026-12-16:
+// existing data migrated). Only rows added since it last ran are read.
+func migratePhraseNames(conn *sql.DB) error {
+	tx, err := conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var seen int64
+	_ = tx.QueryRow("SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?", phraseNamesSeen).Scan(&seen)
+	var sets []int
+	rows, err := tx.Query("SELECT DISTINCT set_id FROM phrases WHERE id > ?", seen)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		sets = append(sets, id)
+	}
+	rows.Close()
+	type row struct {
+		id     int64
+		phrase Phrase
+	}
+	for _, set := range sets {
+		var all []row
+		rows, err := tx.Query("SELECT id, spec FROM phrases WHERE set_id = ? ORDER BY id", set)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var r row
+			var raw string
+			if err := rows.Scan(&r.id, &raw); err != nil {
+				rows.Close()
+				return err
+			}
+			if json.Unmarshal([]byte(raw), &r.phrase) == nil {
+				all = append(all, r)
+			}
+		}
+		rows.Close()
+		// Named as a read names them: one phrase stored twice once.
+		var shown []Phrase
+		first := map[string]int{}
+		for _, r := range all {
+			if _, ok := first[r.phrase.Key()]; !ok {
+				first[r.phrase.Key()] = len(shown)
+				shown = append(shown, r.phrase)
+			}
+		}
+		named := namedPhrases(shown)
+		for _, r := range all {
+			want := named[first[r.phrase.Key()]]
+			p := r.phrase
+			changed := p.Name == ""
+			if changed {
+				p.Name = want.Name
+			}
+			p.Sets = append([]WordSet{}, p.Sets...)
+			for i := range p.Sets {
+				if p.Sets[i].Name == "" {
+					p.Sets[i].Name = fmt.Sprintf("Term set %d", i+1)
+					changed = true
+				}
+			}
+			if !changed {
+				continue
+			}
+			raw, err := json.Marshal(p)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec("UPDATE phrases SET spec = ? WHERE id = ?", string(raw), r.id); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.Exec(`INSERT INTO settings (key, value) SELECT ?, COALESCE(MAX(id), 0) FROM phrases
+		WHERE true ON CONFLICT(key) DO UPDATE SET value = excluded.value`, phraseNamesSeen); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

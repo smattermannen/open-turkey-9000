@@ -135,7 +135,7 @@ Order: Windows now (2026-11-21), then Android.
 | **Rendered term** | One **term** matched alone in title or text, or as words in the address. | Phrase |
 | **Phrase** | Terms from two or more **term sets** occurring together (formerly *word combination*). `[red, blue] [car, bike]` matches "a red car", not "red, car". A phrase and each term set have a name (default *Phrase N*, *Term set N*); a phrase set lists its phrases by name; names are labels (renaming never weakens). *(By claude, owner 2026-12-15)* | Rendered term |
 | **Term** | A word or several words (`long cat`). | |
-| **Term set** | Terms that may fill one place in a phrase; *necessary* or *optional* (formerly *term set*). | |
+| **Term set** | Terms that may fill one place in a phrase; *necessary* or *optional* (formerly *word set*). | |
 | **Phrase length** | Terms a match needs: from the number of necessary sets, but at least 2 (default), up to all sets. | |
 | **Bridge** | `big-` … `-gorilla`: up to 20 words of one sentence may be skipped between them. `-strong-` is a middle link. | Wildcard |
 
@@ -407,14 +407,21 @@ GUI and CLI offer the same functions. Users work in the GUI.
     threshold, hit count, rate, test mode. Block password.
   - A card's *Looks at* and every action sit behind one *Actions* button;
     a list or phrase set made in the GUI has no action ticked; saving a
-    block whose lists do nothing asks (*Go back* / *Save anyway*, *Don't
-    show again for* the block). *(By claude, owner 2026-12-15)*
+    block whose lists do nothing asks (*No action selected*: *Go back* /
+    *Save anyway*, and *Don't show again for* each such blacklist or phrase
+    set). *(By claude, owner 2026-12-15, 2026-12-16)*
   - Phrase sets: create (unnamed: *Phrase set N*), rename, delete, scope,
     actions, threshold, test mode. Phrase editor inside the set's card (not
     a pop-up): any number of term sets, each necessary/optional, phrase
-    length; double-click a phrase to load it; a new phrase is added with
-    *Add phrase*; a changed loaded phrase is saved with *Save edits* and
-    changes it (never adds a copy). *(By claude, owner 2026-12-15)*
+    length; the editor is hidden until a phrase is loaded (double-click) or
+    *Add phrase* opens a new one (named *Phrase N*), the only way to make a
+    phrase; a new phrase is listed "(not saved)" and, like a changed loaded
+    phrase, stored by *Save edits* (a change never adds a copy); *Delete
+    phrase* drops a new one. Names already stored without one get the name
+    they were shown with (DB and project files). *(By claude, owner
+    2026-12-15, 2026-12-16)*
+  - Editor screens show labels only: no explaining texts, hints or
+    explaining tooltips. *(By claude, owner 2026-12-16)*
   - Apps: program, folder, title entry; their actions. The block's own
     ladder.
   - Social media settings: a collapsible section after the blacklists,
@@ -765,6 +772,7 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-20: Lock stacking, no exceptions; re-lock optional, restores the whole configuration (§3.4, §4.6). Project presets optional, backup always (§3.13).
 - 2026-12-15 (recorded By claude): Allowance lifts locked blocks by itself (§3.6); hidden, not greyed, buttons and no explaining texts (R-GUI-3); one *Save edits* (§4.3); Breaks & allowance and Bypass prevention beside Automation (§4.3); Supported browsers without install, one SafeSearch (§4.10); FL Studio clip (§4.10); every lock shown at once in the lock dialog, no *More locks* (§4.6).
 - 2026-12-15 (recorded By claude), part 2: block page empty with *Blocked* / *see why* (§4.10); phrases and term sets named, "word set" → "term set" (§3); actions behind one button, none ticked in the GUI, a warning when saving without (§4.3); ad groups, none preloaded (§3); no porn or similar in examples.
+- 2026-12-16 (recorded By claude): everything in a block saved only by *Save edits*, *Add phrase* included; *Don't show again* per blacklist or phrase set; phrase names stored; labels only in the editors (§4.3).
 - 2026-11-20 (By Opus): Text lock challenge read by the command itself (§4.6).
 - 2026-11-21 (By Opus): Draft tabs (§4.3); `file://` blocking (§4.10); firmware lock (§4.10); tamper protection defaults (§4.10); setting locks stack (§4.6); freeze extension (§4.8); guided setup (§4.10); SafeSearch on other engines (§4.10).
 - 2026-11-21: Android app planned (§8); the built Nokia mode becomes an ordinary block (All apps; phone and SMS apps as app exceptions) automated by a Home place, monk mode for the network.

@@ -58,6 +58,10 @@ class PhraseSetCommandsTest {
         assertNull(c.setPhraseTest(mm, "x", "P", false).error)
         assertNull(c.renamePhraseSet(mm, "x", "P", "R").error)
         assertNull(c.setSocial(mm, "x", "reddit:no-home", true).error)
+        // Apply all only strengthens: every setting on, while locked too.
+        val all = c.setSocialAll(mm, "x")
+        assertNull(all.error)
+        assertEquals(Social.PRESETS.map { it.name }.toSet(), all.model.blocks.single().social.toSet())
     }
 
     /** Every weakening phrase set and social media command, refused and logged while locked. */

@@ -311,15 +311,23 @@ public class ParityRealTests
 
     /// <summary>Owner 2026-12-15: Add phrase shows only for a new phrase it can
     /// add. A hidden (collapsed) button isn't in the tree at all.</summary>
-    static bool CanAdd(GuiApp gui) => gui.ById("Phrases_Gossip_Save") is { IsEnabled: true };
+    /// <summary>Whether the phrase editor is shown (it is hidden until Add
+    /// phrase, or a phrase is loaded).</summary>
+    static bool EditorOpen(GuiApp gui) => gui.ById("Phrases_Gossip_Set1") is { IsOffscreen: false };
 
-    static bool Loaded(GuiApp gui) => gui.ById("Phrases_Gossip_DeletePhrase") is not null;
+    /// <summary>Whether the editor holds a stored phrase: one the set lists by the editor's name.</summary>
+    static bool Loaded(GuiApp gui) => EditorOpen(gui) && gui.ById("Phrases_Gossip_PhraseName") is { } name
+        && gui.Find("Phrases_Gossip_Phrases").FindFirstDescendant(c => c.ByName(name.AsTextBox().Text)) is not null;
 
-    /// <summary>Presses Add phrase once what was typed has been read.</summary>
-    static void SaveWhenReady(GuiApp gui)
+    /// <summary>Whether the set lists a new phrase waiting for Save edits.</summary>
+    static bool ListsUnsaved(GuiApp gui, string name) =>
+        gui.Find("Phrases_Gossip_Phrases").FindFirstDescendant(c => c.ByName(name + " (not saved)")) is not null;
+
+    /// <summary>Owner 2026-12-16: Add phrase is the one way to a new phrase.</summary>
+    static void AddPhrase(GuiApp gui)
     {
-        gui.WaitFor(() => CanAdd(gui), "Add phrase can be used");
-        gui.Invoke("Phrases_Gossip_Save");
+        gui.Invoke("Phrases_Gossip_AddPhrase");
+        gui.WaitFor(() => EditorOpen(gui) && Editor(gui, 1) == "", "a new phrase in the editor");
     }
 
     /// <summary>A change to a loaded phrase is saved with the block's Save edits.</summary>
@@ -357,11 +365,13 @@ public class ParityRealTests
     const string GossipPhrase = "[celebrity, star] [divorce, scandal]";
     const string GossipName = "Phrase 1";
 
-    // gui_phrase (§4.3): the phrase editor sits in the card; Enter (or a
-    // double-click) loads a phrase; an unchanged one can't be saved; Cancel
-    // asks before dropping changes; a phrase built from term sets, more than
-    // nine of them; Delete phrase leaves the editor empty; a one-ended
-    // bridge is refused; the list cards tick where they look, ads included.
+    // gui_phrase (§4.3): the phrase editor sits in the card, hidden until a
+    // phrase is loaded (a double-click) or Add phrase opens a new one, named
+    // Phrase N; a new phrase is listed "(not saved)" until Save edits; Add
+    // phrase asks before dropping one typed in part; a phrase built from term
+    // sets, more than nine of them; Delete phrase closes the editor (a new
+    // one is just dropped); a one-ended bridge is refused; the list cards
+    // tick where they look, ads included.
     [Theory, InlineData(false), InlineData(true)]
     public void PhraseSetsInTheCard(bool real)
     {
@@ -375,10 +385,12 @@ public class ParityRealTests
         ShowActions(gui, "Phrases_Gossip");
         gui.Find("Phrases_Gossip_Where_title");
         Assert.Null(gui.ById("Phrases_Gossip_Where_ads"));
+        Assert.False(EditorOpen(gui), "the editor is hidden until a phrase is opened");
+        Assert.Null(gui.ById("Phrases_Gossip_Save")); // one Save edits, no save of its own
         Load(gui, GossipName);
         Assert.Equal("celebrity, star", Editor(gui, 1));
         Assert.Equal("divorce, scandal", Editor(gui, 2));
-        Assert.False(CanAdd(gui), "a loaded phrase has no Add phrase");
+        Assert.False(ListsUnsaved(gui, GossipName), "a loaded phrase is no new one");
         // Owner 2026-12-15: a phrase and its term sets have names.
         Assert.Equal(GossipName, Named(gui, "Phrases_Gossip_PhraseName").Text);
         Assert.Equal("Term set 1", Named(gui, "Phrases_Gossip_SetName1").Text);
@@ -386,45 +398,61 @@ public class ParityRealTests
         Type(gui, 2, "divorce, scandal, breakup");
         gui.WaitFor(() => gui.ById("SaveEdits") is not null, "Save edits after a change");
         Type(gui, 2, "divorce, scandal");
-        gui.Invoke("Phrases_Gossip_Cancel");
+        // A changed loaded phrase is no unsaved new one: Add phrase asks nothing.
+        gui.Invoke("Phrases_Gossip_AddPhrase");
         Thread.Sleep(800);
         Assert.Null(gui.DesktopByName("Drop the unsaved phrase?"));
-        gui.WaitFor(() => Editor(gui, 1) == "" && !CanAdd(gui), "a cleared editor can't be added");
-        Assert.True(gui.ById("Phrases_Gossip_DeletePhrase") is null or { IsOffscreen: true }, "no Delete phrase for a new phrase");
-
+        gui.WaitFor(() => Editor(gui, 1) == "" && Named(gui, "Phrases_Gossip_PhraseName").Text == "Phrase 2", "Add phrase names it Phrase 2");
+        // Typed in part: listed nowhere, and Add phrase asks before dropping it.
         Type(gui, 1, "red");
+        Thread.Sleep(800);
+        Assert.False(ListsUnsaved(gui, "Phrase 2"), "a phrase typed in part isn't listed");
+        gui.Invoke("Phrases_Gossip_AddPhrase");
+        gui.FindName("Drop the unsaved phrase?", 20);
+        gui.Invoke(gui.FindButton("Cancel"));
+        Assert.Equal("red", Editor(gui, 1));
+
         Type(gui, 2, "car, truck");
+        gui.WaitFor(() => ListsUnsaved(gui, "Phrase 2"), "the new phrase listed (not saved)");
+        Assert.False(gui.Ran("phrase-set", "add", "Work (draft)", "Gossip"), "nothing added before Save edits");
         gui.Invoke("Phrases_Gossip_AddSet");
         Type(gui, 3, "big");
         gui.Invoke("Phrases_Gossip_Necessary3");
-        gui.WaitFor(() => gui.Window.FindAllDescendants().Any(e => (e.Properties.Name.ValueOrDefault ?? "") == "Phrase: [red] [car, truck] [big]?"), "the phrase built");
         for (var i = 0; i < 10; i++) gui.Invoke("Phrases_Gossip_AddSet");
         gui.Find("Phrases_Gossip_Set13");
         gui.Find("Phrases_Gossip_AddSet"); // more than nine term sets
         for (var n = 13; n > 3; n--) gui.Invoke($"Phrases_Gossip_RemoveSet{n}");
         gui.Shot("built");
-        SaveWhenReady(gui);
-        gui.WaitFor(() => gui.Ran("phrase-set", "add", "Work (draft)", "Gossip", "[red] [car, truck] [big]?"), "kc9k phrase-set add … [red] [car, truck] [big]?");
+        SaveBlockEdits(gui);
+        gui.WaitFor(() => gui.Ran("phrase-set", "add", "Work (draft)", "Gossip", "[red] [car, truck] [big]?"), "kc9k phrase-set add … [red] [car, truck] [big]? (by Save edits)");
         if (real)
         {
-            gui.WaitFor(() => Loaded(gui), "the added phrase stays loaded");
+            gui.WaitFor(() => gui.Ran("block", "draft", "Work", "save"), "saved");
+            gui.WaitFor(() => Loaded(gui) && !ListsUnsaved(gui, "Phrase 2"), "the added phrase stays loaded");
             gui.Invoke("Phrases_Gossip_DeletePhrase");
             gui.Invoke(gui.FindButton("Delete"));
             gui.WaitFor(() => gui.Ran("phrase-set", "remove", "Work (draft)", "Gossip", "[red] [car, truck] [big]?"), "Delete phrase");
-            gui.WaitFor(() => Editor(gui, 1) == "" && !Loaded(gui), "the editor empty after Delete phrase");
+            gui.WaitFor(() => !EditorOpen(gui), "the editor closed after Delete phrase");
             Assert.Null(gui.DesktopByName("Drop the unsaved phrase?"));
         }
 
         // A one-ended bridge: refused with a message, the editor keeps it.
-        if (Loaded(gui)) gui.Invoke("Phrases_Gossip_Cancel");
-        if (gui.ById("Phrases_Gossip_Set3") is not null) gui.Invoke("Phrases_Gossip_RemoveSet3");
+        AddPhrase(gui);
+        var bridge = Named(gui, "Phrases_Gossip_PhraseName").Text;
         Type(gui, 1, "-gorilla");
         Type(gui, 2, "x");
-        SaveWhenReady(gui);
+        gui.WaitFor(() => ListsUnsaved(gui, bridge), "the bridge phrase listed (not saved)");
+        SaveBlockEdits(gui);
         gui.FindName("Not done", 20);
         Assert.Contains("bridge", gui.Find("MessageText").Name);
         gui.Invoke(gui.FindButton("OK"));
         Assert.Equal("-gorilla", Editor(gui, 1));
+        // Delete phrase drops a new phrase without asking, and runs nothing.
+        gui.Invoke("Phrases_Gossip_DeletePhrase");
+        Thread.Sleep(800);
+        Assert.Null(gui.DesktopByName("Delete this phrase?"));
+        gui.WaitFor(() => !EditorOpen(gui) && !ListsUnsaved(gui, bridge), "the new phrase dropped");
+        Assert.False(gui.Ran("phrase-set", "remove", "Work (draft)", "Gossip", "[-gorilla] [x]"), "nothing to remove");
 
         // §3.2, §3.9: a list's card ticks where it looks, ads included.
         ShowActions(gui, "List_Blocked");
@@ -472,29 +500,24 @@ public class ParityRealTests
             Type(gui, 1, "CELEBRITY, STAR, IDOL");
             Thread.Sleep(800);
             Assert.True(gui.ById("SaveEdits") is null, "a case-only change is no edit");
-            // Letter case alone is no unsaved change: Cancel asks nothing.
-            gui.Invoke("Phrases_Gossip_Cancel");
-            Thread.Sleep(800);
-            if (gui.DesktopByName("Drop the unsaved phrase?") is not null) gui.Invoke(gui.FindButton("Drop changes"));
         }
-        else
-        {
-            gui.Invoke("Phrases_Gossip_Cancel");
-            if (gui.DesktopByName("Drop the unsaved phrase?") is not null) gui.Invoke(gui.FindButton("Drop changes"));
-        }
-        // A new phrase equal to one there: Add is off.
+        // A changed stored phrase is no unsaved new one: Add phrase asks nothing.
+        AddPhrase(gui);
+        Assert.Null(gui.DesktopByName("Drop the unsaved phrase?"));
+        // A new phrase equal to one there: not listed, nothing to add.
         Type(gui, 1, real ? "celebrity, star, idol" : "celebrity, star");
         Type(gui, 2, real ? "divorce, scandal, breakup" : "divorce, scandal");
-        gui.WaitFor(() => !CanAdd(gui), "a phrase the set has can't be added again");
+        Thread.Sleep(1500);
+        Assert.False(ListsUnsaved(gui, "Phrase 2"), "a phrase the set has can't be added again");
         // Unicode terms; a state read while typing (every 5 s) keeps the text.
         Type(gui, 1, "café, naïve");
         Type(gui, 2, "日本");
+        gui.WaitFor(() => ListsUnsaved(gui, "Phrase 2"), "the Unicode phrase listed (not saved)");
         Thread.Sleep(7000);
         Assert.Equal("café, naïve", Editor(gui, 1));
-        SaveWhenReady(gui);
+        SaveBlockEdits(gui);
         gui.WaitFor(() => gui.Ran("phrase-set", "add", "Work (draft)", "Gossip", "[café, naïve] [日本]"), "the Unicode phrase added");
         if (!real) return;
-        gui.Invoke("SaveEdits");
         gui.WaitFor(() => gui.Ran("block", "draft", "Work", "save"), "saved");
         gui.WaitFor(() => Phrases(gui).Count == 2, $"two phrases: {string.Join(" | ", Phrases(gui))}");
         Assert.Contains("[café, naïve] [日本]", Phrases(gui));
@@ -527,9 +550,9 @@ public class ParityRealTests
         Assert.Null(gui.DesktopByName("Something went wrong"));
     }
 
-    // Owner 2026-12-15: a list made in the GUI has no action ticked; saving
+    // Owner 2026-12-15/16: a list made in the GUI has no action ticked; saving
     // a block whose lists do nothing asks first (Go back, Save anyway, and
-    // "Don't show again" for the block).
+    // "Don't show again" for each list).
     [Fact]
     public void SavingWithNoActionAsks()
     {
@@ -541,16 +564,25 @@ public class ParityRealTests
         gui.Invoke("List_Shops_Where_title");
         gui.WaitFor(() => gui.Ran("list", "scope", "Work (draft)", "Shops", "title", "on"), "a change in the draft");
         SaveBlockEdits(gui);
-        gui.FindName("No action ticked", 20);
+        gui.FindName("No action selected", 20);
         gui.Invoke(gui.FindButton("Go back"));
         Thread.Sleep(800);
         Assert.False(gui.Ran("block", "draft", "Work", "save"), "Go back saves nothing");
         SaveBlockEdits(gui);
-        gui.FindName("No action ticked", 20);
-        gui.Invoke("NoActionNever");
+        gui.FindName("No action selected", 20);
+        gui.Invoke("NoActionNever_Shops");
         gui.Invoke(gui.FindButton("Save anyway"));
         gui.WaitFor(() => gui.Ran("block", "draft", "Work", "save"), "Save anyway saves");
         Assert.Null(gui.DesktopByName("Something went wrong"));
+        // "Don't show again" was for Shops only: saving again asks nothing
+        // about it, but a second idle blacklist still asks.
+        gui.Invoke("List_Shops_Where_title");
+        gui.WaitFor(() => gui.Ran("list", "scope", "Work (draft)", "Shops", "title", "off"), "a second change");
+        int Saves() => gui.Commands().Count(c => c.SequenceEqual(["block", "draft", "Work", "save"]));
+        var saves = Saves();
+        SaveBlockEdits(gui);
+        gui.WaitFor(() => Saves() > saves, "saved without asking");
+        Assert.Null(gui.DesktopByName("No action selected"));
     }
 
     static bool Shows(GuiApp gui, string text) => gui.Window.FindAllDescendants().Any(e => (e.Properties.Name.ValueOrDefault ?? "") == text);

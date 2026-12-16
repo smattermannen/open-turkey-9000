@@ -211,6 +211,12 @@ class Commands(
             it.copy(social = if (on) (it.social + preset).distinct() else it.social - preset) }
     }
 
+    /** Apply all (owner 2026-12-16, as `kc9k social B all on`): every social
+     *  media setting on; only strengthens. */
+    fun setSocialAll(m: Model, block: String): Outcome =
+        edit(m, block, false, "apply all social media settings") { b ->
+            b.copy(social = (b.social + Social.PRESETS.map { it.name }).distinct()) }
+
     private fun entries(text: String): List<String>? {
         val raw = Entries.split(text)
         if (raw.isEmpty() || raw.any { Entries.normalize(it) == null }) return null

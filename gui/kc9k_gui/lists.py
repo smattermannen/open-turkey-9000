@@ -351,8 +351,7 @@ class EditableList(Gtk.Box):
         count = len(self.store)
         covered = not self.revealed and count > 0
         self.cover_label.set_markup(
-            f"<b>{count} {'entry' if count == 1 else 'entries'} hidden</b>\n"
-            "<small>Click to show</small>")
+            f"<b>{count} {'entry' if count == 1 else 'entries'} hidden</b>")
         self.stack.set_visible_child_name("cover" if covered else "list")
         if self.search is not None:
             self.search.set_sensitive(not covered)
@@ -515,8 +514,7 @@ class ListCard(Gtk.Frame):
         self.test_check = None
         if not self.is_exceptions:
             self.test_check = Gtk.CheckButton(
-                label="Test mode: show what it finds in pages instead of acting",
-                tooltip_text="For lists that read a page's title or text. Turning it on weakens the block.")
+                label="Test mode")
             self.test_check.connect("toggled", self.toggle_test)
             box.pack_start(self.test_check, False, False, 0)
             self.actions_toggle = Gtk.ToggleButton(label="Actions", halign=Gtk.Align.START)
@@ -882,13 +880,14 @@ class PhraseEditor(Gtk.Box):
         set_buttons.pack_start(self.add_set, False, False, 0)
         self.pack_start(set_buttons, False, False, 0)
         length_row = Gtk.Box(spacing=8)
-        length_row.pack_start(Gtk.Label(label="Phrase length (terms a match needs):"), False, False, 0)
+        length_row.pack_start(Gtk.Label(label="Phrase length"), False, False, 0)
         self.length = Gtk.SpinButton.new_with_range(2, MAX_WORD_SETS, 1)
         self.length.connect("value-changed", lambda _s: self.changed())
         length_row.pack_start(self.length, False, False, 0)
         self.pack_start(length_row, False, False, 0)
         self.preview = dim("", wrap=True)
         self.preview.set_selectable(True)
+        self.preview.set_no_show_all(True)
         self.pack_start(self.preview, False, False, 0)
         self.load(initial)
 
@@ -927,6 +926,11 @@ class PhraseEditor(Gtk.Box):
         self.rows.pack_start(row, False, False, 0)
         row.show_all()
         self.changed()
+
+    def snapshot(self):
+        """The editor's phrase as load() takes it (an unsaved new phrase)."""
+        return {"name": self.name.get_text(), "length": self.length.get_value_as_int(),
+                "sets": [{"terms": t, "necessary": n, "name": m} for t, n, m in self.word_sets()]}
 
     def add_imported(self, terms):
         """Fills the first empty term set with terms, or adds a new one."""
@@ -980,9 +984,12 @@ class PhraseEditor(Gtk.Box):
         show_if(self.add_set, len(rows) < MAX_WORD_SETS)
         text = self.get_text()
         sets = self.word_sets()
-        self.preview.set_text(f"Phrase: {self.get_plain()}" if text else
+        # Only what keeps it from being a phrase, once something is typed.
+        typed = any(word_set[0] for word_set in sets)
+        self.preview.set_text("" if text or not typed else
                               "A phrase needs at least two term sets." if len(sets) < 2 else
                               "Every term set needs at least one term.")
+        self.preview.set_visible(bool(self.preview.get_text()))
         if self.on_change:
             self.on_change(text)
 
@@ -1020,8 +1027,7 @@ class PhraseSetCard(ListCard):
             places.pack_start(check, False, False, 0)
 
         self.test_check = Gtk.CheckButton(
-            label="Test mode: show what it finds in pages instead of acting",
-            tooltip_text="Turning it on weakens the block.")
+            label="Test mode")
         self.test_check.connect("toggled", self.toggle_test)
         box.pack_start(self.test_check, False, False, 0)
 
@@ -1080,26 +1086,25 @@ class PhraseSetCard(ListCard):
             split=lambda text: [text.strip()] if text.strip() else [], entry=False, multi=True)
         box.pack_start(self.entries, True, True, 0)
 
-        # The phrase editor lives in the card (§4.3), not in a pop-up.
-        self.editing = None  # the phrase loaded for a change, or None for a new one
-        self.editor_title = Gtk.Label(xalign=0)
-        box.pack_start(self.editor_title, False, False, 0)
+        # Owner 2026-12-16: a phrase is made only with Add phrase, which
+        # opens the editor (in the card, §4.3) on a new phrase named
+        # Phrase N; like every edit in a block it is stored by Save edits.
+        self.add_phrase_button = Gtk.Button(label="Add phrase", halign=Gtk.Align.START)
+        self.add_phrase_button.connect("clicked", lambda _b: self.add_phrase())
+        box.pack_start(self.add_phrase_button, False, False, 0)
+        self.editing = None   # the stored phrase loaded in the editor
+        self.new_name = None  # or the new phrase's place (its first name)
+        self.pending_new = {}  # new phrases waiting for Save edits, by place
+        self.editor_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, no_show_all=True)
         self.editor = PhraseEditor(on_change=self.editor_changed)
-        box.pack_start(self.editor, False, False, 0)
+        self.editor_box.pack_start(self.editor, False, False, 0)
         buttons = Gtk.Box(spacing=6)
-        self.save_phrase = Gtk.Button(label="Add phrase", no_show_all=True)
-        self.save_phrase.get_style_context().add_class("suggested-action")
-        self.save_phrase.connect("clicked", lambda _b: self.commit_phrase())
-        self.cancel_phrase = Gtk.Button(label="New phrase", no_show_all=True)
-        self.cancel_phrase.connect("clicked", lambda _b: self.edit_phrase(None))
         self.delete_phrase = Gtk.Button(label="Delete phrase")
         self.delete_phrase.get_style_context().add_class("destructive-action")
         self.delete_phrase.connect("clicked", lambda _b: self.remove_loaded())
-        buttons.pack_start(self.save_phrase, False, False, 0)
-        buttons.pack_start(self.cancel_phrase, False, False, 0)
         buttons.pack_end(self.delete_phrase, False, False, 0)
-        box.pack_start(buttons, False, False, 0)
-        self.saving = False
+        self.editor_box.pack_start(buttons, False, False, 0)
+        box.pack_start(self.editor_box, False, False, 0)
         self.update(data)
         self.edit_phrase(None, ask=False)
 
@@ -1128,18 +1133,20 @@ class PhraseSetCard(ListCard):
                 for widget in (label, distinct):
                     widget.set_no_show_all(name not in actions)
                     widget.set_visible(name in actions)
-            # Owner 2026-12-15: the set lists its phrases by name.
-            self.entries.set_items([p.get("name") or p["text"] for p in data["phrases"]])
+            # Owner 2026-12-15: the set lists its phrases by name; new ones
+            # not saved yet follow, marked (gone once saved or discarded).
+            self.pending_new = {n: d for n, d in getattr(self, "pending_new", {}).items()
+                                if self.window.form_held(self.new_key(n))}
+            self.list_phrases()
             # A saved change replaced the phrase being edited: keep editing
             # the new one, never fall back to adding a copy. The editor's
             # work is never thrown away here: a phrase that is gone (deleted
             # elsewhere) leaves it as a new phrase.
-            self.saving = False
             if getattr(self, "editing", None) is None and getattr(self, "saved_as", None):
-                # A new phrase was added: it is now the one being edited.
+                # A new phrase was saved: it is now the one being edited.
                 added = next((p for p in data["phrases"] if plain_key(p) == self.saved_as), None)
-                if added is not None:
-                    self.editing = added
+                if added is not None and self.new_name is not None and self.new_name not in self.pending_new:
+                    self.editing, self.new_name = added, None
                     self.show_mode()
             elif getattr(self, "editing", None) is not None:
                 texts = {plain_key(p): p for p in data["phrases"]}
@@ -1150,7 +1157,7 @@ class PhraseSetCard(ListCard):
                 elif current is not self.editing:
                     self.editing = current
                     self.show_mode()
-            if hasattr(self, "save_phrase"):
+            if hasattr(self, "editor"):
                 self.editor_changed(self.editor.get_text())
         finally:
             self.filling = False
@@ -1163,54 +1170,125 @@ class PhraseSetCard(ListCard):
             return
         self.window.run(self.command("test", "on" if check.get_active() else "off"))
 
+    NOT_SAVED = " (not saved)"
+
+    def new_key(self, place):
+        return ("new phrase", self.data["name"], place)
+
+    def list_phrases(self):
+        self.entries.set_items([p.get("name") or p["text"] for p in self.data["phrases"]]
+                               + [(d.get("name") or n) + self.NOT_SAVED for n, d in self.pending_new.items()])
+
     def unsaved(self):
-        """Whether the editor holds work that isn't saved: a changed loaded
-        phrase, or a new one with any term typed."""
-        if self.editing is not None:
-            return False  # a change is kept until Save edits
-        return any(word_set[0] for word_set in self.editor.word_sets())
+        """Whether the editor holds a new phrase typed only in part (one
+        that reads as a phrase waits for Save edits, as every change)."""
+        return (self.editing is None and self.new_name is not None and self.new_name not in self.pending_new
+                and any(word_set[0] for word_set in self.editor.word_sets()))
 
     def phrase_named(self, value):
         """The phrase a row of the list stands for (its name, or its text)."""
         return next((p for p in self.data["phrases"] if (p.get("name") or p["text"]) == value), None)
 
+    def pending_named(self, value):
+        """The place of the unsaved new phrase a row stands for, or None."""
+        if not value or not value.endswith(self.NOT_SAVED):
+            return None
+        shown = value[:-len(self.NOT_SAVED)]
+        return next((n for n, d in self.pending_new.items() if (d.get("name") or n) == shown), None)
+
+    def drop_new(self, place):
+        """Forgets an unsaved new phrase (no command: it was never run)."""
+        self.pending_new.pop(place, None)
+        self.window.form_drop(self.new_key(place))
+        self.window.show_draft_bars(self.window.blocks.get(self.window.selected) or {})
+        if self.new_name == place:
+            self.new_name = None
+            self.show_mode()
+        self.list_phrases()
+
     def remove_entry(self, value, _num):
+        place = self.pending_named(value)
+        if place is not None:
+            self.drop_new(place)
+            return
         phrase = self.phrase_named(value)
         self.window.run(self.command("remove", phrase["text"] if phrase else value), then=self.window.queued_note)
 
-    def edit_phrase(self, text, ask=True):
-        """Loads a phrase (text) into the editor to change it, or empties the
-        editor for a new one (None). Unsaved work is dropped only after
-        asking."""
-        old = (self.phrase_named(text) or next((p for p in self.data["phrases"] if p["text"] == text), None)) if text else None
-        if text and old is None:
+    def ask_drop(self):
+        return not self.unsaved() or self.window.confirm(
+            "Drop the unsaved phrase?", "The phrase in the editor isn't complete. It will be lost.",
+            "Drop changes", destructive=True)
+
+    def add_phrase(self):
+        """Add phrase: the editor on a new phrase, named with the first
+        Phrase N no phrase has, saved ones or new ones."""
+        if not self.ask_drop():
             return
-        if ask and self.unsaved() and not self.window.confirm(
-                "Drop the unsaved phrase?",
-                "The phrase in the editor has changes that aren't saved. They will be lost.",
-                "Drop changes", destructive=True):
+        taken = [{"name": p.get("name")} for p in self.data["phrases"]]
+        taken += [{"name": n} for n in self.pending_new] + [{"name": d.get("name")} for d in self.pending_new.values()]
+        self.editing, self.saved_as = None, None
+        self.new_name = next_phrase_name(taken)
+        self.editor.load(None, self.new_name)
+        self.show_mode()
+
+    def import_terms(self, terms):
+        """Imported terms become a term set of the phrase in the editor (a
+        new one when none is open)."""
+        if self.editing is None and self.new_name is None:
+            self.add_phrase()
+        self.editor.add_imported(terms)
+
+    def edit_phrase(self, text, ask=True):
+        """Opens a phrase (a row of the list: its name, or its text) in the
+        editor; None closes the editor. A new phrase typed only in part
+        is dropped only after asking."""
+        place = self.pending_named(text)
+        old = None
+        if text and place is None:
+            old = self.phrase_named(text) or next((p for p in self.data["phrases"] if p["text"] == text), None)
+            if old is None:
+                return
+        if ask and not self.ask_drop():
             return
         self.editing, self.saved_as = old, None
+        self.new_name = place
         self.show_mode()
-        self.editor.load(old, next_phrase_name(self.data["phrases"]))
+        if place is not None:
+            self.editor.load(self.pending_new[place])
+        elif old is not None:
+            self.editor.load(old)
 
     def show_mode(self):
-        old = self.editing
-        self.editor_title.set_markup("<b>Change phrase</b>" if old else "<b>New phrase</b>")
-        self.cancel_phrase.set_visible(old is not None)
-        self.delete_phrase.set_no_show_all(old is None)
-        self.delete_phrase.set_visible(old is not None)
+        show_if(self.editor_box, self.editing is not None or self.new_name is not None)
+        if self.editor_box.get_visible():
+            self.editor_box.show_all()
 
     def editor_changed(self, text):
-        """A new phrase is added by Add phrase; a change to a loaded one is
-        kept until Save edits (owner 2026-12-15)."""
-        if not hasattr(self, "save_phrase"):
+        """A new phrase and a change to a stored one each wait for Save
+        edits (owner 2026-12-16: one Save edits, no other save button)."""
+        if not hasattr(self, "editor"):
             return
         old = self.editing
         plain = self.editor.get_plain()
-        known = old is None and phrase_key(plain) in {plain_key(p) for p in self.data["phrases"]}
-        self.save_phrase.set_visible(old is None and bool(text) and not known and not self.saving)
-        if old is None or self.filling:
+        if old is None:
+            if self.new_name is None or self.filling:
+                return
+            key = self.new_key(self.new_name)
+            known = phrase_key(plain) in {plain_key(p) for p in self.data["phrases"]}
+            if text and not known:
+                self.pending_new[self.new_name] = self.editor.snapshot()
+
+                def add(new=text, new_plain=plain):
+                    self.saved_as = phrase_key(new_plain)
+                    return [self.command("add", new)]
+                self.window.form_edit(key, add)
+            elif self.new_name in self.pending_new:
+                self.pending_new.pop(self.new_name)
+                self.window.form_drop(key)
+                self.window.show_draft_bars(self.window.blocks.get(self.window.selected) or {})
+            self.list_phrases()
+            return
+        if self.filling:
             return
         key = ("phrase", self.data["name"], old["text"])
         if text and phrase_key(text) != phrase_key(stored_text(old)):
@@ -1222,34 +1300,21 @@ class PhraseSetCard(ListCard):
             self.window.form_drop(key)
             self.window.show_draft_bars(self.window.blocks.get(self.window.selected) or {})
 
-    def commit_phrase(self):
-        """Add phrase: adds the editor's new phrase. Adding stays off until
-        the new state is read, so a second click adds nothing twice. A
-        loaded phrase is changed with Save edits (`phrase-set change`, in
-        place, R-WEAK-5)."""
-        new = self.editor.get_text()
-        if not new or self.saving or self.editing is not None:
-            return
-        self.saving = True
-        self.save_phrase.set_visible(False)
-        self.saved_as = phrase_key(self.editor.get_plain())
-        self.add_entries([new])
-
     def remove_loaded(self):
-        """Deletes the phrase loaded in the editor, after asking; once it is
-        gone the editor is empty (the deleted phrase doesn't stay there as
-        a new, unsaved one)."""
+        """Delete phrase: an unsaved new phrase is just dropped; a stored
+        one is removed after asking. Either way the editor closes."""
+        if self.editing is None:
+            if self.new_name is not None:
+                self.drop_new(self.new_name)
+            return
         old = self.editing
-        if old is None or not self.window.confirm(
-                "Delete this phrase?", old["text"] + "\n\nDeleting a phrase weakens the block.",
-                "Delete", destructive=True):
+        if not self.window.confirm(
+                "Delete this phrase?", old.get("name") or old["text"], "Delete", destructive=True):
             return
 
         def gone(_output):
-            # A periodic refresh may have read the set without it first:
-            # the editor then already holds it as a new phrase.
-            if self.editing is old or (self.editing is None and
-                                       phrase_key(self.editor.get_plain()) == plain_key(old)):
+            # A periodic refresh may have read the set without it first.
+            if self.editing is old or self.editing is None:
                 self.edit_phrase(None, ask=False)
         self.window.run(self.command("remove", old["text"]), then=gone)
 

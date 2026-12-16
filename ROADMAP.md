@@ -183,7 +183,28 @@ items §3.1.
   with 700,000 entries, now ~50 ms), and both GUIs refilled a whole list
   for one entry (GTK `_replace`, Windows `ListDiff`); tests
   `TestOpenCostIndependentOfEntries`, `ci/gui_lists_smoke.py`,
-  `ListDiffTests`. Left: the rest of the report (below, as built). M
+  `ListDiffTests`. Phrase editor (GTK, Windows): *Add phrase* is the
+  only way to a new phrase (*Phrase N*), the editor hidden until one is
+  opened, a new phrase listed "(not saved)" and stored by *Save edits*
+  like every edit, no *New phrase* or save of its own; phrase names stored
+  (`migratePhraseNames`, also on project import; `TestMigratePhraseNames`).
+  *No action selected* asks *Don't show again for* each blacklist or
+  phrase set (GTK pref `no_action_quiet`, Windows `NoActionQuiet`).
+  Explaining texts gone from the editors (test mode, new list, users,
+  block lock dialog, text break, apps, hidden-list cover). Android:
+  *Apply all* for social media settings (`setSocialAll`). Already built
+  (checked): one *Save edits* (GTK and Windows have no other save in a
+  block), *Apply all* (GTK, Windows), every lock at once (no *More
+  locks*), one *Actions* button, no action ticked, "term set" in every
+  user-facing word. Tests: `ci/gui_phrase_smoke.py`,
+  `ci/gui_phrase_edit_smoke.py`, `ci/gui_lists_smoke.py`; Windows
+  `PhraseSetsInTheCard`, `PhrasesChangedTheHardWay`,
+  `SavingWithNoActionAsks`. Left: `gui-state` still reads every entry of
+  every block through `enforce.AnyLock` / `extensionUsers` (~130 ms with
+  a 100,000-entry block; `enforce` belongs to another session's work);
+  Android has no drafts (each edit applies at once) and its phrase parser
+  reads no names; Windows Automation's schedule-lock *Save* (another
+  session's area). M
 
 - [ ] **Owner report 2026-11-20** (D3 left).
   - **D3** Instagram `instagram:following-only`: `/` → `/?variant=following`

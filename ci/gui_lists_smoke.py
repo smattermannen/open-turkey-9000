@@ -91,10 +91,31 @@ asked_idle = []
 win.ask_no_action = lambda name, idle: asked_idle.append((name, idle)) or False
 win.finish_draft("save")
 check(asked_idle and asked_idle[-1][0] == "b" and "Mixed" in asked_idle[-1][1], "saving with no action asks: %s" % asked_idle)
-win.get_application().prefs["no_action_ok"] = ["b"]; asked_idle.clear()
+# Owner 2026-12-16: "Don't show again" is per blacklist or phrase set.
+del win.ask_no_action
+real_run = gui.Gtk.Dialog.run
+def tick_and_save(dialog):
+    for list_name, tick in win.no_action_ticks:
+        tick.set_active(list_name == "Mixed")
+    return gui.Gtk.ResponseType.OK
+gui.Gtk.Dialog.run = tick_and_save
 win.finish_draft("save"); settle()
-check(not asked_idle, "not asked again for b after Don't show again")
-win.get_application().prefs.pop("no_action_ok")
+gui.Gtk.Dialog.run = real_run
+check([n for n, _t in win.no_action_ticks] == asked_idle[-1][1], "one Don't show again per list: %s" % [n for n, _t in win.no_action_ticks])
+check("b\tMixed" in win.get_application().prefs.get("no_action_quiet", []), "kept for that list")
+win.ask_no_action = lambda name, idle: asked_idle.append((name, idle)) or False
+asked_idle.clear()
+win.finish_draft("save"); settle()
+check(not any("Mixed" in idle for _n, idle in asked_idle), "not asked again for Mixed: %s" % asked_idle)
+r = cli("list", "create", "b", "Other", "--url", "--no-action"); check(r.returncode == 0, r.stderr)
+r = cli("list", "add", "b", "Other", "other.example"); check(r.returncode == 0, r.stderr)
+settle(); asked_idle.clear()
+win.finish_draft("save")
+check(asked_idle and asked_idle[-1][1] == ["Other"], "another list still asks: %s" % asked_idle)
+r = cli("list", "delete", "b", "Other"); check(r.returncode == 0, r.stderr)
+win.get_application().prefs.pop("no_action_quiet")
+gui.save_prefs(win.get_application().prefs)  # the file too: a later run starts asking again
+settle()
 del win.ask_no_action
 r = cli("list", "action", "b", "Mixed", "block", "on"); check(r.returncode == 0, "block ticked: " + r.stderr)
 # One list holds a site and words (§3.2).

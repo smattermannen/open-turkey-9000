@@ -70,7 +70,10 @@ Phrases and term sets have names (`Phrase.Name`, `WordSet.Name`; typed
 "Term set i"; `String` leaves defaults out; `Key`/`Unnamed` ignore names
 (gui-state `text` is the key); `ReplacePhrase` keeps names not given;
 `phrase-set change` takes a rename alone (`renamesPhrase`, never
-weakening); a draft's save carries renames over (`phraseNames`). GUI: `PhraseSetCard` (`ListCard` keyed by −id) lists phrases
+weakening); a draft's save carries renames over (`phraseNames`).
+`migratePhraseNames` (at open and `MigrateCombinations`, watermark
+`migrated.phrase_names`) stores on rows without names the names they were
+shown with; `AddPhraseSet` (project import) stores them named. GUI: `PhraseSetCard` (`ListCard` keyed by −id) lists phrases
 by name, in-card `PhraseEditor` with name fields (`stored_text`,
 `plain_key`; Windows `PhraseText.Named`/`Shown`/`NextName`). Files: `cli/phraseexport.go`. Phrase presets:
 `list-preset copy` → phrase set, `save` from one; no recording.

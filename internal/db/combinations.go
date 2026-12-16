@@ -347,5 +347,8 @@ const (
 // MigrateCombinations moves word combinations into phrases now (after an
 // import of an old file), instead of at the next open.
 func (d *DB) MigrateCombinations() error {
-	return migrateCombinations(d.conn)
+	if err := migrateCombinations(d.conn); err != nil {
+		return err
+	}
+	return migratePhraseNames(d.conn)
 }

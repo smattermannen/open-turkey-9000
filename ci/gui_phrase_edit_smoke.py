@@ -100,12 +100,12 @@ check(phrases() == ["[paint, bright] [wooden, boat]", "[red] [car]", "[old] [row
 # 1. Change a phrase twice in a row: always one phrase, the editor follows.
 c = card(); c.edit_phrase("[paint, bright] [wooden, boat]")
 fill([("paint, shiny", True), ("wooden, boat", True)])
-check(not c.save_phrase.get_visible() and win.has_edits(), "a change to a loaded phrase waits for Save edits")
+check(win.has_edits(), "a change to a loaded phrase waits for Save edits")
 save()
 check(phrases().count("[paint, shiny] [wooden, boat]") == 1 and "[paint, bright] [wooden, boat]" not in phrases(),
       "first change replaced it: %s" % phrases())
 c = card()
-check(not c.save_phrase.get_visible() and c.editing and c.editing["text"] == "[paint, shiny] [wooden, boat]",
+check(c.editing and c.editing["text"] == "[paint, shiny] [wooden, boat]",
       "still editing the new phrase: %s" % (c.editing and c.editing["text"]))
 fill([("paint, shiny", True), ("wooden, boat, canoe", True)])
 save()
@@ -126,15 +126,15 @@ save()
 check("[old] [rows]" in phrases() and "[old] [row]" not in phrases(), "old row changed: %s" % phrases())
 check(not msgs, "no error: %s" % msgs)
 
-# 4. A new phrase equal to one there: Add is off.
-c = card(); c.edit_phrase(None)
+# 4. A new phrase equal to one there: nothing to save.
+c = card(); c.add_phrase()
 fill([("Red", True), ("car", True)])
-check(not c.save_phrase.get_visible(), "a phrase the set has can't be added again")
-# And a new one: added, and it stays loaded for more changes.
+check(not win.has_edits(), "a phrase the set has isn't added again")
+# And a new one: added with Save edits, and it stays loaded for more changes.
 fill([("blue", True), ("car", True)])
-c.commit_phrase(); settle()
-check("[blue] [car]" in phrases() and card().editing and card().editing["text"] == "[blue] [car]"
-      and not card().save_phrase.get_visible(),
+check(win.has_edits(), "a new phrase waits for Save edits")
+save()
+check("[blue] [car]" in phrases() and card().editing and card().editing["text"] == "[blue] [car]",
       "added, then loaded: %s" % (card().editing and card().editing["text"]))
 
 # 5. A refresh while typing keeps the card, the loaded phrase and the text.
@@ -152,25 +152,25 @@ save()
 check("[blue, green] [car]" in phrases() and "[blue] [car]" not in phrases(), "saved after the rename: %s" % phrases())
 
 # 6. Unicode terms, and a bridge.
-c = card(); c.edit_phrase(None)
+c = card(); c.add_phrase()
 fill([("café, naïve", True), ("日本", True)])
-c.commit_phrase(); settle()
+save()
 check("[café, naïve] [日本]" in phrases(), "unicode phrase: %s" % phrases())
-c = card(); c.edit_phrase(None)
+c = card(); c.add_phrase()
 fill([("big-", True), ("-gorilla", True)])
-c.commit_phrase(); settle()
+save()
 check("[big-] [-gorilla]" in phrases(), "bridge phrase")
 # A one-ended bridge: refused with a message, nothing stored, the editor keeps it.
 msgs.clear()
-c = card(); c.edit_phrase(None)
+c = card(); c.add_phrase()
 fill([("-gorilla", True), ("x", True)])
-c.commit_phrase(); settle()
+save()
 check(msgs and "bridge" in msgs[-1] and "[-gorilla] [x]" not in phrases(), "one-ended bridge refused: %s" % msgs[-1:])
 check(card().editor.get_text() == "[-gorilla] [x]", "the refused phrase stays in the editor to fix")
 msgs.clear()
 
 # 7. Term sets: never fewer than two; up to 100; the length follows.
-c = card(); c.edit_phrase(None)
+c = card(); c.edit_phrase(None); c.add_phrase()
 ed = c.editor
 check(all(not r.remove.get_visible() for r in ed.rows.get_children()), "two term sets can't be removed")
 for _ in range(98):

@@ -168,14 +168,15 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
         return (ok, tick?.IsChecked == true);
     }
 
-    /// <summary>Owner 2026-12-15: saving a block whose lists do nothing asks
-    /// first: Go back or Save anyway, and "Don't show again" for the block.</summary>
-    public async Task<(bool Ok, bool Never)> AskNoAction(string block, IReadOnlyList<string> idle)
+    /// <summary>Owner 2026-12-16: saving a block whose blacklists or phrase
+    /// sets do nothing asks first: Go back or Save anyway, and "Don't show
+    /// again for" each of them. Never: the ones ticked (when saved).</summary>
+    public async Task<(bool Ok, List<string> Never)> AskNoAction(IReadOnlyList<string> idle)
     {
-        var tick = new CheckBox { Content = $"Don't show again for {block}" }.Named($"Don't show again for {block}", "NoActionNever");
-        var d = New("No action ticked", Scrolling(Ui.Column(10, Ui.Text(string.Join(", ", idle)), tick)), "Save anyway", "Go back");
+        var ticks = idle.Select(l => (l, new CheckBox { Content = $"Don't show again for {l}" }.Named($"Don't show again for {l}", $"NoActionNever_{l}"))).ToList();
+        var d = New("No action selected", Scrolling(Ui.Column(10, [.. ticks.Select(t => (UIElement)t.Item2)])), "Save anyway", "Go back");
         var ok = await Show(d) == ContentDialogResult.Primary;
-        return (ok, ok && tick.IsChecked == true);
+        return (ok, ok ? [.. ticks.Where(t => t.Item2.IsChecked == true).Select(t => t.l)] : []);
     }
 
     /// <summary>R-LOCK-12: monk mode started by itself asks nothing, so setting

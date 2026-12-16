@@ -44,7 +44,8 @@ schedule lock). Device Owner. GrapheneOS/Pixel, Android 16, Kotlin, minSdk
   `ModesTest.weakeningThroughAModeRefused`,
   `PhraseSetCommandsTest.weakeningRefusedAndLogged` list every weakening
   command). Phrase sets: adding/widening phrases, wider scope, lower
-  threshold, test off strengthen; social media setting on strengthens.
+  threshold, test off strengthen; social media setting on strengthens
+  (`setSocialAll`: *Apply all*).
 - Passwords (SPEC §3.11; `Session.kt`): `Commands(settingsUnlocked =
   Session.settingsUnlocked)`; with a settings password set every weakening
   path (`whyLocked`, so also modes, schedules, places, unlock,

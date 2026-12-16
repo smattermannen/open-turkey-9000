@@ -244,8 +244,7 @@ class _BlocksPage:
             search=True, hidden=True, multi=True)
         apps.set_spacing(14)
         self.app_triggers = TriggerEditor(self, "apps", "close", "Close the app",
-                                          "When one of these apps runs (logout, shutdown and the lock screen "
-                                          "come with a minute's warning):")
+                                          "When one of these apps runs")
         apps.pack_start(self.app_triggers, False, False, 0)
         apps.pack_start(self.titles, True, True, 0)
         self.title_triggers = TriggerEditor(self, "titles", "close", "Close the window",

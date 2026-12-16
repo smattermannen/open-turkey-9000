@@ -121,12 +121,19 @@
   stairs; `mode_shape` mirrors Go); right-click a bend handle
   straightens; Alt+click deletes; drag (Alt or Shift: no snapping); drag
   mid-segment handle to bend (D4); double-click to type.
-- Phrase editor (`PhraseSetCard`): *Add phrase* (shown only for a new
-  phrase the set hasn't got) adds it and stays off until the new state is
-  read; a changed loaded phrase is a form edit (`phrase-set change` at
-  Save edits); *New phrase* (shown while one is loaded) empties the
-  editor, asking only about an unsaved new phrase; Delete phrase asks,
-  then empties the editor (`remove_loaded`).
+- Phrase editor (`PhraseSetCard`, owner 2026-12-16): `editor_box`
+  hidden until a phrase is loaded or *Add phrase* (`add_phrase`, always
+  shown) opens a new one named with the next free *Phrase N* among stored
+  and new ones. A new phrase that reads as one (and isn't in the set) is a
+  form edit `("new phrase", set, place)` running `phrase-set add` at Save
+  edits; its `snapshot()` waits in `pending_new` and the list shows it
+  "(not saved)" (`list_phrases`; pruned by `form_held` after a save or
+  Discard, then the saved one stays loaded). A changed loaded phrase is a
+  form edit (`phrase-set change`). Add phrase asks only before dropping a
+  new phrase typed in part (`ask_drop`); Delete phrase drops a new one
+  without asking, asks for a stored one (`remove_loaded`); import puts
+  terms in the open phrase (`import_terms`). The preview shows only what
+  keeps it from being a phrase.
 - Settings (§4.10): *Supported browsers* lists names (`browser_rows`,
   no install); one *SafeSearch* switch (`browser safesearch on|off`, on
   when all four engines are; its lock line shows the first engine still

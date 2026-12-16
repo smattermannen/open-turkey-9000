@@ -92,7 +92,10 @@
   never disabled; one *Save edits*: `Watch(key, args, fields)` snapshots
   each group of fields at a state read, a changed group waits in
   `pending` (kept as typed through reads), cards add theirs with
-  `FormEdit` (numbers, thresholds, a changed loaded phrase);
+  `FormEdit` (numbers, thresholds, a changed loaded phrase, a new phrase
+  `newphrase:{card}:{place}`: `PhraseSetCard` follows GTK's design,
+  `pendingNew`, " (not saved)" rows, `{card}_AddPhrase`, editor box
+  collapsed until opened);
   `FinishDraft("save")` runs them (into the draft), then `block draft B
   save`; allowance, Pomodoro and reward have switches; social media
   *Apply all*), `AutomationView`, `ModeView` (monk mode, Frozen Chicken via

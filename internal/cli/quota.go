@@ -146,15 +146,19 @@ var quotaSetCmd = &cobra.Command{
 			existing.Period, existing.Refill, existing.MaxSessions = per, refill, maxSessions
 			s = existing.Step(now.Unix(), enforce.QuotaPeriod(database, name, *existing, now)).SetLimit(limit)
 		}
-		if err := database.SaveQuota(name, s); err != nil {
-			return err
-		}
-
 		detail, err := database.GetBlock(name)
 		if err != nil {
 			return err
 		}
-		if !detail.Active && !s.Open {
+		// §3.6: without a session limit the allowance lifts the block at
+		// once; waiting for the daemon closed the block's apps first.
+		if !enforce.PomodoroWorking(database, name) {
+			s = enforce.OpenByItself(detail, s)
+		}
+		if err := database.SaveQuota(name, s); err != nil {
+			return err
+		}
+		if !detail.Active { // §3.6: set switches the block on; an open session lifts it
 			if err := ensureBlockActive(database, name, true); err != nil {
 				return err
 			}

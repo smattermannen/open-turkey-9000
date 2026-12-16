@@ -1056,3 +1056,33 @@ func TestFreezeExtendKeepsStrongerMode(t *testing.T) {
 		t.Errorf("allowed apps only extended into shutdown: mode = %q", m)
 	}
 }
+
+// §3.6, owner 2026-12-16: a block with an allowance didn't let its app
+// run: allowance set switched the block on and applied it before any
+// session was open, so the app was closed before the daemon opened one.
+func TestAllowanceSetLetsTheAppRun(t *testing.T) {
+	d := testDB(t)
+	notTerminal(t)
+	mustRun(t, "block", "create", "b")
+	mustRun(t, "block", "add-app", "b", "steam")
+	mustRun(t, "allowance", "set", "b", "1h")
+	q, _ := d.GetQuota("b")
+	if q == nil || !q.Open {
+		t.Fatalf("the allowance isn't open after set: %+v", q)
+	}
+	if active, _ := d.IsBlockActive("b"); !active {
+		t.Fatal("set didn't switch the block on")
+	}
+	trusted, _ := d.TrustedNow(time.Now())
+	all, _ := d.GetActiveBlocks()
+	if enabled := enforce.EnabledBlocks(d, all, trusted); len(enabled) != 0 {
+		t.Fatalf("the block still enforces (its apps would close): %v", enabled)
+	}
+	// With a session limit the user opens one.
+	mustRun(t, "block", "create", "c")
+	mustRun(t, "block", "add-app", "c", "steam")
+	mustRun(t, "allowance", "set", "c", "1h", "--sessions", "2")
+	if q, _ := d.GetQuota("c"); q.Open {
+		t.Fatalf("a session limit opened by itself: %+v", q)
+	}
+}

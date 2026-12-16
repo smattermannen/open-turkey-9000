@@ -28,6 +28,7 @@ its bypass prevention).
 | A17 | Flaky CI checks fixed: Windows desktop check's lost key left | principle 9 | testing | win-ci |
 | A19 | Owner report 2026-12-15, part 1: Windows UI tests and Android build in CI; the owner's look | §3.6, §4.3, §4.6, §4.10, R-GUI-3 | allowance, gui, gui-windows, circadian | win-ci, owner |
 | A20 | Owner report 2026-12-15, part 2: blocked page, phrase editor names, actions button, ads, wording | §4.3, §3.9, R-PAGE-1 | extension, lists, actions | agent |
+| A21 | Owner report 2026-12-16: allowance, multi-word entries, joined phrases, web results, embedded, ad groups, one SafeSearch, wording; blocked page, notification settings | §3.6, §3.9, §4.10, R-PAGE-1 | allowance, lists, extension, browsers, hotkeys | agent |
 | A1 | `no-images` GIFs: the owner's own site; pseudo-element GIFs left empty after address → text → unmatched page | §3.9 | extension | box, owner |
 | A2 | Looks from page text: real use on the laptop | §3.9 | extension | owner |
 | A4 | Brightness slider gone, night light off | §4.10 | circadian | box |
@@ -109,6 +110,10 @@ items §3.1.
   (`Test` dispatched by hand on the fix).
 
 ### 0.1 Code contradicting `SPEC.md`
+
+- [ ] `A21` **Owner report 2026-12-16.** Built: an allowance lets the
+  app run at once (`allowance set` opened no session before applying,
+  `TestAllowanceSetLetsTheAppRun`). M
 
 - [ ] **Owner report 2026-12-15** (real use on the laptop).
   - [ ] `A19` Part 1 built on Linux, Windows and, for hidden buttons,

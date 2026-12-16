@@ -142,11 +142,10 @@ func reconcileQuotas(d *db.DB, now time.Time, trusted int64) error {
 		// (allowance start), and so is a session whose websites would
 		// spend wall time without the extension, and after the user ended
 		// one, until the next period or allowance start.
-		working := PomodoroWorking(d, name)
-		if working {
+		if PomodoroWorking(d, name) {
 			s.Open = false
-		} else if !s.Open && !s.Ended && s.MaxSessions == 0 && s.Remaining() > 0 && countsByUse(detail) {
-			s.Open, s.SessionEnd = true, 0
+		} else {
+			s = OpenByItself(detail, s)
 		}
 
 		saved, err := d.UpdateQuotaIfUnchanged(name, *state, s)
@@ -159,6 +158,18 @@ func reconcileQuotas(d *db.DB, now time.Time, trusted int64) error {
 		}
 	}
 	return nil
+}
+
+// OpenByItself opens an allowance without a session limit while time is
+// left (§3.6), unless the user ended its session or its websites would
+// spend wall time. The CLI calls it when it saves an allowance, before it
+// applies the block, so the block's apps aren't closed in the moment before
+// the daemon's next cycle.
+func OpenByItself(detail *db.BlockDetail, s quota.State) quota.State {
+	if !s.Open && !s.Ended && s.MaxSessions == 0 && s.Remaining() > 0 && countsByUse(detail) {
+		s.Open, s.SessionEnd = true, 0
+	}
+	return s
 }
 
 // QuotaPeriod is the period a block's allowance is in at now (§3.6). For

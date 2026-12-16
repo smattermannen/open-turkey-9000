@@ -20,6 +20,9 @@
   session by itself while time is left and the block counts by use (an
   app, or sites with an extension browser): it lifts the block, locked or
   in a block window too (owner 2026-12-15, `TestAllowanceOpensByItself`).
+  `allowance set` opens it the same way (`enforce.OpenByItself`) before it
+  switches the block on and applies it: waiting for the daemon closed the
+  block's apps at once (owner 2026-12-16, `TestAllowanceSetLetsTheAppRun`).
   A session the user ended (`allowance end`, or `--for` ran out) sets
   `Ended`: not reopened until the next period or `allowance start`.
   With a limit, `allowance start` opens one (allowed while locked or in a

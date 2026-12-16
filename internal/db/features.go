@@ -159,6 +159,9 @@ func upgradeSchema(conn *sql.DB) error {
 	if err := migrateRetiredAdGroups(conn); err != nil {
 		return err
 	}
+	if err := migratePhraseNames(conn); err != nil {
+		return err
+	}
 	return migrateModes(conn)
 }
 

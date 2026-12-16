@@ -259,7 +259,7 @@ public sealed partial class EditableList : StackPanel
     void ShowCover()
     {
         var covered = !revealed && items.Count > 0;
-        cover.Content = Ui.Column(2, Ui.Strong($"{Words.Plural(items.Count, "entry", "entries")} hidden"), Ui.Note("Click to show"));
+        cover.Content = Ui.Column(2, Ui.Strong($"{Words.Plural(items.Count, "entry", "entries")} hidden"));
         if (cover.Content is StackPanel p) foreach (var c in p.Children) if (c is FrameworkElement f) f.HorizontalAlignment = HorizontalAlignment.Center;
         cover.Visibility = covered ? Visibility.Visible : Visibility.Collapsed;
         view.Visibility = covered ? Visibility.Collapsed : Visibility.Visible;

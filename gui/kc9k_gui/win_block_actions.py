@@ -52,9 +52,6 @@ class _BlockActions:
         if answer is None:
             dialog = Gtk.MessageDialog(
                 transient_for=self, modal=True, text=f"Who does {block['name']} apply to?",
-                secondary_text="For some accounts only, its websites are blocked in their browsers by the "
-                               "extension and its apps closed in their sessions. Fewer accounts weakens the "
-                               "block, so it isn't possible while it is locked.",
                 message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.OK_CANCEL)
             checks = {}
             for name in accounts:
@@ -97,7 +94,8 @@ class _BlockActions:
         box.set_spacing(12)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, f"set_margin_{side}")(18)
-        box.pack_start(dim(intro), False, False, 0)
+        if intro:
+            box.pack_start(dim(intro), False, False, 0)
         if extra is not None:
             box.pack_start(extra, False, False, 0)
         box.pack_start(picker, False, False, 0)
@@ -140,11 +138,7 @@ class _BlockActions:
         picker = LockPicker("stop", "stopped", LockPicker.ALL_KINDS, relock_any=True, partner=True)
         asked = self.lock_dialog(
             f"Add locks to {block['name']}" if active else f"Start {block['name']} with locks",
-            "New locks come after the ones already on, unlocked last. A kind it already has is "
-            "a second lock of that kind, after the others. "
-            "A lock that is on is never changed." if active else
-            "It starts with the locks below. Once on, a lock is never changed; more can be added.",
-            "Add locks", picker, need_lock=True)
+            "", "Add locks", picker, need_lock=True)  # owner 2026-12-16: labels only
         if asked is None:
             return
         chosen, relock_flags, secret = asked
@@ -792,9 +786,9 @@ class _BlockActions:
         if answer == "kc9k":
             terms = self.pick_kc9k_terms()
             if terms:
-                card.editor.add_imported(terms)
+                card.import_terms(terms)
                 self.message(f"{len(terms)} rendered terms are now a term set in the phrase editor of "
-                             f"'{name}'. Fill the other term set and click Add phrase.", Gtk.MessageType.INFO)
+                             f"'{name}'. Fill the other term set and click Save edits.", Gtk.MessageType.INFO)
             return
         if answer != "file":
             return
@@ -807,10 +801,10 @@ class _BlockActions:
         if found["phrases"]:
             self.run_steps([["phrase-set", "import", block, name, path]])
         elif found["terms"]:
-            card.editor.add_imported(word_set_terms(found["terms"]))
+            card.import_terms(word_set_terms(found["terms"]))
             note = f" ({len(found['sites'])} sites in the file were left out)" if found["sites"] else ""
             self.message(f"{len(found['terms'])} rendered terms are now a term set in the phrase editor of "
-                         f"'{name}'{note}. Fill the other term set and click Add phrase.", Gtk.MessageType.INFO)
+                         f"'{name}'{note}. Fill the other term set and click Save edits.", Gtk.MessageType.INFO)
         elif found["sites"]:
             if self.confirm("The file lists sites",
                             f"It lists {len(found['sites'])} sites, which belong in a list, not in a phrase "

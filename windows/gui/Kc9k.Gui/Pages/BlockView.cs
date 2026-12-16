@@ -154,7 +154,7 @@ public sealed class BlockView
             () => ImportFile(["block", "import-list", Name, "titles"]),
             () => Files.Export(window, ["block", "export-list", Name, "titles"], Name + " titles"),
             searchBox: true, hidden: true, multi: true, id: "Titles");
-        appTriggers = new TriggerEditor(window, "apps", "close", "Close the app", "When one of these apps runs:");
+        appTriggers = new TriggerEditor(window, "apps", "close", "Close the app", "When one of these apps runs");
         titleTriggers = new TriggerEditor(window, "titles", "close", "Close the window", "When a window with one of these titles is open:");
         var appsTab = Ui.Column(16,
             Ui.Wrap(6,
@@ -222,7 +222,7 @@ public sealed class BlockView
         delayWaitTime.Named("Delay break wait", "DelayWaitTime");
         delayRequest = Ui.Button("Request break", () => Simple(["break", "request"]), "DelayRequest");
         var keepLocks = Ui.Section("Breaks that keep the locks",
-            Form("Text break", relockCheck, relockTime, Ui.Text("then the block is back with its locks")),
+            Form("Text break", relockCheck, relockTime),
             Form("Delay break", delayBreakCheck, delayBreakTime, Ui.Text("after waiting"), delayWaitTime, delayRequest));
         relockCheck.Click += (_, _) => ShowChecked();
         delayBreakCheck.Click += (_, _) => ShowChecked();
@@ -779,13 +779,14 @@ public sealed class BlockView
             var shown = C.State?.FindBlock(name + " (draft)") ?? C.State?.FindBlock(name) ?? block;
             List<string> idle = [.. shown.Lists.Where(l => !l.IsExceptions && l.Entries.Count > 0 && l.Actions.Count == 0).Select(l => l.Name),
                 .. shown.PhraseSets.Where(p => p.Phrases.Count > 0 && p.Actions.Count == 0).Select(p => p.Name)];
+            idle.RemoveAll(l => Prefs.Current.NoActionQuiet.Contains($"{name}\t{l}"));
             if (idle.Count > 0)
             {
-                var (ok, never) = await C.Dialogs.AskNoAction(name, idle);
+                var (ok, never) = await C.Dialogs.AskNoAction(idle);
                 if (!ok) return false;
-                if (never)
+                if (never.Count > 0)
                 {
-                    Prefs.Current.NoActionOk.Add(name);
+                    Prefs.Current.NoActionQuiet.AddRange(never.Select(l => $"{name}\t{l}"));
                     Prefs.Current.Save();
                 }
             }
@@ -857,7 +858,7 @@ public sealed class BlockView
         if (block is null || state is null) return;
         var current = block.Users;
         var checks = state.Accounts.Select(a => new CheckBox { Content = a, IsChecked = current.Count == 0 || current.Contains(a) }.Named(a, "User_" + a)).ToList();
-        var body = Ui.Column(6, Ui.Text("For some accounts only, its websites are blocked in their browsers by the extension and its apps closed in their sessions. Fewer accounts weakens the block, so it isn't possible while it is locked."));
+        var body = Ui.Column(6);
         foreach (var c in checks) body.Children.Add(c);
         if (!await C.Dialogs.Ask($"Who does {block.Name} apply to?", body)) return;
         var chosen = checks.Where(c => c.IsChecked == true).Select(c => (string)c.Content).ToList();
@@ -892,7 +893,7 @@ public sealed class BlockView
             checks[key] = new CheckBox { Content = label, IsChecked = key == "url", MinWidth = 0 }.Named(label, "NewListWhere_" + key);
             boxes.Children.Add(checks[key]);
         }
-        var body = Ui.Column(10, Ui.Text("A name, and where it looks. Sites (reddit.com), URL entries and patterns (*casino*) match the URL; words (long cat) match words in the URL, title or text. One list can hold both."), entry, boxes);
+        var body = Ui.Column(10, Ui.Text("Name"), entry, boxes);
         bool Valid() => entry.Text.Trim().Length > 0 && checks.Values.Any(c => c.IsChecked == true);
         if (!await C.Dialogs.Ask(kind == "exceptions" ? "New exception list" : "New blacklist", body, "Create", Valid, w =>
             {

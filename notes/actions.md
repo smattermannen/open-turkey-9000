@@ -21,8 +21,10 @@
   GUIs pass `--no-action` (`block create`, `list create`, `phrase-set
   create`; `dropListActions`) so nothing is ticked. Saving a block whose
   lists/phrase sets hold something with no action asks first (GTK
-  `idle_lists`/`ask_no_action`, Windows `AskNoAction`; "Don't show again"
-  per block in the GUI preferences: `no_action_ok`, `NoActionOk`).
+  `no_action_idle`/`ask_no_action`, Windows `AskNoAction`; *No action
+  selected*, one "Don't show again for" box per idle list, kept in the GUI
+  preferences as `block<TAB>list`: `no_action_quiet`, `NoActionQuiet`;
+  the older whole-block `no_action_ok`/`NoActionOk` still silences a block).
 - Cards: *Looks at*, ad groups and every action behind one *Actions*
   button (GTK `actions_toggle`, Windows `{card}_Actions` expander);
   exception lists show *Looks at* only.

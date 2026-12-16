@@ -500,7 +500,7 @@ class MainActivity : Activity() {
                 }
             })
             addView(CheckBox(this@MainActivity).apply {
-                text = "Test mode: show what it finds instead of blocking"; isChecked = s.test
+                text = "Test mode"; isChecked = s.test
                 setOnCheckedChangeListener { _, v -> run { c, m -> c.setPhraseTest(m, b.name, s.name, v) } }
             })
             for (p in s.phrases) addView(removable(p.toString()) { run { c, m -> c.removePhrase(m, b.name, s.name, p) } }.apply {
@@ -526,6 +526,7 @@ class MainActivity : Activity() {
     /** Social media settings: parts of sites taken away while the block is on (by the extension). */
     private fun socialSettings(root: LinearLayout, b: Block) {
         root.addView(ui.heading("Social media settings"))
+        root.addView(ui.button("Apply all") { run { c, m -> c.setSocialAll(m, b.name) } })
         for ((site, presets) in Social.PRESETS.groupBy { it.site }) {
             root.addView(ui.text(site, 15f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) })
             for (p in presets) root.addView(CheckBox(this).apply {

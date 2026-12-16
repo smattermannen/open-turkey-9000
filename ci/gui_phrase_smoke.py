@@ -49,27 +49,33 @@ check(not hasattr(gui, "PhraseDialog"), "no pop-up phrase editor")
 card.edit_phrase(card.data["phrases"][1]["text"])
 d = card.editor
 check(d.get_text() == "[big-] [-gorilla] [x]? :3", "editor reads a phrase back: " + d.get_text())
-check(not card.save_phrase.get_visible(), "a loaded phrase has no Add phrase")
+check(card.add_phrase_button.get_visible() and card.editor_box.get_visible(), "Add phrase is there; the editor shows the loaded phrase")
 rows = d.rows.get_children()
 check(all(r.check.get_sensitive() for r in rows), "every set can be optional")
 rows[2].check.set_active(True)
 check(d.get_text() == "[big-] [-gorilla] [x]", "all necessary: length is the default: " + d.get_text())
-check(card.cancel_phrase.get_label() == "New phrase" and card.cancel_phrase.get_visible() and card.delete_phrase.get_visible(),
-      "New phrase and Delete phrase while changing")
+check(not hasattr(card, "cancel_phrase") and card.delete_phrase.get_visible(),
+      "owner 2026-12-16: no New phrase (only Add phrase makes one); Delete phrase while changing")
 # Owner 2026-12-15: a change to a loaded phrase waits for Save edits.
 check(win.has_edits(), "the change waits for Save edits")
 card.edit_phrase(None)
-check(not asked, "New phrase asks nothing: the change is kept until Save edits or Discard")
+check(not asked, "closing asks nothing: the change is kept until Save edits or Discard")
 win.form_drop(("phrase", card.data["name"], card.data["phrases"][1]["text"]))
-check(d.get_text() == "" and not card.save_phrase.get_visible(), "cleared editor has no Add phrase")
-check(not card.delete_phrase.get_visible(), "no Delete phrase for a new phrase")
+check(not card.editor_box.get_visible(), "no phrase open: no editor")
+card.add_phrase()
+check(card.editor_box.get_visible() and d.get_text() == "" and d.name.get_text() == "Phrase 3",
+      "Add phrase opens an empty editor on Phrase 3: " + d.name.get_text())
 rows = d.rows.get_children(); rows[0].entry.set_text("red"); rows[1].entry.set_text("car, truck")
 d.add_row(); d.rows.get_children()[2].entry.set_text("big"); d.rows.get_children()[2].check.set_active(False)
 check(d.get_text() == "[red] [car, truck] [big]?", "built phrase: " + d.get_text())
 d.length.set_value(3)
 text = d.get_text(); check(text == "[red] [car, truck] [big]? :3", "with length: " + text)
+check([r[0] for r in card.entries.store][-1] == "Phrase 3 (not saved)", "the new phrase is listed, not saved: %s" % [r[0] for r in card.entries.store])
+check(win.has_edits(), "a new phrase is an edit")
 for _ in range(10): d.add_row()
 check(len(d.rows.get_children()) == 13 and d.add_set.get_visible(), "more than 9 term sets")
+card.remove_loaded()
+check(not card.editor_box.get_visible() and not win.has_edits() and len(card.entries.store) == 2, "Delete phrase drops an unsaved new phrase")
 check(win.free_phrase_set_name() == "Phrase set 1", "unnamed phrase set gets a name")
 # Through the card: add, threshold, action, scope, test, rename.
 def settle():
@@ -78,14 +84,18 @@ def settle():
     pump(lambda: win.get_sensitive() and not win.busy)
     win.state = None; win.state_json = None; win.refresh(); pump(lambda: win.state is not None)
     win.show_block()
-card.edit_phrase(None); rows = card.editor.rows.get_children()
+card.add_phrase(); rows = card.editor.rows.get_children()
 rows[0].entry.set_text("red"); rows[1].entry.set_text("car, truck")
 card.editor.add_row(); card.editor.rows.get_children()[2].entry.set_text("big"); card.editor.rows.get_children()[2].check.set_active(False)
 card.editor.length.set_value(3)
 check(card.editor.get_text() == text, "rebuilt in the card")
-card.commit_phrase(); settle()
 s = json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]
-check(len(s["phrases"]) == 3, "phrase added through the card")
+check(len(s["phrases"]) == 2 and win.has_edits(), "a new phrase waits for Save edits")
+win.finish_draft("save"); settle()
+s = json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]
+check(len(s["phrases"]) == 3 and s["phrases"][2]["name"] == "Phrase 3", "phrase added with Save edits: %s" % [p["name"] for p in s["phrases"]])
+c3 = win.list_cards[-s["id"]]
+check(c3.editing and c3.editing["name"] == "Phrase 3" and "Phrase 3" in [r[0] for r in c3.entries.store], "the saved phrase stays open")
 card = win.list_cards[-s["id"]]
 card.action_checks["greyscale"].set_active(True); settle()
 card = win.list_cards[-s["id"]]
@@ -115,7 +125,7 @@ texts = [p["text"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["ph
 copied = "[a, b] [c, d, a, b] [e] [f] [g]? [h] [i]"
 check(copied in texts and seven not in texts and len(texts) == 4, "changed in place: %s" % texts)
 check(not msgs, "no error: %s" % msgs)
-check(card.editing and card.editing["text"] == copied and not card.save_phrase.get_visible(), "keeps editing the saved phrase")
+check(card.editing and card.editing["text"] == copied, "keeps editing the saved phrase")
 names = [p["name"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"]]
 check([r[0] for r in card.entries.store] == names, "list shows the change: %s" % [r[0] for r in card.entries.store])
 # Delete phrase removes the loaded one.
@@ -124,8 +134,7 @@ texts = [p["text"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["ph
 check(copied not in texts and len(texts) == 3 and card.editing is None, "Delete phrase: %s" % texts)
 # ...and leaves the editor empty: not a new unsaved phrase that Cancel asks
 # about (desktop 2026-11-20).
-asked.clear(); card.edit_phrase(None)
-check(not card.editor.get_text() and not card.unsaved() and not asked, "editor empty after Delete phrase")
+check(not card.editor_box.get_visible() and not card.unsaved(), "editor closed after Delete phrase")
 # The same when a periodic refresh reads the set before the delete's own
 # result lands (as on the desktop: the GUI refreshes every few seconds).
 red = "[red] [car, truck] [big]? :3"
@@ -140,8 +149,7 @@ def refresh_first(args, secret=None, then=None, timeout=120):
 win.run = refresh_first
 card.remove_loaded(); settle(); card = win.list_cards[-s["id"]]
 texts = [p["text"] for p in json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"]]
-asked.clear(); card.edit_phrase(None)
-check(red not in texts and not asked, "editor empty after Delete phrase, refresh first: %s" % texts)
+check(red not in texts and not card.editor_box.get_visible(), "editor closed after Delete phrase, refresh first: %s" % texts)
 # A one-ended bridge from the card is refused, with a message.
 msgs = []
 win.message = lambda text, *a, **k: msgs.append(text)
@@ -161,8 +169,9 @@ win.finish_draft("save"); settle(); card = win.list_cards[-s["id"]]
 p = [p for p in json.loads(cli("gui-state").stdout)["blocks"][0]["phrase_sets"][0]["phrases"] if p["text"] == first["text"]]
 check(p and p[0].get("name") == "Paints" and p[0]["sets"][0].get("name") == "Colour", "names saved: %s" % p)
 check("Paints" in [r[0] for r in card.entries.store], "the list shows the new name")
-card.edit_phrase(None)
+card.add_phrase()
 check(card.editor.name.get_text().startswith("Phrase "), "a new phrase gets Phrase N: " + card.editor.name.get_text())
+card.remove_loaded()
 # A phrase cluster: phrases typed whole, no recording into it.
 r = cli("cluster", "create", "Cats", "--phrases"); assert r.returncode == 0, r.stderr
 settle(); win.update_clusters()

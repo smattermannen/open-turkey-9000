@@ -216,21 +216,37 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
                 if l.get("kind") != "exceptions" and l.get("entries") and not l.get("actions")]
         return idle + [s["name"] for s in data.get("phrase_sets") or [] if s.get("phrases") and not s.get("actions")]
 
+    def no_action_idle(self, name):
+        """The idle lists of a block that still ask (idle_lists minus those
+        the user said not to ask about again; a block silenced whole before
+        2026-12-16 stays so)."""
+        prefs = self.get_application().prefs
+        if name in prefs.get("no_action_ok", []):
+            return []
+        quiet = set(prefs.get("no_action_quiet", []))
+        return [l for l in self.idle_lists(name) if f"{name}\t{l}" not in quiet]
+
     def ask_no_action(self, name, idle):
-        """Owner 2026-12-15: saving a block whose lists do nothing asks
-        first. True saves; "Don't show again" is kept per block."""
+        """Owner 2026-12-16: saving a block whose blacklists or phrase sets
+        do nothing asks first (Go back / Save anyway), with "Don't show
+        again for" each of them. True saves."""
         dialog = Gtk.MessageDialog(
             transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
-            text="No action ticked", secondary_text=", ".join(idle))
+            text="No action selected")
         dialog.add_button("Go back", Gtk.ResponseType.CANCEL)
         dialog.add_button("Save anyway", Gtk.ResponseType.OK)
-        tick = Gtk.CheckButton(label=f"Don't show again for {name}")
-        dialog.get_message_area().pack_start(tick, False, False, 0)
+        ticks = []
+        for list_name in idle:
+            tick = Gtk.CheckButton(label=f"Don't show again for {list_name}")
+            dialog.get_message_area().pack_start(tick, False, False, 0)
+            ticks.append((list_name, tick))
+        self.no_action_ticks = ticks  # for tests
         dialog.show_all()
         answer = dialog.run()
-        if answer == Gtk.ResponseType.OK and tick.get_active():
+        if answer == Gtk.ResponseType.OK and any(t.get_active() for _n, t in ticks):
             app = self.get_application()
-            app.prefs["no_action_ok"] = sorted(set(app.prefs.get("no_action_ok", [])) | {name})
+            app.prefs["no_action_quiet"] = sorted(set(app.prefs.get("no_action_quiet", []))
+                                                  | {f"{name}\t{n}" for n, t in ticks if t.get_active()})
             save_prefs(app.prefs)
         dialog.destroy()
         return answer == Gtk.ResponseType.OK

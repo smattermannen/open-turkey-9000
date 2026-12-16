@@ -635,9 +635,7 @@ class _ModesAndBlockView:
 
         self.relock_check = Gtk.CheckButton(label="Unlocking gives a break of")
         self.relock_minutes = DurationField(5 * 60, minimum=60, maximum=4 * 3600, width=8)
-        relock_row = form_row("Text break", self.relock_check, self.relock_minutes,
-                              Gtk.Label(label="then the block is back with its locks", valign=Gtk.Align.START,
-                                        margin_top=6))
+        relock_row = form_row("Text break", self.relock_check, self.relock_minutes)
         self.form_watch("relock", (self.relock_check, self.relock_minutes), self.relock_args)
         # §3.6 delay break: asked for, it begins after a countdown.
         self.delay_break_check = Gtk.CheckButton(label="Delay break of")
@@ -775,8 +773,8 @@ class _ModesAndBlockView:
         name = name or self.selected
         if not name:
             return
-        if how == "save" and name not in self.get_application().prefs.get("no_action_ok", []):
-            idle = self.idle_lists(name)
+        if how == "save":
+            idle = self.no_action_idle(name)
             if idle and not self.ask_no_action(name, idle):
                 return
         if how == "save" and self.form_edits(name):
@@ -1057,13 +1055,11 @@ class _ModesAndBlockView:
         dialog = Gtk.MessageDialog(
             transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.OK_CANCEL,
-            text="New exception list" if kind == "exceptions" else "New blacklist",
-            secondary_text="A name, and where it looks. Sites (reddit.com), URL entries and patterns "
-                           "(*casino*) match the URL; words (long cat) match words in the URL, title "
-                           "or text. One list can hold both.")
+            text="New exception list" if kind == "exceptions" else "New blacklist")
         entry = Gtk.Entry(activates_default=True)
         dialog.set_default_response(Gtk.ResponseType.OK)
         area = dialog.get_message_area()
+        area.pack_start(Gtk.Label(label="Name", xalign=0), False, False, 0)
         area.pack_start(entry, False, False, 0)
         checks = {}
         boxes = Gtk.Box(spacing=12)

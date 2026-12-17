@@ -129,7 +129,10 @@ public class ImportTests
             var phrases = Phrases(gui);
             Assert.Contains("[paint, bright] [wooden, boat]", phrases);
             Assert.Contains("[sunny, warm] [beach]", phrases);
-            Assert.Equal(4, phrases.Count);
+            // Owner 2026-12-16: the phrase the two imported term sets make in
+            // the editor waits for Save edits like every edit, and is saved.
+            Assert.Contains("[casino, poker, slot machine] [roulette, blackjack]", phrases);
+            Assert.Equal(5, phrases.Count);
             var blocked = Entries(gui, "Blocked");
             foreach (var e in new[] { "ads.example.net", "tracker.example.com", "banners.example.org", "lottery", "*.*", "poker", "slot machine" })
                 Assert.Contains(e, blocked);

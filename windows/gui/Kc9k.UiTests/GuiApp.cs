@@ -164,8 +164,16 @@ public sealed class GuiApp : IDisposable
     }
 
     /// <summary>Menus and flyouts open in their own popup windows.</summary>
-    public AutomationElement? DesktopByName(string text) =>
-        Automation.GetDesktop().FindFirstDescendant(c => c.ByName(text).And(c.ByProcessId(App.ProcessId)));
+    public AutomationElement? DesktopByName(string text)
+    {
+        // A desktop-wide search can time out on a busy runner (COMException
+        // 0x80131505): asked again, up to three times.
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return Automation.GetDesktop().FindFirstDescendant(c => c.ByName(text).And(c.ByProcessId(App.ProcessId))); }
+            catch (System.Runtime.InteropServices.COMException) when (attempt < 3) { Thread.Sleep(1000); }
+        }
+    }
 
     /// <summary>Presses a button (or opens a drop-down) through UI Automation,
     /// wherever it is on the page: no pointer, no scrolling.</summary>

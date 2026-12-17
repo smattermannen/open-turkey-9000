@@ -180,7 +180,7 @@ items §3.1.
     Windows UI tests in CI (changed, `SavingWithNoActionAsks` new); Android
     phrase names (its parser reads no names yet). M
 
-- [ ] `A22` **Owner report 2026-12-16** (block and phrase editor, all
+- [x] `A22` **Owner report 2026-12-16** (block and phrase editor, all
   three GUIs where they have it). Built: editing in a block was slow
   (principle 9): every command's two database opens read every entry
   (`migrateRetiredAdGroups`, `migrateCombinations`; 650 ms per command
@@ -208,7 +208,8 @@ items §3.1.
   a 100,000-entry block; `enforce` belongs to another session's work);
   Android has no drafts (each edit applies at once) and its phrase parser
   reads no names; Windows Automation's schedule-lock *Save* (another
-  session's area). M
+  session's area). Checked: GTK smokes, `make check` (db, cli),
+  Android unit tests, full Windows GUI CI run green. M
 
 - [ ] **Owner report 2026-11-20** (D3 left).
   - **D3** Instagram `instagram:following-only`: `/` → `/?variant=following`

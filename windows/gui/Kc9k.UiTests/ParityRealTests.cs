@@ -576,6 +576,7 @@ public class ParityRealTests
         Assert.Null(gui.DesktopByName("Something went wrong"));
         // "Don't show again" was for Shops only: saving again asks nothing
         // about it, but a second idle blacklist still asks.
+        gui.WaitFor(() => gui.ById("SaveEdits") is null, "the saved block read (no draft)");
         gui.Invoke("List_Shops_Where_title");
         gui.WaitFor(() => gui.Ran("list", "scope", "Work (draft)", "Shops", "title", "off"), "a second change");
         int Saves() => gui.Commands().Count(c => c.SequenceEqual(["block", "draft", "Work", "save"]));

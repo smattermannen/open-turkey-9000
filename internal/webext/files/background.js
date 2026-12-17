@@ -1026,6 +1026,11 @@ browser.tabs.onActivated.addListener((info) => {
   }
 });
 
+// What poll last wrote to storage (JSON), so an unchanged answer isn't
+// written again. Empty when this script starts: the first answer is written.
+let storedRules = "";
+let storedPage = "";
+
 async function poll() {
   try {
     // The header marks this as the extension checking in (see the daemon's
@@ -1050,11 +1055,25 @@ async function poll() {
       const rules = await response.json();
       apply(rules);
       checkForUpdate(rules.extension_version);
-      await browser.storage.local.set({
-        rules,
-        page: { lists: rules.lists || [], quota: (rules.quota || []).length > 0, social: rules.social || [], dark: rules.dark || null,
-          words: rules.words || "" },
-      });
+      // Stored only when changed: Firefox tells every page's script of each
+      // write, changed or not, and each one then compiled the lists and
+      // restyled its page every 3 seconds (a YouTube video stalled).
+      const page = { lists: rules.lists || [], quota: (rules.quota || []).length > 0, social: rules.social || [], dark: rules.dark || null,
+        words: rules.words || "" };
+      const rulesJson = JSON.stringify(rules);
+      const pageJson = JSON.stringify(page);
+      const write = {};
+      if (rulesJson !== storedRules) {
+        write.rules = rules;
+      }
+      if (pageJson !== storedPage) {
+        write.page = page;
+      }
+      if (Object.keys(write).length > 0) {
+        await browser.storage.local.set(write);
+        storedRules = rulesJson;
+        storedPage = pageJson;
+      }
       await closeNewlyBlockedTabs();
       daemonUp = true;
     } else {

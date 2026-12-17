@@ -326,7 +326,11 @@ function render() {
     style.id = STYLE_ID;
     parent.appendChild(style);
   }
-  style.textContent = css;
+  if (style.textContent !== css) {
+    // Only when it changed: each write makes the browser style the whole
+    // page again.
+    style.textContent = css;
+  }
 }
 
 let quotaOpen = false;
@@ -337,6 +341,7 @@ let social = [];
 // and a video outside the playlists let through is reported.
 let playlistSince = 0;
 let playlistFor = "";
+let playlistSeen = false; // the video at playlistFor was found in its playlist's panel
 
 function enforceSocial() {
   if (window !== window.top || social.length === 0) {
@@ -376,6 +381,10 @@ function checkPlaylistVideo(url) {
   if (playlistFor !== key) {
     playlistFor = key;
     playlistSince = Date.now();
+    playlistSeen = false;
+  }
+  if (playlistSeen) {
+    return; // found in the panel once: the panel redrawn or gone later says nothing
   }
   const items = document.querySelectorAll("ytd-playlist-panel-video-renderer a[href*=\"v=\"]");
   if (items.length === 0) {
@@ -391,7 +400,11 @@ function checkPlaylistVideo(url) {
       return false;
     }
   });
-  if (!inList && Date.now() - playlistSince > 4000) {
+  if (inList) {
+    playlistSeen = true;
+    return;
+  }
+  if (Date.now() - playlistSince > 4000) {
     browser.runtime.sendMessage({ type: "playlist-violation", url }).catch(() => {});
   }
 }
@@ -425,7 +438,17 @@ if (searchEngine) {
   }).observe(document, { childList: true, subtree: true });
 }
 
+// The page data load last took in (JSON): the same data again changes
+// nothing, so it isn't compiled and judged again (a browser may report a
+// write that changed nothing).
+let loadedJson = null;
+
 function load(page) {
+  const json = JSON.stringify(page || null);
+  if (json === loadedJson) {
+    return;
+  }
+  loadedJson = json;
   wordsMode = (page && page.words) || "";
   social = (page && page.social) || [];
   darkPages = (page && page.dark) || null;
@@ -672,12 +695,16 @@ let readWholeAt = 0;
 // up; anything with text of its own is read whole, so sentences stay whole.
 const READ_SLICE_MS = 8;
 let wholeRead = null; // { queue: [nodes], parts: [strings] } while reading
+// Short texts added since the last whole read (see readPageText).
+const SHORT_TEXT = 300;
+let shortRead = new Set();
 
 function readPageText(body) {
   if (!wholeRead && (!readWhole || (Date.now() - readWholeAt > REREAD_MS && addedNodes.size === 0))) {
     readWhole = true; // the observer collects additions from now on
     readWholeAt = Date.now();
     addedNodes = new Set();
+    shortRead = new Set();
     wholeRead = { queue: Array.from(body.childNodes), parts: [], length: 0 };
   }
   if (wholeRead) {
@@ -743,6 +770,16 @@ function readPageText(body) {
     }
     const text = node.nodeType === Node.ELEMENT_NODE ? el.innerText : node.textContent;
     if (text && text.trim()) {
+      // A short text shown again (a video player's captions, tooltips and
+      // menus come and go all the time) is read once: each time it was
+      // read again its words counted again, until a list acted on a page
+      // that never showed them that often.
+      if (text.length <= SHORT_TEXT) {
+        if (shortRead.has(text)) {
+          continue;
+        }
+        shortRead.add(text);
+      }
       pageText = (pageText + "\n" + text).slice(0, MAX_TEXT);
     }
   }

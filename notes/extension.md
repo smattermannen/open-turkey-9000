@@ -25,6 +25,15 @@
   regexes made at first use (`kc9kKeywordMatcher`), one-word terms via the
   word index; first read waits for idle after DOMContentLoaded
   (`queueScan`).
+- Page text read whole once per address, then only added nodes; a short
+  added text (≤ `SHORT_TEXT`) already read since the last whole read is
+  skipped (`shortRead`): a player's captions and tooltips drawn again and
+  again counted again until a list acted (YouTube video stopped, 2026-12-17).
+- Rules stored only when changed (`storedRules`, `storedPage`); `load`
+  ignores page data equal to the last (`loadedJson`); `render` writes its
+  style only on change. Firefox reports every `storage.local.set`, so each
+  page compiled lists and restyled every 3 s. `ci/content_harness_test.js`
+  "video page".
 - Frames judge their own text (`scanFrame`, R-LIST-4) and ask the
   background (`frame-hits` → `frameHit`) for the block page.
 - Browser policy stops many pages before the extension sees the request; it
@@ -146,7 +155,9 @@ Browser test: `ci/extras_test.py` (ids `block`, `kind`, `found`).
 - Playlist = its address in an exception list (`kc9k social B playlist ID
   on|off`); `db.withPlaylists` adds `youtube:playlist=<id>` and the
   `youtube.com/watch` exception, unstored. Videos need `list=` and must be
-  in the shown playlist panel (`checkPlaylistVideo`).
+  in the shown playlist panel (`checkPlaylistVideo`); once found there
+  the video stays let through (`playlistSeen`: the panel redrawn later
+  sent the tab to the block page).
 
 ## Toolbar button (`popup.js`)
 

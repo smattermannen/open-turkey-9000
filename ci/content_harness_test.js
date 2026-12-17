@@ -413,6 +413,39 @@ async function main() {
   check("and mark nothing", await plain.evaluate(() => document.querySelectorAll("[data-kc9k-noimg]").length) === 0);
   await plain.close();
 
+  // A video page: the player draws the same caption and tooltip again and
+  // again. Each was read once more and its words counted again, until a
+  // list that needs a word 5 times acted on a page that showed it once
+  // (the owner's YouTube video stopped after about a minute). The same
+  // page data told again (Firefox reports every write) changes nothing.
+  const video = await browser.newPage();
+  await video.route("http://video.example/**", (route) => route.fulfill({ status: 200, contentType: "text/html",
+    body: "<!doctype html><title>Video</title><p>A video page with ordinary words.</p><div id='cc'></div>" +
+      "<script>let n = 0; setInterval(() => { const cc = document.getElementById('cc'); cc.textContent = '';" +
+      " const s = document.createElement('span'); s.textContent = 'a zebra crossing'; cc.appendChild(s); n++; }, 50);</script>" }));
+  await video.addInitScript((stored) => {
+    const changed = [];
+    window.hits = [];
+    window.browser = {
+      storage: { local: { get: async () => ({ page: stored }) }, onChanged: { addListener(f) { changed.push(f); } } },
+      runtime: { sendMessage: async (m) => { if (m.type === "page-hits") window.hits.push(m); }, onMessage: { addListener() {} } },
+    };
+    setInterval(() => changed.forEach((f) => f({ page: { newValue: JSON.parse(JSON.stringify(stored)) } })), 300);
+  }, { lists: [{ id: 9, block: "b", name: "Words", url: [], title: [], text: ["zebra"],
+    actions: [{ action: "no-video", distinct: 1, hits: 5 }], except: { url: [], title: [], text: [] } }] });
+  await video.addInitScript(script);
+  await video.goto("http://video.example/watch");
+  await video.waitForTimeout(3000);
+  const styleWrites = await video.evaluate(() => new Promise((resolve) => {
+    let writes = 0;
+    new MutationObserver((r) => { writes += r.length; }).observe(document.head, { childList: true, subtree: true, characterData: true });
+    setTimeout(() => resolve(writes), 1500);
+  }));
+  check("a caption drawn again and again is counted once", (await video.evaluate(() => window.hits.length)) === 0,
+    await video.evaluate(() => window.hits));
+  check("the same page data told again restyles nothing", styleWrites === 0, styleWrites);
+  await video.close();
+
   // The toolbar button's popup (owner, 2026-11-16): "Exempt from dark
   // pages" when dark pages are on, and back again.
   const popupHtml = fs.readFileSync(path.join(FILES, "popup.html"), "utf8")

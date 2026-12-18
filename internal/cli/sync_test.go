@@ -273,3 +273,19 @@ func TestTamperSettingsInProjectAndSync(t *testing.T) {
 		t.Error("installer stayed on: the upload has it off")
 	}
 }
+
+// The GUIs hide the account, sync and accountability partner while the
+// build has no cloud (ROADMAP §0 limited release): gui-state says which.
+func TestGUIStateSaysWhetherTheCloudIsThere(t *testing.T) {
+	testDB(t)
+	notTerminal(t)
+	if state := capture(t, "gui-state"); !strings.Contains(state, `"cloud":false`) {
+		t.Errorf("no cloud in this build, gui-state: %.300s", state)
+	}
+	f := cloudtest.New()
+	defer f.Close()
+	mustRun(t, "account", "server", f.URL, cloudtest.AnonKey)
+	if state := capture(t, "gui-state"); !strings.Contains(state, `"cloud":true`) {
+		t.Errorf("a cloud set: gui-state: %.300s", state)
+	}
+}

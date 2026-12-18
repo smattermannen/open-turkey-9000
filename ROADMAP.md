@@ -25,6 +25,7 @@ its bypass prevention).
 
 | ID | Item | SPEC | Notes | Needs |
 |---|---|---|---|---|
+| L1 | Limited release: what is fixed now, what waits | principle 9, §4.11, §4.14, §4.15 | extension, sync, gui | agent, owner |
 | A17 | Flaky CI checks fixed: Windows desktop check's lost key left | principle 9 | testing | win-ci |
 | A19 | Owner report 2026-12-15, part 1: Windows UI tests and Android build in CI; the owner's look | §3.6, §4.3, §4.6, §4.10, R-GUI-3 | allowance, gui, gui-windows, circadian | win-ci, owner |
 | A20 | Owner report 2026-12-15, part 2: blocked page, phrase editor names, actions button, ads, wording | §4.3, §3.9, R-PAGE-1 | extension, lists, actions | agent |
@@ -92,6 +93,29 @@ its bypass prevention).
 **Android resumed** (owner, 2026-11-24: "take all functionality from the
 Windows app and put it in the Android app"): its plan is SPEC §8, its
 items §3.1.
+
+- [ ] `L1` **Limited release** (owner 2026-12-17: "put future
+  functionality and half built things on hold … make sure that what we
+  have now WORKS and WORKS WELL"). The release: the computer program
+  (Linux `.deb`/`install.sh`, Windows setup.exe/MSI, W61), GTK and
+  Windows GUIs, the extension in LibreWolf (Firefox family). Order:
+  - Now (agent): bugs in what ships, in §0 order: `A17` (CI only),
+    `A22`'s left `gui-state` cost, the SQLite busy gap (§0.2 known gap),
+    owner reports as they come. Done 2026-12-17: YouTube video stopping
+    after about a minute (extension 1.37.1, `notes/extension.md`); the
+    account, sync and accountability partner hidden in a build without
+    KC9K's cloud (`gui-state` `cloud`; GTK Account page and the lock
+    dialog's partner box; Windows and Android have none).
+  - Now (owner): W61's list (signing, keys, host, first tag); real use on
+    the laptop for §0.2.
+  - On hold until after the release: Android (`C3`, `C4`, `N0`–`N9`,
+    A21's Android part), cross-device sync (`2.10`), accountability
+    partner (`2.13`), website sign-in (`2.14`'s account part), Chrome,
+    Edge, Firefox and Bing as supported browsers (`2.12`, `2.17`),
+    `2.11` beyond the `.deb` and setup.exe, W60's remaining steps (only a
+    bug in them is fixed now), `2.1`'s several screens and GNOME/MATE,
+    `2.6`, testers (`C1`, `C2`). Their code stays; nothing new is built
+    on them.
 
 - [ ] `A17` **Flaky CI checks** (found 2026-11-23 while fixing A16).
   Linux and Android part done: `ci/match_test.js` (fastest of 3 rounds)

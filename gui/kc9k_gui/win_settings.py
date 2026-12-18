@@ -877,6 +877,9 @@ class _SettingsPages:
         self.password_status.set_markup("<b>On.</b>" if has_password else "Not set.")
         self.password_set_button.set_label("Change password…" if has_password else "Set password…")
         self.password_remove_button.set_visible(has_password)
+        # The accountability partner waits for KC9K's cloud (ROADMAP L1).
+        self.password_partner_button.set_no_show_all(True)
+        self.password_partner_button.set_visible(bool(self.state.get("cloud")))
         self.password_locks.set_visible(has_password)
         self.updating, was = True, self.updating
         self.password_locks.set_active(self.state.get("password_for_locks", False))

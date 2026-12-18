@@ -62,7 +62,7 @@
   date), `LockPicker` (every lock kind shown at once, no More locks;
   fields that depend on a tick shown only when ticked; `relock_any=True` for blocks,
   modes, hotkeys; setting locks: re-lock only with text/password;
-  `partner=True`, a block's Add locks… only: "My accountability partner
+  `partner=` gui-state `cloud`, a block's Add locks… only: "My accountability partner
   holds it" → `--password-stdin --partner-holds`, no password typed;
   Settings > Passwords "Partner holds it…" → `password set
   --partner-holds`).
@@ -139,7 +139,9 @@
   when all four engines are; its lock line shows the first engine still
   locked, Unlock… unlocks that one); social media *Apply all* runs
   `social B all on`.
-- Account page (`win_account.py`, §4.14, area settings): `account status
+- Account page (`win_account.py`, §4.14, area settings): in the sidebar
+  only while gui-state says `cloud` (a build or `account server` with
+  KC9K's cloud; ROADMAP `L1`: on hold), `update_dashboard`. `account status
   --json` read in the background when shown and after each command
   (`refresh_account`; one asked while another runs runs again after it,
   `account_again`: the running one may have read before the change);

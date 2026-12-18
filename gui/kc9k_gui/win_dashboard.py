@@ -85,6 +85,14 @@ class _DashboardPage:
         self.dash_desktop.set_text(warning)
         self.dash_desktop.set_visible(bool(warning))
         self.dash_escape_hatch.set_visible(bool(self.state.get("escape_hatch")))
+        # Account, sync and accountability partner wait for KC9K's cloud
+        # (ROADMAP §0 limited release): hidden in a build without it.
+        account = getattr(self, "nav_rows", {}).get("account")
+        if account is not None:
+            account.set_no_show_all(True)
+            account.set_visible(bool(self.state.get("cloud")))
+            if not self.state.get("cloud") and self.stack.get_visible_child_name() == "account":
+                self.nav.select_row(self.nav_rows["dashboard"])
         blocks = self.state["blocks"]
         active = [b for b in blocks if b["active"]]
         locked = [b for b in active if b.get("locked") or b.get("lock_seconds") or b.get("char_locked")

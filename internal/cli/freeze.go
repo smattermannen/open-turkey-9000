@@ -385,13 +385,17 @@ type guiState struct {
 	Strict        bool     `json:"strict"`
 	NoEscape      bool     `json:"no_escape"`
 	EscapeHatch   bool     `json:"escape_hatch"` // testing builds (TAGS=devmaster): the GUI shows its button
-	ResetGuard    bool     `json:"reset_guard"`  // §3.8 installer media guard
-	Stats         bool     `json:"stats"`
-	StatsPrivate  bool     `json:"stats_skip_private"` // §4.9
-	Accounts      []string `json:"accounts"`           // §3.2: people accounts of this computer
-	LibreWolf     string   `json:"librewolf"`
-	Chrome        bool     `json:"chrome"` // Google Chrome or Chromium installed
-	Extension     string   `json:"extension_status"`
+	// Cloud: this build (or 'account server') has KC9K's cloud, so the GUI
+	// shows the account, sync and accountability partner; without it they
+	// are on hold (ROADMAP §0 limited release) and hidden.
+	Cloud        bool     `json:"cloud"`
+	ResetGuard   bool     `json:"reset_guard"` // §3.8 installer media guard
+	Stats        bool     `json:"stats"`
+	StatsPrivate bool     `json:"stats_skip_private"` // §4.9
+	Accounts     []string `json:"accounts"`           // §3.2: people accounts of this computer
+	LibreWolf    string   `json:"librewolf"`
+	Chrome       bool     `json:"chrome"` // Google Chrome or Chromium installed
+	Extension    string   `json:"extension_status"`
 	// ExtensionMissing: no supported browser, or the extension is needed
 	// and a supported browser runs without it (§4.10 install dialog):
 	// those in ExtensionMissingIn.
@@ -506,6 +510,8 @@ var guiStateCmd = &cobra.Command{
 		}
 		state.NoEscape = noEscape == "on"
 		state.EscapeHatch = escapeHatchBuilt
+		_, cloudErr := cloudClient(database)
+		state.Cloud = cloudErr == nil
 		_, state.License = licenseState(database)
 		state.LicenseKeys = licenseApplies
 		state.ResetGuard = enforce.ResetGuardOn(database)

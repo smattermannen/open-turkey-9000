@@ -45,6 +45,9 @@ def settle():
 msgs = []
 win.message = lambda text, *a, **k: msgs.append(text)
 win.state = None; win.refresh(); pump(lambda: win.state is not None)
+# A build without KC9K's cloud: account, sync and partner wait (ROADMAP §0).
+check(not win.nav_rows["account"].get_visible(), "no cloud in this build: no Account page in the sidebar")
+check(not win.password_partner_button.get_visible(), "and no Partner holds it… for the settings password")
 
 def titles(page):
     """Section headings of a page, top to bottom."""

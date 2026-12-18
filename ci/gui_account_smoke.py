@@ -75,6 +75,8 @@ def account():
 
 
 try:
+    win.state = None; win.refresh(); pump(lambda: win.state is not None)
+    check(win.nav_rows["account"].get_visible(), "a cloud set: the Account page is in the sidebar")
     win.stack.set_visible_child_name("account")
     st = account()
     check(st.get("available") and not st.get("email"), f"signed out at first: {st}")

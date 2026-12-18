@@ -136,6 +136,16 @@ for name in ("Blocked", "Exceptions", "Mixed", "Spared"):
     want = ["url", "title", "text"] + ([] if card.is_exceptions else ["ads"])
     check(list(card.place_checks) == want and
           [n for n, c in card.place_checks.items() if c.get_active()] == card.data["where"], "%s card boxes" % name)
+# SPEC §4 Layout (owner 2026-12-18): the block's first lists show
+# collapsed; one added while it is open shows open; the row opens a list;
+# Rename… and Delete… are behind ⋯.
+by_name = {c.data["name"]: c for c in win.list_cards.values()}
+check(not by_name["Blocked"].body.get_reveal_child() and by_name["Mixed"].body.get_reveal_child(),
+      "first lists collapsed, an added one open")
+by_name["Blocked"].header.clicked()
+check(by_name["Blocked"].body.get_reveal_child(), "the row opens the list")
+menu = [b.get_label() for b in by_name["Blocked"].more_menu[1].get_child().get_children()]
+check(menu == ["Rename…", "Delete…"], "⋯ holds Rename… and Delete…: %s" % menu)
 card = next(c for c in win.list_cards.values() if isinstance(c, gui.ListCard) and c.data.get("name") == "Blocked")
 card.place_checks["title"].set_active(True); settle()
 check(lists()["Blocked"]["where"] == ["url", "title"], "Blocked ticks title from its card")

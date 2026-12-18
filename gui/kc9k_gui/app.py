@@ -150,6 +150,9 @@ button.kc9k-tile:active { background-color: mix(@theme_base_color, @theme_fg_col
 .kc9k-brand { font-weight: 700; font-size: 1.05em; }
 frame.kc9k-listcard > border { border-radius: 14px; border: 1px solid alpha(@theme_fg_color, 0.06);
   background-color: @theme_base_color; box-shadow: 0 1px 2px alpha(black, 0.05), 0 4px 14px alpha(black, 0.05); }
+button.kc9k-list-head { padding: 8px 6px; border-radius: 8px; }
+button.kc9k-list-head:checked { background-color: transparent; box-shadow: none; }
+button.kc9k-list-head:hover { background-color: alpha(@theme_fg_color, 0.04); }
 button.kc9k-help { padding: 0 6px; min-height: 0; min-width: 0; border-radius: 999px; }
 
 /* The grip under a list: drag to make it taller. */

@@ -467,17 +467,7 @@ class ListCard(Gtk.Frame):
         self.window, self.data = window, data
         self.filling = False
         self.is_exceptions = data["kind"] == "exceptions"
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
-        self.add(box)
-
-        top = Gtk.Box(spacing=6)
-        self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        top.pack_start(self.title, True, True, 0)
-        for label, handler in (("Delete…", self.delete), ("Rename…", self.rename)):
-            button = Gtk.Button(label=label, relief=Gtk.ReliefStyle.NONE)
-            button.connect("clicked", handler)
-            top.pack_end(button, False, False, 0)
-        box.pack_start(top, False, False, 0)
+        box = self.make_shell()
 
         # §3.2: no list types; the scope boxes say where each entry is
         # matched (sites and URL entries against the URL, words anywhere).
@@ -578,6 +568,54 @@ class ListCard(Gtk.Frame):
             search=True, hidden=True, multi=True, size_key="website list")
         box.pack_start(self.entries, True, True, 0)
         self.update(data)
+
+    def make_shell(self):
+        """SPEC §4 Layout (owner 2026-12-18, G1): a collapsed row (chevron,
+        name, kind and count) that opens the list; Rename… and Delete…
+        behind ⋯. Returns the box the list's contents go in."""
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(outer)
+        top = Gtk.Box(spacing=4, margin_start=6, margin_end=8, margin_top=4, margin_bottom=4)
+        self.header = Gtk.ToggleButton(relief=Gtk.ReliefStyle.NONE)
+        self.header.get_style_context().add_class("kc9k-list-head")
+        head = Gtk.Box(spacing=8)
+        self.chevron = Gtk.Image.new_from_icon_name("pan-end-symbolic", Gtk.IconSize.MENU)
+        head.pack_start(self.chevron, False, False, 0)
+        self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        head.pack_start(self.title, True, True, 0)
+        self.header.add(head)
+        top.pack_start(self.header, True, True, 0)
+        more = Gtk.MenuButton(relief=Gtk.ReliefStyle.NONE, valign=Gtk.Align.CENTER,
+                              tooltip_text="Rename or delete the list")
+        more.add(Gtk.Image.new_from_icon_name("view-more-symbolic", Gtk.IconSize.BUTTON))
+        popover = Gtk.Popover()
+        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin=8)
+        for label, handler in (("Rename…", self.rename), ("Delete…", self.delete)):
+            button = Gtk.Button(label=label, relief=Gtk.ReliefStyle.NONE)
+            button.get_child().set_xalign(0)
+            button.connect("clicked", lambda b, h=handler: (popover.popdown(), h(b)))
+            menu.pack_start(button, False, False, 0)
+        menu.show_all()
+        popover.add(menu)
+        more.set_popover(popover)
+        self.more_menu = (more, popover)  # for tests
+        top.pack_end(more, False, False, 0)
+        outer.pack_start(top, False, False, 0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=14, margin_end=14,
+                      margin_bottom=14)
+        self.body = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN, transition_duration=180)
+        self.body.add(box)
+        outer.pack_start(self.body, False, False, 0)
+        self.header.connect("toggled", lambda t: self.set_open(t.get_active()))
+        return box
+
+    def set_open(self, on):
+        """Opens or collapses the list; kept through refreshes."""
+        if self.header.get_active() != on:
+            self.header.set_active(on)  # comes back here through toggled
+            return
+        self.body.set_reveal_child(on)
+        self.chevron.set_from_icon_name("pan-down-symbolic" if on else "pan-end-symbolic", Gtk.IconSize.MENU)
 
     def update(self, data):
         self.data = data
@@ -1005,17 +1043,7 @@ class PhraseSetCard(ListCard):
         self.window, self.data = window, data
         self.filling = False
         self.is_exceptions = False
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12)
-        self.add(box)
-
-        top = Gtk.Box(spacing=6)
-        self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        top.pack_start(self.title, True, True, 0)
-        for label, handler in (("Delete…", self.delete), ("Rename…", self.rename)):
-            button = Gtk.Button(label=label)
-            button.connect("clicked", handler)
-            top.pack_end(button, False, False, 0)
-        box.pack_start(top, False, False, 0)
+        box = self.make_shell()
 
         self.place_checks = {}
         places = Gtk.Box(spacing=12)

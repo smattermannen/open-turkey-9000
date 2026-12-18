@@ -1017,6 +1017,9 @@ class _ModesAndBlockView:
             if list_id not in ids:
                 card = self.list_cards.pop(list_id)
                 card.get_parent().remove(card)
+        # Lists show collapsed (SPEC §4 Layout); one added while the block
+        # is open, or a block's only list, shows open.
+        fresh = not self.list_cards
         for entry in lists:
             card = self.list_cards.get(entry["id"])
             if card is None:
@@ -1024,6 +1027,7 @@ class _ModesAndBlockView:
                 self.list_cards[entry["id"]] = card
                 self.list_boxes[entry["kind"]].pack_start(card, False, False, 0)
                 card.show_all()
+                card.set_open(not fresh or len(lists) == 1)
             card.update(entry)
 
     def create_list(self, _button, kind):

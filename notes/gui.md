@@ -36,6 +36,11 @@
   Protection; `tab_pages`, `open_tab`, `shown_tab`; old tab names
   "Breaks & allowance"/"Bypass prevention" map to them), "mode"
   (`open_mode`, `update_mode_view`).
+- Lists (SPEC §4 Layout): `ListCard.make_shell` (also `PhraseSetCard`): a
+  `header` toggle row (chevron, name, kind and count) opens `body` (a
+  `Revealer`); Rename…/Delete… behind ⋯ (`more_menu`). `update_lists`
+  shows a block's first lists collapsed; one added while it is open, or
+  its only list, open (`set_open`).
 - Owner 2026-12-15: a button that can't be used is hidden, never greyed
   (`show_if`, or `set_visible` with `no_show_all`); switches that show a
   locked state stay greyed. No explaining texts: `help_button` and the

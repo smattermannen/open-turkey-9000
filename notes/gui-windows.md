@@ -90,7 +90,7 @@
   `Tables.SidePages` (Overview, Blocks, Statistics, Settings, Ctrl+1–4);
   the others are rows on Settings (`SettingsPage.AddPages`, `Open_KEY`),
   each under "← Settings" (`BackToSettings_KEY`), Settings selected
-  meanwhile (`selecting`); `GuiApp.Page` opens them that way: `OverviewPage`
+  meanwhile (`selecting`); `GuiApp.Page` opens them that way (a click a dialog takes: the item's UIA pattern, checked by `PageTitle`): `OverviewPage`
   (G1: hero with `Status` word, headline, device pills only when on,
   `DeviceLine` = the global ladder; "On now" rows without the On pill;
   tiles `QuickMonk`, `QuickFreeze`; "Today" with `TileSites`/`TileApps`

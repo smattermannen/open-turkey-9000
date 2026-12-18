@@ -1062,10 +1062,10 @@ Still open from the report (built and in CI; what was built is in
   whole block, so the user couldn't edit the rest); the user may change
   the block's other parts. Database and extension rules stay plain text
   (owner: reading them there is the reader's own doing); the lists are
-  kept out of the public repository. Open: how a user handles a false
-  positive in a list they can't see (exception; the blocked page names
-  the list, not the word); how updated lists reach users (adding entries
-  is strengthening, removing one from a locked block is refused).
+  kept out of the public repository. False positives accepted (owner):
+  most only take images away; users add exceptions or record. Open: how
+  updated lists reach users (adding entries is strengthening, removing
+  one from a locked block is refused).
 
 - PROPOSED (By claude) 2026-12-05 (`W60`): one GUI for Linux and Windows,
   in HTML/JS shown in each system's web view (WebView2, WebKitGTK),

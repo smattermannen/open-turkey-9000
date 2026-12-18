@@ -36,9 +36,14 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
 
         root = Gtk.Box()
         self.add(root)
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
-        # The sidebar: each page with its icon (R-GUI-3: recognised at a
-        # glance), the app's name on top.
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=150)
+        # The sidebar (SPEC §4 Layout): Overview, Blocks, Statistics,
+        # Settings, each with its icon; the other pages open from Settings
+        # (self.more_list, filled below, packed by build_settings).
+        self.more_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.more_list.get_style_context().add_class("kc9k-rows")
+        self.more_list.connect("row-activated", lambda _list, row: self.stack.set_visible_child_name(row.page))
+        self.side_rows = {}
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         side.get_style_context().add_class("kc9k-sidebar")
         side.set_size_request(200, -1)
@@ -64,30 +69,46 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         content.pack_start(self.banner, False, False, 0)
         content.pack_start(self.stack, True, True, 0)
 
+        side_pages = ("dashboard", "blocks", "stats", "settings")
         for name, title, icon, build in (
                 ("dashboard", "Overview", "go-home-symbolic", self.build_dashboard),
                 ("blocks", "Blocks", "action-unavailable-symbolic", self.build_blocks),
+                ("stats", "Statistics", "x-office-presentation-symbolic", self.build_stats),
                 ("schedules", "Schedules", "x-office-calendar-symbolic", self.build_schedules_page),
                 ("places", "Places", "mark-location-symbolic", self.build_places_page),
                 ("hotkeys", "Hotkeys", "input-keyboard-symbolic", self.build_hotkeys_page),
                 ("clusters", "Presets", "view-list-symbolic", self.build_clusters),
-                ("stats", "Statistics", "x-office-presentation-symbolic", self.build_stats),
                 ("circadian", "Circadian rhythm", "weather-clear-night-symbolic", self.build_circadian),
-                ("settings", "Settings", "emblem-system-symbolic", self.build_settings),
-                ("account", "Account", "avatar-default-symbolic", self.build_account)):
-            self.stack.add_titled(self.guarded(name, title, build()), name, title)
+                ("account", "Account", "avatar-default-symbolic", self.build_account),
+                ("settings", "Settings", "emblem-system-symbolic", self.build_settings)):
+            page = self.guarded(name, title, build())
             row = Gtk.ListBoxRow()
             row.page = name
             line = Gtk.Box(spacing=12)
             line.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU), False, False, 0)
             line.pack_start(Gtk.Label(label=title, xalign=0), True, True, 0)
             row.add(line)
-            self.nav.add(row)
+            if name in side_pages:
+                self.nav.add(row)
+                self.side_rows[name] = row
+            else:
+                # A page opened from Settings: a way back above it.
+                line.pack_end(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU), False, False, 0)
+                self.more_list.add(row)
+                back = Gtk.Button(label="← Settings", halign=Gtk.Align.START, relief=Gtk.ReliefStyle.NONE,
+                                  margin_start=18, margin_top=10)
+                back.get_style_context().add_class("kc9k-link")
+                back.connect("clicked", lambda _b: self.stack.set_visible_child_name("settings"))
+                wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                wrap.pack_start(back, False, False, 0)
+                wrap.pack_start(page, True, True, 0)
+                page = wrap
+            self.stack.add_titled(page, name, title)
             self.nav_rows[name] = row
-        self.nav.connect("row-selected", lambda _list, row: row and self.stack.set_visible_child_name(row.page))
+        self.nav.connect("row-selected", lambda _list, row: row and self.home_page() != row.page
+                         and self.stack.set_visible_child_name(row.page))
         # §4.2: Blocks in the sidebar opens the block list, also from a block.
-        self.nav.connect("row-activated", lambda _list, row: row.page == "blocks" and hasattr(self, "blocks_stack")
-                         and self.blocks_stack.set_visible_child_name("cards"))
+        self.nav.connect("row-activated", self.side_activated)
         self.stack.connect("notify::visible-child-name", self.page_changed)
         self.nav.select_row(self.nav_rows["dashboard"])
 
@@ -783,6 +804,20 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
 
 
     # Access passwords ----------------------------------------------------
+    def home_page(self):
+        """The sidebar page the shown page belongs to: a page opened from
+        Settings belongs to Settings (SPEC §4 Layout)."""
+        name = self.stack.get_visible_child_name()
+        return name if name in getattr(self, "side_rows", {}) else "settings"
+
+    def side_activated(self, _list, row):
+        # §4.2: Blocks in the sidebar opens the block list, also from a block;
+        # Settings comes back to Settings from a page opened from it.
+        if row.page == "blocks" and hasattr(self, "blocks_stack"):
+            self.blocks_stack.set_visible_child_name("cards")
+        if row.page != self.stack.get_visible_child_name():
+            self.stack.set_visible_child_name(row.page)
+
     def guarded(self, name, title, page):
         """The page under a cover that asks for its password while locked."""
         stack = Gtk.Stack()

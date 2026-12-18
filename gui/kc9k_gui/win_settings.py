@@ -68,6 +68,8 @@ class _SettingsPages:
         """Groups in the order of SPEC §4.10."""
         scroll, box = page_box()
         page_header(box, "Settings", "How Killer Chicken looks, what protects it, and what it may never do.")
+        # SPEC §4 Layout: the pages that open from Settings, first.
+        box.pack_start(card(self.more_list, kind="kc9k-tight"), False, False, 0)
 
         theme = Gtk.ComboBoxText(valign=Gtk.Align.CENTER)
         for key, label in THEMES:

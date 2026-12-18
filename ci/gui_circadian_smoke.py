@@ -220,14 +220,16 @@ check(len(page.warnings.get_children()) == 1 and page.warnings.get_visible(), "a
 check("paused until" in page.lane_values["kelvin"].get_text(), "and marked on the clip")
 win.run(["circadian", "resume", "kelvin"]); settle()
 check(not show()["lanes"][2]["paused_until"] and not page.warnings.get_children(), "Resume ends the pause")
-# Owner, 2026-11-16: no Circadian section in Settings (it has its own page).
+# Owner, 2026-11-16: no Circadian section in Settings (it has its own page,
+# listed among the pages Settings opens, §4 Layout).
 def labels(root):
     out = [root.get_text()] if isinstance(root, Gtk.Label) else []
-    if isinstance(root, Gtk.Container):
+    if isinstance(root, Gtk.Container) and root is not win.more_list:
         for child in root.get_children():
             out += labels(child)
     return out
 check("Circadian rhythm" not in labels(win.stack.get_child_by_name("settings")), "Settings has no Circadian section")
+check(win.nav_rows["circadian"].get_parent() is win.more_list, "Circadian rhythm opens from Settings")
 
 # The wallpaper timeline: drag an end, then the whole bar (a minute a pixel).
 page.background = real_background

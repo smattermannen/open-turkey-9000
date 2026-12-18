@@ -46,7 +46,18 @@ msgs = []
 win.message = lambda text, *a, **k: msgs.append(text)
 win.state = None; win.refresh(); pump(lambda: win.state is not None)
 # A build without KC9K's cloud: account, sync and partner wait (ROADMAP §0).
-check(not win.nav_rows["account"].get_visible(), "no cloud in this build: no Account page in the sidebar")
+check(not win.nav_rows["account"].get_visible(), "no cloud in this build: no Account page in Settings")
+check(list(win.side_rows) == ["dashboard", "blocks", "stats", "settings"]
+      and [r.page for r in win.nav.get_children()] == list(win.side_rows),
+      "the sidebar: Overview, Blocks, Statistics, Settings (§4 Layout): %s" % [r.page for r in win.nav.get_children()])
+for sub in ("schedules", "places", "hotkeys", "clusters", "circadian", "account"):
+    check(win.nav_rows[sub].get_parent() is win.more_list, sub + " opens from Settings")
+for page in ("places", "settings"):
+    win.stack.get_child_by_name(page).show()  # the window is never shown; a stack shows only visible pages
+win.stack.set_visible_child_name("places"); settle()
+check(win.nav.get_selected_row() is win.side_rows["settings"], "a page opened from Settings keeps Settings chosen in the sidebar")
+win.nav.emit("row-activated", win.side_rows["settings"]); settle()
+check(win.stack.get_visible_child_name() == "settings", "Settings in the sidebar comes back to Settings")
 check(not win.password_partner_button.get_visible(), "and no Partner holds it… for the settings password")
 
 def titles(page):
@@ -54,6 +65,8 @@ def titles(page):
     box = win.covers[page][0].get_child_by_name("page")
     if isinstance(box, Gtk.ScrolledWindow):
         box = box.get_child().get_child()
+    if isinstance(box, gui.Clamp):  # §4 Layout: the page's narrow column
+        box = box.get_children()[0]
     out = []
     for child in box.get_children():
         first = child.get_children()[0] if isinstance(child, Gtk.Box) and child.get_children() else child

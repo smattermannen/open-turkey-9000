@@ -181,7 +181,7 @@ class _SchedulesPlacesPages:
             self.run(["place", "add", name], timeout=60, then=lambda out: self.message(out, Gtk.MessageType.INFO))
 
     def page_changed(self, *_args):
-        row = getattr(self, "nav_rows", {}).get(self.stack.get_visible_child_name())
+        row = getattr(self, "side_rows", {}).get(self.home_page())
         if row is not None and self.nav.get_selected_row() is not row:
             self.nav.select_row(row)
         if hasattr(self, "circadian"):

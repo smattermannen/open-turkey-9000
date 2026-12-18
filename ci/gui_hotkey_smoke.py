@@ -124,7 +124,8 @@ check(confirmed and any("set each time ctrl+alt+s is pressed" in line for line i
 shown = [row[0] for row in win.hotkeys.store]
 check(shown and shown[0].startswith("ctrl+alt+s  starts 'study' with ") and "runs without confirmation" in shown[0],
       "listed as typed: %s" % shown)
-check("hotkeys" in win.nav_rows, "Hotkeys has its own page in the sidebar (§4.13)")
+check(win.nav_rows["hotkeys"].get_parent() is win.more_list and "hotkeys" not in win.side_rows,
+      "Hotkeys has its own page, opened from Settings (§4.13, §4 Layout)")
 
 # A hotkey without locks asks nothing.
 confirmed.clear()

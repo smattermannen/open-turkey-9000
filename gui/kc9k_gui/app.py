@@ -63,48 +63,67 @@ entry.error { border-color: @error_color; }
 button.kc9k-chip { padding: 2px 10px; min-height: 0; border-radius: 999px; font-size: 0.9em; }
 .kc9k-field-label { font-weight: bold; }
 
-/* Pages: a title, a one-line subtitle, then cards. */
-.kc9k-page-title { font-size: 1.7em; font-weight: 800; }
+/* Pages: a title, then cards (SPEC 4 Layout: system colours only;
+   @theme_selected_bg_color is the theme's accent; shades of it for states;
+   cards lift by a soft shadow, no gradients). */
+.kc9k-page-title { font-size: 1.75em; font-weight: 700; }
 .kc9k-page-subtitle { opacity: 0.7; }
-.kc9k-section-title { font-weight: bold; font-size: 1.05em; }
+.kc9k-section-title { font-weight: 600; font-size: 0.95em; opacity: 0.75; }
 .kc9k-card {
   background-color: @theme_base_color;
-  border: 1px solid alpha(@theme_fg_color, 0.13);
-  border-radius: 12px;
-  padding: 14px 16px;
+  border: 1px solid alpha(@theme_fg_color, 0.06);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 2px alpha(black, 0.05), 0 4px 14px alpha(black, 0.05);
 }
 .kc9k-card.kc9k-tight { padding: 4px 0; }
-.kc9k-card.kc9k-hero { padding: 18px 20px; }
-.kc9k-card.kc9k-clickable:hover { border-color: alpha(@theme_selected_bg_color, 0.7); }
+.kc9k-card.kc9k-hero { padding: 24px 26px; border-radius: 18px;
+  background-color: mix(@theme_base_color, @theme_selected_bg_color, 0.09); }
+.kc9k-card.kc9k-clickable { transition: border-color 120ms ease; }
+.kc9k-card.kc9k-clickable:hover { border-color: alpha(@theme_selected_bg_color, 0.5); }
 
-/* The block list (SPEC 4.2): one card per block, its parts as links. */
+/* Rows inside a card: a list of things, each row clickable. */
+list.kc9k-rows { background-color: transparent; }
+list.kc9k-rows row { padding: 13px 18px; border-bottom: 1px solid alpha(@theme_fg_color, 0.06);
+  transition: background-color 120ms ease; }
+list.kc9k-rows row:last-child { border-bottom: none; }
+list.kc9k-rows row:hover { background-color: alpha(@theme_fg_color, 0.03); }
+
+/* The block list (SPEC 4.2): one row per block. */
 button.kc9k-link { padding: 2px 6px; min-height: 0; border-radius: 6px; font-weight: 600;
   color: @theme_selected_bg_color; }
 button.kc9k-link:hover { background-color: alpha(@theme_selected_bg_color, 0.10); }
-button.kc9k-card-name { padding: 0 4px; min-height: 0; font-size: 1.3em; font-weight: 800; }
-label.kc9k-card-name { font-size: 1.3em; font-weight: 800; }
+button.kc9k-card-name { padding: 0 4px; min-height: 0; font-size: 1.15em; font-weight: 700; }
+label.kc9k-card-name { font-size: 1.15em; font-weight: 700; }
 .kc9k-card.kc9k-block-off { background-color: alpha(@theme_base_color, 0.6); }
 
-/* Status pills: what is on, what is locked. */
-.kc9k-pill { border-radius: 999px; padding: 2px 10px; font-weight: bold; font-size: 0.85em; }
-.kc9k-pill.on { background-color: alpha(#2ec27e, 0.18); color: #1a7f4f; }
-.kc9k-pill.locked { background-color: alpha(#e01b24, 0.15); color: #c01c28; }
-.kc9k-pill.lifted { background-color: alpha(#3584e4, 0.16); color: #1c63b7; }
-.kc9k-pill.off { background-color: alpha(@theme_fg_color, 0.09); color: alpha(@theme_fg_color, 0.75); }
-.kc9k-pill.warn { background-color: alpha(#e5a50a, 0.2); color: #9c6e03; }
+/* Status pills: shades of the accent; a lock is protection, not an error. */
+.kc9k-pill { border-radius: 999px; padding: 2px 10px; font-weight: 600; font-size: 0.85em; }
+.kc9k-pill.on { background-color: alpha(@theme_selected_bg_color, 0.14);
+  color: mix(@theme_selected_bg_color, @theme_fg_color, 0.35); }
+.kc9k-pill.locked { background-color: alpha(@theme_selected_bg_color, 0.14);
+  color: mix(@theme_selected_bg_color, @theme_fg_color, 0.35); }
+.kc9k-pill.lifted { background-color: alpha(@theme_fg_color, 0.08); color: alpha(@theme_fg_color, 0.8); }
+.kc9k-pill.off { background-color: alpha(@theme_fg_color, 0.08); color: alpha(@theme_fg_color, 0.75); }
+.kc9k-pill.warn { background-color: alpha(@warning_color, 0.18); color: mix(@warning_color, @theme_fg_color, 0.45); }
 
 /* Big numbers on the overview. */
-.kc9k-stat-value { font-size: 1.9em; font-weight: 800; }
+.kc9k-stat-value { font-size: 1.9em; font-weight: 700; }
 .kc9k-stat-label { opacity: 0.7; font-size: 0.9em; }
-.kc9k-hero-title { font-size: 1.35em; font-weight: bold; }
+.kc9k-hero-title { font-size: 1.8em; font-weight: 700; }
 
-/* The sidebar. */
+/* The sidebar: the shown page's row raised like a card. */
 .kc9k-sidebar { background-color: alpha(@theme_fg_color, 0.035); }
-.kc9k-sidebar row { padding: 9px 14px; border-radius: 8px; margin: 2px 8px; }
-.kc9k-sidebar row:selected { background-color: alpha(@theme_selected_bg_color, 0.95); }
-.kc9k-brand { font-weight: 800; font-size: 1.05em; }
-frame.kc9k-listcard > border { border-radius: 12px; border: 1px solid alpha(@theme_fg_color, 0.13);
-  background-color: @theme_base_color; }
+.kc9k-sidebar row { padding: 9px 12px; border-radius: 8px; margin: 2px 10px;
+  transition: background-color 120ms ease; }
+.kc9k-sidebar row:hover { background-color: alpha(@theme_fg_color, 0.05); }
+.kc9k-sidebar row:selected { background-color: @theme_base_color; color: @theme_fg_color;
+  box-shadow: 0 1px 2px alpha(black, 0.08); }
+.kc9k-sidebar row:selected label { color: @theme_fg_color; font-weight: 600; }
+.kc9k-sidebar row:selected image { color: @theme_selected_bg_color; }
+.kc9k-brand { font-weight: 700; font-size: 1.05em; }
+frame.kc9k-listcard > border { border-radius: 14px; border: 1px solid alpha(@theme_fg_color, 0.06);
+  background-color: @theme_base_color; box-shadow: 0 1px 2px alpha(black, 0.05), 0 4px 14px alpha(black, 0.05); }
 button.kc9k-help { padding: 0 6px; min-height: 0; min-width: 0; border-radius: 999px; }
 
 /* The grip under a list: drag to make it taller. */

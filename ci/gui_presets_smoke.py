@@ -83,7 +83,7 @@ def block(name):
 Gtk.Dialog.run = lambda d: Gtk.ResponseType.CANCEL
 win.get_child().show_all()
 settle()
-check(win.nav_rows["clusters"].get_child().get_children()[1].get_text() == "Presets", "the sidebar says Presets")
+check(win.nav_rows["clusters"].get_child().get_children()[1].get_text() == "Presets", "Settings lists Presets")
 win.open_block("b"); settle()
 labels = [w.get_label() for w in widgets(win.block_tabs) if isinstance(w, Gtk.Button)]
 check("Save lists as preset…" in labels and "Add lists from a preset…" in labels, "the Websites tab offers lists presets")

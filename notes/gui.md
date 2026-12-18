@@ -57,6 +57,20 @@
   `WrapBox`: laid out like words). `WrapBox` is a `Gtk.Fixed` overriding
   only size vfuncs: never write a container in Python (`do_forall`): GTK
   calls it on a finalized wrapper and spins.
+- Look (SPEC §4 Layout, G1): colours only from the theme
+  (`@theme_selected_bg_color` = accent; pills are shades of it, `warn` of
+  `@warning_color`; a lock is never red); cards lift by a soft
+  `box-shadow`; `kc9k-hero` is tinted by `mix()`; `list.kc9k-rows` = rows
+  inside a card; transitions 120–150 ms. `page_box` puts a page in a
+  `Clamp` (a `Gtk.Box` overriding only `do_size_allocate`): children get
+  at most `PAGE_WIDTH` (900) px, centred.
+- Sidebar (SPEC §4 Layout): `side_rows` = Overview, Blocks, Statistics,
+  Settings; Schedules, Places, Hotkeys, Presets, Circadian rhythm and
+  Account are rows of `more_list`, packed first on Settings, each page
+  under a "← Settings" button. `nav_rows` holds all rows (tests).
+  `home_page()` = the sidebar page the shown page belongs to;
+  `page_changed` selects its row; `side_activated` (Blocks → the list,
+  Settings → back from a sub-page).
 - Inputs (R-GUI-1/2): `DurationField` (typed `2d 4h`, says why when wrong,
   never clamps), `NumberField`, `TimerLockField` (none / for / until
   date), `LockPicker` (every lock kind shown at once, no More locks;

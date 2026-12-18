@@ -554,11 +554,33 @@ def pill_row(pills):
     return row
 
 
+PAGE_WIDTH = 900  # SPEC §4 Layout: content in a narrow centred column
+
+
+class Clamp(Gtk.Box):
+    """A vertical box whose children get at most PAGE_WIDTH pixels, centred.
+    Only the size-allocate vfunc is overridden (never a container's
+    forall, see WrapBox)."""
+
+    def __init__(self, **kw):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, **kw)
+
+    def do_size_allocate(self, alloc):
+        inner = Gdk.Rectangle()
+        inner.width = min(alloc.width, PAGE_WIDTH)
+        inner.x = alloc.x + (alloc.width - inner.width) // 2
+        inner.y, inner.height = alloc.y, alloc.height
+        Gtk.Box.do_size_allocate(self, inner)
+        self.set_allocation(alloc)
+
+
 def page_box():
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
-                  margin_start=24, margin_end=24, margin_top=20, margin_bottom=20)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22,
+                  margin_start=32, margin_end=32, margin_top=28, margin_bottom=32)
+    clamp = Clamp()
+    clamp.pack_start(box, True, True, 0)
     scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-    scroll.add(box)
+    scroll.add(clamp)
     return scroll, box
 
 

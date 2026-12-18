@@ -92,7 +92,7 @@ class _DashboardPage:
             account.set_no_show_all(True)
             account.set_visible(bool(self.state.get("cloud")))
             if not self.state.get("cloud") and self.stack.get_visible_child_name() == "account":
-                self.nav.select_row(self.nav_rows["dashboard"])
+                self.stack.set_visible_child_name("settings")
         blocks = self.state["blocks"]
         active = [b for b in blocks if b["active"]]
         locked = [b for b in active if b.get("locked") or b.get("lock_seconds") or b.get("char_locked")

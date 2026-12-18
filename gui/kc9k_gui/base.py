@@ -665,3 +665,28 @@ def rounded_end_bar(cr, x, y, width, height, radius=4):
     cr.arc(x + width - radius, y + height - radius, radius, 0, 0.5 * math.pi)
     cr.line_to(x, y + height)
     cr.close_path()
+
+
+def block_meta(block):
+    """SPEC 4.2: what differs from a plain block, in a line: lifted now, its
+    windows (or Automated), its breaks, its lock kinds; empty when plain."""
+    parts = []
+    if block.get("active") and not block.get("enabled"):
+        parts.append("Lifted now")
+    if not block.get("continuous", True):
+        windows = (block.get("words") or {}).get("windows") or []
+        parts.append(windows[0] + (f" +{len(windows) - 1}" if len(windows) > 1 else "") if windows else "Automated")
+    breaks = words(block, "breaks")
+    if breaks and breaks != "No breaks":
+        parts.append(breaks)
+    parts += [t for t, kind in pills_of(block) if kind in ("locked", "warn")]
+    return " · ".join(parts)
+
+
+def rows_look(box, filled):
+    """A box of rows drawn as one card while it holds any (SPEC 4 Layout)."""
+    for kind in ("kc9k-card", "kc9k-rowcard"):
+        if filled:
+            box.get_style_context().add_class(kind)
+        else:
+            box.get_style_context().remove_class(kind)

@@ -500,17 +500,16 @@ class _BlocksPage:
         buttons.pack_start(new_mode, False, False, 0)
         box.pack_start(buttons, False, False, 0)
         # §4.2 modes (owner 2026-11-17): on the same page, above the blocks.
-        self.mode_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.mode_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.pack_start(section("Modes", self.mode_cards, plain=True), False, False, 0)
-        self.block_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.block_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.block_cards_shown = None
         box.pack_start(section("Blocks", self.block_cards, plain=True), False, False, 0)
         return scroll
 
     def update_block_cards(self):
-        """One card per block (drafts stay with their block, blocks in a
-        mode are inside it): its name, an on/off switch, continuous or
-        automated, its breaks, its locks; above them one card per mode."""
+        """One row per block (drafts stay with their block, blocks in a
+        mode are inside it); above them one row per mode."""
         blocks = [b for b in self.state.get("blocks", []) if not b.get("draft_of")]
         modes = self.state.get("modes") or []
         shown = [(b["name"], b["active"], b.get("held"), b.get("continuous"), words(b, "breaks"), words(b, "lock"),
@@ -533,62 +532,52 @@ class _BlocksPage:
                                         False, False, 0)
         elif not loose:
             self.block_cards.pack_start(dim("Every block is in a mode."), False, False, 0)
+        rows_look(self.block_cards, bool(loose))
+        rows_look(self.mode_cards, bool(modes))
         self.block_cards.show_all()
         self.mode_cards.show_all()
 
     def block_card(self, block):
+        """SPEC 4.2: a row: the name (opens the block), a line of what
+        differs from a plain block, and the switch, or Locked in its place
+        while a lock keeps it on (owner 2026-12-18, G1)."""
         name = block["name"]
-
-        def link(text, icon, tooltip, action):
-            button = Gtk.Button(relief=Gtk.ReliefStyle.NONE, tooltip_text=tooltip)
-            button.get_style_context().add_class("kc9k-link")
-            inner = Gtk.Box(spacing=6)
-            inner.pack_start(Gtk.Label(label=text), False, False, 0)
-            inner.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU), False, False, 0)
-            button.add(inner)
-            button.connect("clicked", lambda _b: action())
-            return button
-
         title = Gtk.Button(label=name, relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.START,
                            tooltip_text="Open the block")
         title.get_style_context().add_class("kc9k-card-name")
         title.connect("clicked", lambda _b: self.open_block(name))
-        switch = Gtk.Switch(active=block["active"], valign=Gtk.Align.CENTER)
-        switch.set_tooltip_text(None)
-        switch.set_sensitive(not (block["active"] and block.get("held")))
-        switch.connect("state-set", self.toggle_block_card, name)
-        self.card_switches[name] = switch
-        state = Gtk.Label(label=("On" if block.get("enabled") else "On, lifted now") if block["active"] else "Off")
-        state.get_style_context().add_class("dim-label")
-        top = Gtk.Box(spacing=10)
-        top.pack_start(title, False, False, 0)
+        names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        head = Gtk.Box(spacing=8)
+        head.pack_start(title, False, False, 0)
         if block.get("draft"):
             # §4.3: edits made in it and not saved yet.
             edits = pill("Unsaved edits", "warn")
             edits.set_tooltip_text("Open the block to save or discard them")
-            top.pack_start(edits, False, False, 0)
-        top.pack_end(switch, False, False, 0)
-        top.pack_end(state, False, False, 0)
-        automated = not block.get("continuous", True)
-        links = Gtk.Box(spacing=8)
-        links.pack_start(link("Automated block" if automated else "Continuous block",
-                              "alarm-symbolic" if automated else "media-playlist-repeat-symbolic",
-                              f"Automated by '{block['mode']}'" if block.get("mode") else
-                              "What switches it by itself: schedule and places",
-                              lambda: self.open_automation(name)), False, False, 0)
-        links.set_center_widget(link(words(block, "breaks"), "preferences-system-time-symbolic", "Its breaks",
-                                     lambda: self.open_block(name, "Breaks & allowance")))
-        links.pack_end(link(words(block, "lock"), "changes-prevent-symbolic" if block.get("held") else
-                            "changes-allow-symbolic", "Unlock it" if block.get("held") else "Add locks",
-                            lambda: self.card_locks(name)), False, False, 0)
-        # §4.2 (owner 2026-11-17): dragged onto a mode it goes in; nothing
-        # else on the card (no ⋯ menu). From the keyboard (R-GUI-3): the
+            head.pack_start(edits, False, False, 0)
+        names.pack_start(head, False, False, 0)
+        meta = block_meta(block)
+        if meta:
+            line = Gtk.Label(label=meta, xalign=0, ellipsize=Pango.EllipsizeMode.END)
+            line.get_style_context().add_class("kc9k-row-meta")
+            names.pack_start(line, False, False, 0)
+        row = Gtk.Box(spacing=12)
+        row.get_style_context().add_class("kc9k-row")
+        row.pack_start(names, True, True, 0)
+        if block["active"] and block.get("held"):
+            locked = pill("Locked", "locked")
+            locked.set_valign(Gtk.Align.CENTER)
+            locked.set_tooltip_text(words(block, "lock") or None)
+            row.pack_end(locked, False, False, 0)
+        else:
+            switch = Gtk.Switch(active=block["active"], valign=Gtk.Align.CENTER)
+            switch.connect("state-set", self.toggle_block_card, name)
+            self.card_switches[name] = switch
+            row.pack_end(switch, False, False, 0)
+        # §4.2: dragged onto a mode it goes in; from the keyboard: the
         # mode's Add blocks… and Take out….
-        for widget in (title,):
-            widget.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [BLOCK_TARGET], Gdk.DragAction.MOVE)
-            widget.drag_source_set_icon_name("view-list-symbolic")
-            widget.connect("drag-data-get", lambda _w, _c, data, _i, _t: data.set(data.get_target(), 8, name.encode()))
-        box = card(top, links, spacing=6)
+        title.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [BLOCK_TARGET], Gdk.DragAction.MOVE)
+        title.drag_source_set_icon_name("view-list-symbolic")
+        title.connect("drag-data-get", lambda _w, _c, data, _i, _t: data.set(data.get_target(), 8, name.encode()))
         if not block["active"]:
-            box.get_style_context().add_class("kc9k-block-off")
-        return box
+            row.get_style_context().add_class("kc9k-block-off")
+        return row

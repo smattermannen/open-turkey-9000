@@ -7,8 +7,9 @@ class _ModesAndBlockView:
 
     # Modes (§3.2, §3.8, §4.2; owner 2026-11-17) -------------------------
     def mode_card(self, mode):
-        """A mode on the Blocks page: its name (opens it), its switch, what
-        switches it, its blocks; blocks dropped on it go in."""
+        """A mode on the Blocks page, a row like a block's: its name (opens
+        it), what switches it and its blocks, its switch; blocks dropped on
+        it go in."""
         name = mode["name"]
         title = Gtk.Button(label=name, relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.START,
                            tooltip_text="Open the mode")
@@ -17,9 +18,6 @@ class _ModesAndBlockView:
         icon = Gtk.Image.new_from_icon_name("weather-clear-night-symbolic" if mode.get("monk") else
                                             "weather-snow-symbolic" if mode.get("freeze") else
                                             "view-grid-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
-        top = Gtk.Box(spacing=10)
-        top.pack_start(icon, False, False, 0)
-        top.pack_start(title, False, False, 0)
         switch = Gtk.Switch(valign=Gtk.Align.CENTER)
         blocks = mode.get("blocks") or []
         if mode.get("freeze"):
@@ -48,10 +46,6 @@ class _ModesAndBlockView:
                           "No blocks yet" if not total else "On" if on == total else "Off" if not on else
                           f"{on} of {total} on")
         switch.connect("state-set", self.toggle_mode_card, mode)
-        state = Gtk.Label(label=state_text)
-        state.get_style_context().add_class("dim-label")
-        top.pack_end(switch, False, False, 0)
-        top.pack_end(state, False, False, 0)
         if mode.get("freeze"):
             what = ("No scheduled freezes: switched on with an end time" if mode.get("continuous") else
                     "Scheduled: " + (mode.get("summary") or "").split(" · ")[0])
@@ -65,11 +59,21 @@ class _ModesAndBlockView:
                 "drag blocks here")
             if mode.get("locked"):
                 what += f" · {mode['locked']} locked"
-        line = Gtk.Button(label=what, relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.START,
-                          tooltip_text="Open the mode: its blocks and what switches them")
-        line.get_style_context().add_class("kc9k-link")
-        line.connect("clicked", lambda _b: self.open_mode(name))
-        box = card(top, line, spacing=6)
+        names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        names.pack_start(title, False, False, 0)
+        line = Gtk.Label(label=what, xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        line.get_style_context().add_class("kc9k-row-meta")
+        names.pack_start(line, False, False, 0)
+        box = Gtk.Box(spacing=12)
+        box.get_style_context().add_class("kc9k-row")
+        icon.set_valign(Gtk.Align.CENTER)
+        box.pack_start(icon, False, False, 0)
+        box.pack_start(names, True, True, 0)
+        box.pack_end(switch, False, False, 0)
+        if state_text not in ("On", "Off"):
+            state = Gtk.Label(label=state_text)
+            state.get_style_context().add_class("dim-label")
+            box.pack_end(state, False, False, 0)
         if not mode.get("monk") and not mode.get("freeze"):
             box.drag_dest_set(Gtk.DestDefaults.ALL, [BLOCK_TARGET], Gdk.DragAction.MOVE)
             box.connect("drag-data-received",
@@ -173,7 +177,7 @@ class _ModesAndBlockView:
         self.mode_status = dim("")
         box.pack_start(self.mode_status, False, False, 0)
         # A mode of blocks: its blocks as cards.
-        self.mode_block_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.mode_block_cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         add = Gtk.Button(label="Add blocks…")
         add.connect("clicked", self.add_blocks_to_mode)
         self.mode_take_out_button = take_out = Gtk.Button(label="Take out…")
@@ -308,6 +312,7 @@ class _ModesAndBlockView:
                 for b in blocks:
                     if b in self.blocks:
                         self.mode_block_cards.pack_start(self.block_card(self.blocks[b]), False, False, 0)
+                rows_look(self.mode_block_cards, bool(self.mode_block_cards.get_children()))
                 self.mode_block_cards.show_all()
         editor = self.monk_editor if monk else self.mode_editor
         self.mode_editors.set_visible_child(editor)
@@ -525,13 +530,6 @@ class _ModesAndBlockView:
         self.block_cards_shown = None  # redrawn from the state after it, refused or not
         self.run(["start", name] if wanted else ["stop", name])
         return True  # the switch follows the state after the command
-
-    def card_locks(self, name):
-        """Locked: the unlock flow; else the start/add-locks dialog. On the
-        block itself, never its draft (§4.3: a draft never runs)."""
-        self.selected = name
-        block = self.blocks.get(name) or {}
-        (self.unlock_block if block.get("held") else self.add_locks)(None)
 
     def build_quota_tab(self):
         """Breaks & allowance (R-GUI-3): a card each, rows of a label and

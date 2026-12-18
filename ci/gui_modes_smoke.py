@@ -123,8 +123,8 @@ win.move_to_mode("games", "Evening"); settle()
 check(block("social")["mode"] == "Evening" and block("games")["mode"] == "Evening", "dropped blocks are in it")
 win.blocks_stack.set_visible_child_name("cards"); settle()
 check(names(win.block_cards) == ["news"], "blocks in a mode leave the list: %s" % names(win.block_cards))
-card_text = [w.get_label() for w in widgets(win.mode_cards) if isinstance(w, Gtk.Button)]
-check(any("2 blocks: games, social" in (t or "") for t in card_text), "the mode's card names its blocks: %s" % card_text)
+card_text = [w.get_text() for w in widgets(win.mode_cards) if isinstance(w, Gtk.Label)]
+check(any("2 blocks: games, social" in (t or "") for t in card_text), "the mode's row names its blocks: %s" % card_text)
 
 # The Overview's Start menu offers the mode too, and starts its blocks.
 win.stack.set_visible_child_name("dashboard"); settle()

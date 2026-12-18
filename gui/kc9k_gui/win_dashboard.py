@@ -16,6 +16,10 @@ class _DashboardPage:
         hero = card(kind="kc9k-hero", spacing=6)
         top = Gtk.Box(spacing=12)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        # SPEC §4 Layout: the state first, in one word, then the headline.
+        self.dash_status = Gtk.Label(xalign=0)
+        self.dash_status.get_style_context().add_class("kc9k-status")
+        texts.pack_start(self.dash_status, False, False, 0)
         self.dash_headline = Gtk.Label(xalign=0, wrap=True)
         self.dash_headline.get_style_context().add_class("kc9k-hero-title")
         self.dash_detail = dim("", wrap=True)
@@ -36,44 +40,55 @@ class _DashboardPage:
         self.dash_desktop.set_no_show_all(True)
         box.pack_start(self.dash_desktop, False, False, 0)
 
-        tiles = Gtk.Box(spacing=12, homogeneous=True)
-        self.tile_active = StatTile("Blocks on")
-        self.tile_sites = StatTile("Websites today")
-        self.tile_apps = StatTile("Apps today")
-        for tile in (self.tile_active, self.tile_sites, self.tile_apps):
-            tiles.pack_start(card(tile), True, True, 0)
-        box.pack_start(tiles, False, False, 0)
-
         self.dash_blocks = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.dash_blocks.get_style_context().add_class("kc9k-rows")
         self.dash_blocks.connect("row-activated", self.open_block_from_dashboard)
         on_now = section("On now", self.dash_blocks)
         on_now.get_children()[-1].get_style_context().add_class("kc9k-tight")
         box.pack_start(on_now, False, False, 0)
 
-        self.dash_locks = dim("")
-        box.pack_start(section("Device", self.dash_locks), False, False, 0)
+        # Monk mode and Frozen Chicken: the whole computer, one click away.
+        actions = Gtk.Box(spacing=14, homogeneous=True)
+        for title, icon, handler in (("Monk mode", "weather-clear-night-symbolic", self.monk_mode),
+                                     ("Frozen Chicken", "weather-snow-symbolic",
+                                      lambda _b: self.open_mode(FROZEN_CHICKEN))):
+            tile = Gtk.Button()
+            tile.get_style_context().add_class("kc9k-tile")
+            inner = Gtk.Box(spacing=12)
+            inner.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+            label = Gtk.Label(label=title, xalign=0)
+            label.get_style_context().add_class("kc9k-tile-title")
+            inner.pack_start(label, True, True, 0)
+            inner.pack_end(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU), False, False, 0)
+            tile.add(inner)
+            tile.connect("clicked", handler)
+            actions.pack_start(tile, True, True, 0)
+        box.pack_start(actions, False, False, 0)
 
+        # Today: the two totals beside the most used.
+        self.tile_sites = StatTile("on websites")
+        self.tile_apps = StatTile("in apps")
+        totals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, valign=Gtk.Align.CENTER)
+        for tile in (self.tile_sites, self.tile_apps):
+            tile.reorder_child(tile.value, 0)
+            totals.pack_start(tile, False, False, 0)
         self.dash_top = TopChart()
         self.dash_top_empty = dim("Nothing recorded today yet.")
-        box.pack_start(section("Most used today", self.dash_top, self.dash_top_empty), False, False, 0)
+        self.dash_top_empty.set_valign(Gtk.Align.CENTER)
+        today = Gtk.Box(spacing=32)
+        today.pack_start(totals, False, False, 0)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        right.pack_start(self.dash_top, False, False, 0)
+        right.pack_start(self.dash_top_empty, False, False, 0)
+        today.pack_start(right, True, True, 0)
+        box.pack_start(section("Today", today), False, False, 0)
 
-        actions = Gtk.Box(spacing=8)
-        new_block = Gtk.Button(label="New block…")
-        new_block.connect("clicked", self.create_block)
-        freeze = Gtk.Button(label="Frozen Chicken…")
-        freeze.connect("clicked", lambda _b: self.open_mode(FROZEN_CHICKEN))
-        monk = Gtk.Button(label="Monk mode…")
-        monk.connect("clicked", self.monk_mode)
-        actions.pack_start(new_block, False, False, 0)
-        actions.pack_start(monk, False, False, 0)
-        actions.pack_start(freeze, False, False, 0)
         # Testing builds only (kc9k escape-hatch): every block inactive, every
         # lock lifted. Shown only when gui-state says kc9k has it.
-        self.dash_escape_hatch = Gtk.Button(label="Escape hatch")
+        self.dash_escape_hatch = Gtk.Button(label="Escape hatch", halign=Gtk.Align.START)
         self.dash_escape_hatch.connect("clicked", lambda _b: self.run(["escape-hatch"]))
         self.dash_escape_hatch.set_no_show_all(True)
-        actions.pack_start(self.dash_escape_hatch, False, False, 0)
-        box.pack_start(section("Quick actions", actions, plain=True), False, False, 0)
+        box.pack_start(self.dash_escape_hatch, False, False, 0)
         return scroll
 
     def start_from_dashboard(self, name):
@@ -97,7 +112,7 @@ class _DashboardPage:
         active = [b for b in blocks if b["active"]]
         locked = [b for b in active if b.get("locked") or b.get("lock_seconds") or b.get("char_locked")
                   or b.get("password_locked") or b.get("restart_locked")]
-        self.tile_active.set_value(str(len(active)))
+        self.dash_status.set_text("Protected" if locked else "On" if active else "Nothing on")
 
         # The headline: how many are on, how many locked, and the longest lock.
         if not active:
@@ -153,6 +168,10 @@ class _DashboardPage:
             monk = next((m for m in self.state.get("modes") or [] if m.get("monk")), None)
             if monk and monk.get("active") and monk.get("today_windows"):
                 device.append(("Monk mode today " + ", ".join(monk["today_windows"]), "lifted"))
+        if self.state["strict"]:
+            device.append(("Strict mode on", "locked"))
+        if self.state["no_escape"]:
+            device.append(("No-escape on", "locked"))
         for text, kind in device:
             self.dash_device.pack_start(pill(text, kind), False, False, 0)
         self.dash_device.show_all()
@@ -169,7 +188,7 @@ class _DashboardPage:
         for block in active:
             row = Gtk.ListBoxRow()
             row.block_name = block["name"]
-            inner = Gtk.Box(spacing=12, margin_start=16, margin_end=16, margin_top=10, margin_bottom=10)
+            inner = Gtk.Box(spacing=12)
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             name = Gtk.Label(xalign=0)
             name.set_markup(f"<b>{GLib.markup_escape_text(block['name'])}</b>")
@@ -182,7 +201,8 @@ class _DashboardPage:
             if extra:
                 texts.pack_start(dim(" · ".join(extra)), False, False, 0)
             inner.pack_start(texts, True, True, 0)
-            pills = pill_row(pills_of(block))
+            # Every row here is on: only how (lock, lifted) is said.
+            pills = pill_row([p for p in pills_of(block) if p[1] != "on"])
             pills.set_valign(Gtk.Align.CENTER)
             inner.pack_end(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU), False, False, 0)
             inner.pack_end(pills, False, False, 0)
@@ -190,15 +210,6 @@ class _DashboardPage:
             self.dash_blocks.add(row)
         self.dash_blocks.show_all()
 
-        locks = []
-        locks.append("Strict mode on" if self.state["strict"] else "Strict mode off")
-        locks.append("no-escape on" if self.state["no_escape"] else "no-escape off")
-        if self.state["freeze_seconds"]:
-            locks.insert(0, f"Frozen Chicken ({self.state['freeze_mode']}) for {fmt_seconds(self.state['freeze_seconds'])}")
-        if self.state.get("monk_seconds"):
-            locks.insert(0, f"Monk mode for {fmt_seconds(self.state['monk_seconds'])}")
-        line = " · ".join(locks)
-        self.dash_locks.set_text(line[:1].upper() + line[1:])
 
     def open_block_from_dashboard(self, _box, row):
         self.selected = row.block_name

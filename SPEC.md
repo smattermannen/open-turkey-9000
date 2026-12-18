@@ -379,13 +379,13 @@ GUI and CLI offer the same functions. Users work in the GUI.
     switch**, or *Locked* in its place while a lock keeps it on; nothing
     else *(By claude; owner 2026-12-18)*.
     Deleting an opened block returns to the list.
-  - Modes: on the same page, a card each like a block's: name (opens the
+  - Modes: on the same page, a row each like a block's *(By claude; owner 2026-12-18)*: name (opens the
     mode), on/off switch (switches its blocks; monk mode: lets its
     automation run it), Continuous/Automated, its blocks. Drag a block onto
     a mode to put it in; take it out in the mode. Monk mode and Frozen
     Chicken always there; other modes created, renamed, deleted (blocks
     stay). Frozen Chicken's switch asks for an end time (≤ a week ahead).
-    Mode view: its blocks as cards, *Add blocks…* with *Create new
+    Mode view: its blocks as rows, *Add blocks…* with *Create new
     block…*, automation, wallpapers, custom actions on becoming enabled,
     locks.
   - Names: blocks, modes and schedules each have their own; a block and a

@@ -93,9 +93,15 @@ list.kc9k-rows row:hover { background-color: alpha(@theme_fg_color, 0.03); }
 button.kc9k-link { padding: 2px 6px; min-height: 0; border-radius: 6px; font-weight: 600;
   color: @theme_selected_bg_color; }
 button.kc9k-link:hover { background-color: alpha(@theme_selected_bg_color, 0.10); }
-button.kc9k-card-name { padding: 0 4px; min-height: 0; font-size: 1.15em; font-weight: 700; }
+button.kc9k-card-name { padding: 0 4px; min-height: 0; font-size: 1.05em; font-weight: 600; }
 label.kc9k-card-name { font-size: 1.15em; font-weight: 700; }
-.kc9k-card.kc9k-block-off { background-color: alpha(@theme_base_color, 0.6); }
+.kc9k-card.kc9k-rowcard { padding: 0; }
+.kc9k-rowcard > .kc9k-row { padding: 12px 18px 12px 14px; border-bottom: 1px solid alpha(@theme_fg_color, 0.06);
+  transition: background-color 120ms ease; }
+.kc9k-rowcard > .kc9k-row:last-child { border-bottom: none; }
+.kc9k-rowcard > .kc9k-row:hover { background-color: alpha(@theme_fg_color, 0.03); }
+.kc9k-row-meta { opacity: 0.65; font-size: 0.9em; margin-left: 5px; }
+.kc9k-row.kc9k-block-off button.kc9k-card-name { opacity: 0.8; }
 
 /* Status pills: shades of the accent; a lock is protection, not an error. */
 .kc9k-pill { border-radius: 999px; padding: 2px 10px; font-weight: 600; font-size: 0.85em; }
@@ -106,6 +112,15 @@ label.kc9k-card-name { font-size: 1.15em; font-weight: 700; }
 .kc9k-pill.lifted { background-color: alpha(@theme_fg_color, 0.08); color: alpha(@theme_fg_color, 0.8); }
 .kc9k-pill.off { background-color: alpha(@theme_fg_color, 0.08); color: alpha(@theme_fg_color, 0.75); }
 .kc9k-pill.warn { background-color: alpha(@warning_color, 0.18); color: mix(@warning_color, @theme_fg_color, 0.45); }
+
+/* The overview's state word and its tiles (buttons drawn as cards). */
+.kc9k-status { font-weight: 600; font-size: 0.9em; color: mix(@theme_selected_bg_color, @theme_fg_color, 0.35); }
+button.kc9k-tile { background-image: none; background-color: @theme_base_color; border-radius: 14px;
+  border: 1px solid alpha(@theme_fg_color, 0.06); padding: 18px 20px; text-shadow: none;
+  box-shadow: 0 1px 2px alpha(black, 0.05), 0 4px 14px alpha(black, 0.05); transition: border-color 120ms ease; }
+button.kc9k-tile:hover { border-color: alpha(@theme_selected_bg_color, 0.5); }
+button.kc9k-tile:active { background-color: mix(@theme_base_color, @theme_fg_color, 0.04); }
+.kc9k-tile-title { font-weight: 600; }
 
 /* Big numbers on the overview. */
 .kc9k-stat-value { font-size: 1.9em; font-weight: 700; }

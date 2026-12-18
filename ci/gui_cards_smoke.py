@@ -1,9 +1,8 @@
-"""GUI smoke test for the block list (§4.2, owner 2026-11-16): the Blocks
-page opens on one card per block with its name, an on/off switch,
-Continuous or Automated block, its breaks and its lock state; the switch
-starts (without locks) and stops the block, refused and put back while it
-is locked; the parts open the block, its automation, its breaks and its
-locks; Blocks in the sidebar comes back to the list. Clicks the real
+"""GUI smoke test for the block list (§4.2, owner 2026-12-18): the Blocks
+page opens on one row per block with its name, a line of what differs from
+a plain block, and an on/off switch, or Locked in its place while locked;
+the switch starts (without locks) and stops the block; the name opens the
+block; Blocks in the sidebar comes back to the list. Clicks the real
 widgets. Builds kc9k into a scratch folder, a wrapper with KC9K_DB =
 scratch file, loads gui/kc9k-gui.py as a module with CLI replaced, another
 application ID, never shows the main window. Needs an X display; run as a
@@ -100,11 +99,12 @@ win.get_child().show_all()  # as the app shows it (a stack only switches to show
 settle()
 check(win.blocks_stack.get_visible_child_name() == "cards", "the Blocks page opens on the list")
 shown = cards()
-check(sorted(shown) == ["night", "plain", "work"], "a card per block: %s" % sorted(shown))
+check(sorted(shown) == ["night", "plain", "work"], "a row per block: %s" % sorted(shown))
 texts = shown["work"][1]
-check("Automated block" in texts and "Continuous block" in shown["plain"][1], "continuous or automated")
-check("Breaks: 10 min every hour" in texts and "No breaks" in shown["plain"][1], "breaks: %s" % texts)
-check("Unlocked" in texts and "Off" in texts, "unlocked and off: %s" % texts)
+# SPEC §4.2 (owner 2026-12-18): one line of what differs from a plain block;
+# nothing when plain.
+check(any("Breaks: 10 min every hour" in t for t in texts), "its breaks: %s" % texts)
+check(shown["plain"][1] == ["plain"] or shown["plain"][1] == [], "a plain block shows only its name: %s" % shown["plain"][1])
 
 # The switch starts and stops a block.
 win.card_switches["plain"].set_active(True); settle()
@@ -112,38 +112,18 @@ check(active("plain"), "switched on")
 win.card_switches["plain"].set_active(False); settle()
 check(not active("plain"), "switched off")
 
-# Locked: its switch is greyed out; it can't be stopped from the list.
+# Locked: Locked in the switch's place; it can't be stopped from the list.
 r = cli("start", "night", "--for", "1h", "--yes"); assert r.returncode == 0, r.stderr
 settle()
 shown = cards()
-check(any(t.startswith("Locked, ") for t in shown["night"][1]), "locked, with the time left: %s" % shown["night"][1])
-check(not win.card_switches["night"].get_sensitive() and win.card_switches["night"].get_active(),
-      "a locked block's switch is on and greyed out")
+check("Locked" in shown["night"][1] and "night" not in win.card_switches,
+      "a locked block shows Locked, no switch: %s" % shown["night"][1])
 
-# Its parts open the block where they say.
-shown["work"][2]["Automated block"].clicked(); settle()
-check(win.blocks_stack.get_visible_child_name() == "automation" and win.selected == "work",
-      "Automated block opens its automation")
-tabs = [win.block_tabs.get_tab_label_text(win.block_tabs.get_nth_page(n)) for n in range(win.block_tabs.get_n_pages())]
-check("Schedule & places" not in tabs and win.automation_button.get_label() == "Automation",
-      "Automation is in the block's menu, not a tab: %s" % tabs)
-win.nav.emit("row-activated", win.nav_rows["blocks"]); settle()
-check(win.blocks_stack.get_visible_child_name() == "cards", "Blocks in the sidebar comes back to the list")
-cards()["work"][2]["Breaks: 10 min every hour"].clicked(); settle()
-check(win.blocks_stack.get_visible_child_name() == "breaks", "the breaks open Breaks & allowance")
-win.blocks_stack.set_visible_child_name("cards")
+# The name opens the block.
 cards()["plain"][2]["plain"].clicked(); settle()
 check(win.selected == "plain" and win.blocks_stack.get_visible_child_name() == "detail", "the name opens the block")
-win.blocks_stack.set_visible_child_name("cards")
-dialogs.clear()
-cards()["plain"][2]["Unlocked"].clicked(); settle()
-check(dialogs and dialogs[-1].startswith("Start"), "Unlocked asks for locks to start it with: %s" % dialogs)
-# With a draft open, the locks are still the block's own (a draft never runs).
-r = cli("block", "draft", "plain"); assert r.returncode == 0, r.stderr
-settle()
-dialogs.clear()
-cards()["plain"][2]["Unlocked"].clicked(); settle()
-check(dialogs == ["Start plain with locks"], "with a draft open: the block's own locks: %s" % dialogs)
+win.nav.emit("row-activated", win.nav_rows["blocks"]); settle()
+check(win.blocks_stack.get_visible_child_name() == "cards", "Blocks in the sidebar comes back to the list")
 Gtk.Dialog.run = real_run
 
 # §4.2 (owner 2026-11-17, later): nothing on a card but its parts (no ⋯
@@ -192,7 +172,7 @@ check(win.start_button.get_label() == "Add locks…", "once on: Add locks…")
 check(not win.blocks["plain"].get("held"), "started without locks")
 
 # A6, R-LOCK-6/7/12: locks added to a running block, in the order given;
-# the card names the lock unlocked next, the pills follow the unlock
+# the row names them in the unlock order, the pills follow the unlock
 # order, and a timer lock added behind them says it counts from then.
 for a in (["block", "create", "layers"], ["block", "add", "layers", "example.org"], ["start", "layers"]):
     r = cli(*a); assert r.returncode == 0, (a, r.stderr)
@@ -200,8 +180,8 @@ r = subprocess.run([W, "start", "layers", "--password-stdin", "--yes"], input="p
 assert r.returncode == 0, r.stderr
 r = cli("start", "layers", "--lock", "--lock-chars", "5", "--yes"); assert r.returncode == 0, r.stderr
 settle()
-check(any(t == "Locked: password" for t in cards()["layers"][1]),
-      "the card names the first lock to unlock: %s" % cards()["layers"][1])
+check("Password lock · Text lock" in cards()["layers"][1],
+      "the row names its locks in the unlock order: %s" % cards()["layers"][1])
 pills = [t for t, kind in gui.pills_of(win.blocks["layers"]) if kind == "locked"]
 check(pills == ["Password lock", "Text lock"], "pills in the unlock order: %s" % pills)
 lines = []

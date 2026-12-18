@@ -27,8 +27,10 @@
   (`enter_presses_ok`): OK/Accept/Yes/Apply is the default response and
   entries activate it, so Enter presses OK (A15, `ci/gui_enter_smoke.py`).
 - Blocks page (§4.2): `blocks_stack` "cards" (`update_block_cards`,
-  `block_card`: name, switch, Continuous/Automated, the block's `words`
-  `breaks` and `lock`), "detail" (`open_block(name, tab)`; top fixed, only tabs
+  `block_card`: a `kc9k-row` of the name, `block_meta` (lifted, first
+  window or Automated, breaks, lock pills) and the switch, or a *Locked*
+  pill in its place while held; `rows_look` draws the box of rows as one
+  card), "detail" (`open_block(name, tab)`; top fixed, only tabs
   scroll in `detail_scroll`; tabs Websites and Apps), "breaks" and
   "nepsis" (`block_view`, opened by the block's buttons beside
   Automation, `open_block_view`; each with "← Back to the block" and a
@@ -47,8 +49,8 @@
   `block draft B save`; Discard drops both (`form_drop`). Allowance,
   Pomodoro and reward have switches (`switch_section`: the fields show
   while on).
-  Modes above blocks (`mode_card`, drop target `BLOCK_TARGET`; drag a
-  card's title, or ⋯ "Move to the mode"); a block in a mode greys
+  Modes above blocks (`mode_card`: a row like a block's, drop target
+  `BLOCK_TARGET`; drag a block's name onto it); a block in a mode greys
   `block_auto_widgets`. `AutomationEditor` (kind mode/monk/schedule);
   sidebar Schedules (`build_schedules_page`) and Places
   (`build_places_page`).
@@ -64,6 +66,10 @@
   inside a card; transitions 120–150 ms. `page_box` puts a page in a
   `Clamp` (a `Gtk.Box` overriding only `do_size_allocate`): children get
   at most `PAGE_WIDTH` (900) px, centred.
+- Overview (G1 2): hero with `dash_status` (Protected / On / Nothing on),
+  "On now" rows (pills without "On"), strict mode / no-escape pills only
+  while on (`dash_device`), tiles (`button.kc9k-tile`) Monk mode and
+  Frozen Chicken, "Today" (`tile_sites`, `tile_apps`, `dash_top`).
 - Sidebar (SPEC §4 Layout): `side_rows` = Overview, Blocks, Statistics,
   Settings; Schedules, Places, Hotkeys, Presets, Circadian rhythm and
   Account are rows of `more_list`, packed first on Settings, each page

@@ -142,9 +142,10 @@ func removeOldCleanedOverrides() error {
 // darkPrefs let sites see dark mode while the circadian rhythm's switch
 // "Show dark web pages while dark mode is on" is on (§4.10). LibreWolf's
 // resistFingerprinting tells every site the colour scheme is light, whatever
-// the browser and the desktop use; KC9K swaps it for fingerprinting
-// protection with every protection but that one, the way LibreWolf's FAQ
-// describes. Defaults only: a value set by hand (LibreWolf's settings,
+// the browser and the desktop use; KC9K swaps it for Firefox's own
+// fingerprinting protection with its default set, which leaves the colour
+// scheme alone. Not LibreWolf FAQ's "+AllTargets": that broke the YouTube
+// player ("Something went wrong", 2026-12-18). Defaults only: a value set by hand (LibreWolf's settings,
 // about:config) still wins. LibreWolf reads them when it starts; KC9K
 // never closes it for them.
 var darkPrefs = []struct {
@@ -153,7 +154,6 @@ var darkPrefs = []struct {
 }{
 	{"privacy.resistFingerprinting", "false"},
 	{"privacy.fingerprintingProtection", "true"},
-	{"privacy.fingerprintingProtection.overrides", `"+AllTargets,-CSSPrefersColorScheme"`},
 }
 
 const (

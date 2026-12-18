@@ -22,7 +22,6 @@ from fake_daemon import check, finish, librewolf, pack, serve, start_daemon, sta
 KC9K_PREFS = {
     "privacy.resistFingerprinting": False,
     "privacy.fingerprintingProtection": True,
-    "privacy.fingerprintingProtection.overrides": "+AllTargets,-CSSPrefersColorScheme",
 }
 PAGES = {
     # A site with a dark design of its own.

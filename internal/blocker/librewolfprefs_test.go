@@ -66,15 +66,17 @@ func TestWithDarkPrefsStable(t *testing.T) {
 	}
 }
 
-// The prefs are LibreWolf FAQ's fingerprinting protection without the
-// forced light colour scheme (ci/dark_browser_test.py sets the same three),
+// The prefs are Firefox's fingerprinting protection, default set (it leaves
+// the colour scheme alone; ci/dark_browser_test.py sets the same two),
 // as defaults, so a value set by hand wins.
 func TestDarkPrefsAreDefaults(t *testing.T) {
 	want := `defaultPref("privacy.resistFingerprinting", false);
-defaultPref("privacy.fingerprintingProtection", true);
-defaultPref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme");`
+defaultPref("privacy.fingerprintingProtection", true);`
 	if !strings.Contains(darkSection(), want) {
 		t.Fatalf("dark pages section:\n%s", darkSection())
+	}
+	if strings.Contains(darkSection(), "AllTargets") {
+		t.Fatal("+AllTargets broke the YouTube player")
 	}
 	if strings.Contains(darkSection(), "lockPref") || strings.Contains(darkSection(), "\npref(") {
 		t.Fatal("dark pages must not lock or set user values")

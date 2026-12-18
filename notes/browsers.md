@@ -92,8 +92,10 @@ with `ExtensionHeader` (`/usage`: `X-KC9K-Usage`), no CORS, no secret
 - Dark pages (§4.10, `SyncLibreWolfDarkPages`, `darkPrefs`): own section in
   librewolf.cfg while `enforce.DarkPagesOn` (circadian on and dark pages
   on): `defaultPref` resistFingerprinting off, `fingerprintingProtection`
-  on with `+AllTargets,-CSSPrefersColorScheme` (LibreWolf FAQ; RFP tells
-  every site light, nothing overrides it). Defaults: a value set by hand
+  on, default set (RFP tells every site light, nothing overrides it; the
+  default set leaves the colour scheme alone). Not LibreWolf FAQ's
+  `+AllTargets,-CSSPrefersColorScheme`: it broke the YouTube player
+  ("Something went wrong", 2026-12-18). Defaults: a value set by hand
   wins. Not in `LibreWolfLocksVersion`: read at LibreWolf's next start,
   never closes it. Uninstall (`SyncLibreWolfLocks(false)`) removes it.
 

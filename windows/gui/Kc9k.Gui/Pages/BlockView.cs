@@ -257,7 +257,6 @@ public sealed class BlockView
 
         var top = Ui.Column(8, back, title, pills, summary, modeBar, hiddenBar, draftBar, actions);
         top.Padding = Ui.PagePadding(double.PositiveInfinity, 20, 0);
-        // W54: the full width beside the sidebar, as every page.
         // The head stays put while it takes at most half the height; taller
         // (a short window, large text) it scrolls by itself, so the tabs and
         // their content are always shown under it.
@@ -267,7 +266,8 @@ public sealed class BlockView
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
-        var grid = new Grid();
+        // SPEC §4 Layout: in the pages' centred column (its 32 DIP sides included).
+        var grid = new Grid { MaxWidth = Ui.PageWidth + 64, HorizontalAlignment = HorizontalAlignment.Stretch };
         var headRow = new RowDefinition { Height = GridLength.Auto };
         grid.SizeChanged += (_, e) =>
         {

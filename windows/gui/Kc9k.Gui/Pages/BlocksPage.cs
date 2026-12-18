@@ -194,7 +194,8 @@ public sealed class BlocksPage : IPage
             end = toggle;
         }
         end.VerticalAlignment = VerticalAlignment.Center;
-        var card = new Border { Child = Ui.Side(texts, RightColumn(end)), Padding = new Thickness(18, 12, 18, 12) };
+        var card = new Border { Child = Ui.Side(texts, RightColumn(end)), Padding = new Thickness(18, 12, 18, 12),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) }; // hit-testable: dragged from anywhere
         if (!b.Active) card.Opacity = 0.85;
 
         // §4.2: dragged onto a mode it goes in.

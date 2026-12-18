@@ -315,7 +315,7 @@ public sealed class GuiApp : IDisposable
         if (!Kc9k.Core.Tables.SidePages.Contains(key))
         {
             Page("settings");
-            Invoke(Find("Open_" + key));
+            Invoke(Show("Open_" + key));
             Thread.Sleep(400);
             return;
         }
@@ -327,6 +327,16 @@ public sealed class GuiApp : IDisposable
         Mouse.Click(new System.Drawing.Point(r.Left + Math.Min(24, r.Width / 2), r.Top + r.Height / 2));
         Wait.UntilInputIsProcessed();
         Thread.Sleep(400);
+        // Something over the sidebar (another window) takes the click: then
+        // as a screen reader does.
+        var title = Kc9k.Core.Tables.Pages.First(x => x.Key == key).Title;
+        bool Shown() => ById("PageTitle")?.Name == title;
+        if (Retry.WhileFalse(Shown, TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(200)).Result) return;
+        Console.WriteLine($"Page({key}): the click did not open it; shown: {OnScreen()}");
+        item = Find("Nav_" + key);
+        if (item.Patterns.Invoke.IsSupported) item.Patterns.Invoke.Pattern.Invoke();
+        else item.Patterns.SelectionItem.Pattern.Select();
+        Retry.WhileFalse(Shown, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200));
     }
 
     public List<List<string>> Commands() => FakeCli.ReadLog(Log).Select(c => c.Args).ToList();

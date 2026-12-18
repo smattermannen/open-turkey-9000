@@ -7,7 +7,10 @@
 ## DB (`internal/db/`)
 
 SQLite `/var/lib/kc9k/kc9k.db`, WAL, busy_timeout and foreign_keys per
-connection via `_pragma`. `KC9K_DB` overrides (tests only). Schema setup in
+connection via `_pragma`; `_txlock=immediate` (a transaction takes the
+write lock at `BEGIN`, waiting busy_timeout; deferred, read-then-write
+failed at once beside the daemon's tick,
+`TestTransactionReadThenWriteBesideAnotherWriter`). `KC9K_DB` overrides (tests only). Schema setup in
 `OpenDB` runs under an flock on `<db>.setup-lock` (`openlock.go`; ≤ 30 s):
 on a fresh install daemon and `install-librewolf` open at once and
 busy_timeout doesn't cover concurrent column adds

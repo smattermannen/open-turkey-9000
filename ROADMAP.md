@@ -100,12 +100,16 @@ items §3.1.
   (Linux `.deb`/`install.sh`, Windows setup.exe/MSI, W61), GTK and
   Windows GUIs, the extension in LibreWolf (Firefox family). Order:
   - Now (agent): bugs in what ships, in §0 order: `A17` (CI only),
-    `A22`'s left `gui-state` cost, the SQLite busy gap (§0.2 known gap),
-    owner reports as they come. Done 2026-12-17: YouTube video stopping
-    after about a minute (extension 1.37.1, `notes/extension.md`); the
-    account, sync and accountability partner hidden in a build without
-    KC9K's cloud (`gui-state` `cloud`; GTK Account page and the lock
-    dialog's partner box; Windows and Android have none).
+    owner reports as they come. `A22`'s left `gui-state` cost is the
+    entries themselves: gui-state hands every entry to the GUI (150 ms per
+    refresh with a 100,000-entry block, 17 ms empty); entries on demand
+    changes both GUIs, after the release unless the owner sees it. Done
+    2026-12-17: YouTube video stopping after about a minute (extension
+    1.37.1, `notes/extension.md`); the account, sync and accountability
+    partner hidden in a build without KC9K's cloud (`gui-state` `cloud`;
+    GTK Account page, the lock dialog's partner box, Partner holds it;
+    Windows and Android have none); SQLite transactions begin immediate
+    (`TestTransactionReadThenWriteBesideAnotherWriter`, `notes/db-project.md`).
   - Now (owner): W61's list (signing, keys, host, first tag); real use on
     the laptop for §0.2.
   - On hold until after the release: Android (`C3`, `C4`, `N0`–`N9`,
@@ -545,9 +549,6 @@ when the laptop or box allows):
   from a recovery boot; allowed apps only (vm: an apps freeze with an
   allowed app and its children).
 - Android: map picker and `ExtensionGuard` on a phone.
-- Known gap: a deferred SQLite transaction that reads then writes can
-  still get SQLITE_BUSY at once beside the daemon's writes;
-  `_txlock=immediate` would close it (changes every `Begin`).
 
 ## 1. `SPEC.md` coverage
 

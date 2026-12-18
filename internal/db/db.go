@@ -215,7 +215,11 @@ func OpenDB(dbPath string) (*DB, error) {
 	//   - busy_timeout: wait up to 5 s for another writer (the daemon, or a
 	//     second kc9k command) instead of failing with "database is locked".
 	//   - foreign_keys: SQLite ignores FOREIGN KEY, and so CASCADE, without it.
-	conn, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+	//   - _txlock=immediate: a transaction takes the write lock when it
+	//     begins, waiting busy_timeout for it. Deferred, one that read and
+	//     then wrote beside another writer (the daemon's tick) failed at once
+	//     with "database is locked": SQLite can't wait for that upgrade.
+	conn, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database at '%s': %w", dbPath, err)
 	}

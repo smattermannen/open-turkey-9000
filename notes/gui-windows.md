@@ -68,7 +68,10 @@
   the CLI's own `HH:MM` from its state. Logout and shutdown lengths go to
   a week (`Tables.FreezeMax`, as `db.MaxFreezeMinutes`). A clock or first
   weekday change redraws every page from a fresh read (`Controller.Redraw`).
-- **Design** (`Theme.cs`, R-GUI-3): styles as a XAML string loaded at
+- **Design** (`Theme.cs`, R-GUI-3, SPEC §4 Layout): pills and the hero
+  from the system accent (`SystemAccentColorLight3`/`Dark2`; a lock is
+  never red), cards 12 DIP corners; `Ui.Page` keeps the column at most
+  `Ui.PageWidth` (900) wide, centred. Styles as a XAML string loaded at
   run time, so `{ThemeResource}` follows light/dark/high contrast live
   (code-drawn colours: `Theme.Brush(key, element)`); Mica, or the
   darkness slider's solid background in dark. Every control has an
@@ -81,8 +84,12 @@
   `Dialogs.Show` makes the primary button the default: Enter presses OK
   once it can be used, also on a closed drop-down (A15, `DialogKeyTests`);
   a box that takes Enter itself (Custom action's) keeps it.
-- **Pages** (`Pages/`, one per GTK sidebar entry, `Tables.Pages`; Settings
-  last; covered while its access area is closed, §3.11): `OverviewPage`
+- **Pages** (`Pages/`, one per GTK page, `Tables.Pages`; Settings last;
+  covered while its access area is closed, §3.11). Sidebar =
+  `Tables.SidePages` (Overview, Blocks, Statistics, Settings, Ctrl+1–4);
+  the others are rows on Settings (`SettingsPage.AddPages`, `Open_KEY`),
+  each under "← Settings" (`BackToSettings_KEY`), Settings selected
+  meanwhile (`selecting`); `GuiApp.Page` opens them that way: `OverviewPage`
   (no "Get started" card, owner), `BlocksPage` (drag a block card onto a
   mode card, or context menu / Shift+F10) with `BlockView` (tab buttons
   Websites, Apps; Breaks & allowance and Bypass prevention from the

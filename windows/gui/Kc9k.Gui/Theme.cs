@@ -1,5 +1,6 @@
 // The design layer (R-GUI-3, the GTK GUI's APP_CSS): cards, pills, text
-// styles, as theme-aware styles. They are written as a XAML string read at
+// styles, as theme-aware styles. Colours come from the system accent
+// (SPEC §4 Layout, owner 2026-12-18): a lock is never red. They are written as a XAML string read at
 // run time, so {ThemeResource} keeps them right in light, dark and high
 // contrast and when the theme changes while the window is open.
 using Microsoft.UI;
@@ -18,31 +19,33 @@ public static class Theme
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
-      <SolidColorBrush x:Key="Kc9kPillOnBackground" Color="#DFF6DD"/>
-      <SolidColorBrush x:Key="Kc9kPillOnForeground" Color="#0E700E"/>
-      <SolidColorBrush x:Key="Kc9kPillLockedBackground" Color="#FDE7E9"/>
-      <SolidColorBrush x:Key="Kc9kPillLockedForeground" Color="#A4262C"/>
-      <SolidColorBrush x:Key="Kc9kPillLiftedBackground" Color="#E5F1FB"/>
-      <SolidColorBrush x:Key="Kc9kPillLiftedForeground" Color="#005A9E"/>
+      <SolidColorBrush x:Key="Kc9kPillOnBackground" Color="{ThemeResource SystemAccentColorLight3}"/>
+      <SolidColorBrush x:Key="Kc9kPillOnForeground" Color="{ThemeResource SystemAccentColorDark2}"/>
+      <SolidColorBrush x:Key="Kc9kPillLockedBackground" Color="{ThemeResource SystemAccentColorLight3}"/>
+      <SolidColorBrush x:Key="Kc9kPillLockedForeground" Color="{ThemeResource SystemAccentColorDark2}"/>
+      <SolidColorBrush x:Key="Kc9kPillLiftedBackground" Color="#EDEDED"/>
+      <SolidColorBrush x:Key="Kc9kPillLiftedForeground" Color="#4A4A4A"/>
       <SolidColorBrush x:Key="Kc9kPillOffBackground" Color="#F0F0F0"/>
       <SolidColorBrush x:Key="Kc9kPillOffForeground" Color="#5C5C5C"/>
       <SolidColorBrush x:Key="Kc9kPillWarnBackground" Color="#FFF4CE"/>
       <SolidColorBrush x:Key="Kc9kPillWarnForeground" Color="#8A5300"/>
-      <SolidColorBrush x:Key="Kc9kHeroBackground" Color="#EAF3FC"/>
+      <SolidColorBrush x:Key="Kc9kHeroBackground" Color="{ThemeResource SystemAccentColorLight3}" Opacity="0.45"/>
+      <SolidColorBrush x:Key="Kc9kAccentText" Color="{ThemeResource SystemAccentColorDark1}"/>
       <SolidColorBrush x:Key="Kc9kErrorForeground" Color="#C42B1C"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="Kc9kPillOnBackground" Color="#1E3A1E"/>
-      <SolidColorBrush x:Key="Kc9kPillOnForeground" Color="#9AE29A"/>
-      <SolidColorBrush x:Key="Kc9kPillLockedBackground" Color="#442726"/>
-      <SolidColorBrush x:Key="Kc9kPillLockedForeground" Color="#FFB3B8"/>
-      <SolidColorBrush x:Key="Kc9kPillLiftedBackground" Color="#1C3249"/>
-      <SolidColorBrush x:Key="Kc9kPillLiftedForeground" Color="#9CCBF5"/>
+      <SolidColorBrush x:Key="Kc9kPillOnBackground" Color="{ThemeResource SystemAccentColorDark2}"/>
+      <SolidColorBrush x:Key="Kc9kPillOnForeground" Color="{ThemeResource SystemAccentColorLight2}"/>
+      <SolidColorBrush x:Key="Kc9kPillLockedBackground" Color="{ThemeResource SystemAccentColorDark2}"/>
+      <SolidColorBrush x:Key="Kc9kPillLockedForeground" Color="{ThemeResource SystemAccentColorLight2}"/>
+      <SolidColorBrush x:Key="Kc9kPillLiftedBackground" Color="#3A3A3A"/>
+      <SolidColorBrush x:Key="Kc9kPillLiftedForeground" Color="#D0D0D0"/>
       <SolidColorBrush x:Key="Kc9kPillOffBackground" Color="#333333"/>
       <SolidColorBrush x:Key="Kc9kPillOffForeground" Color="#C8C8C8"/>
       <SolidColorBrush x:Key="Kc9kPillWarnBackground" Color="#433519"/>
       <SolidColorBrush x:Key="Kc9kPillWarnForeground" Color="#FCE100"/>
-      <SolidColorBrush x:Key="Kc9kHeroBackground" Color="#1F2B38"/>
+      <SolidColorBrush x:Key="Kc9kHeroBackground" Color="{ThemeResource SystemAccentColorDark3}" Opacity="0.45"/>
+      <SolidColorBrush x:Key="Kc9kAccentText" Color="{ThemeResource SystemAccentColorLight2}"/>
       <SolidColorBrush x:Key="Kc9kErrorForeground" Color="#FF99A4"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="HighContrast">
@@ -57,6 +60,7 @@ public static class Theme
       <SolidColorBrush x:Key="Kc9kPillWarnBackground" Color="{ThemeResource SystemColorHighlightColor}"/>
       <SolidColorBrush x:Key="Kc9kPillWarnForeground" Color="{ThemeResource SystemColorHighlightTextColor}"/>
       <SolidColorBrush x:Key="Kc9kHeroBackground" Color="{ThemeResource SystemColorWindowColor}"/>
+      <SolidColorBrush x:Key="Kc9kAccentText" Color="{ThemeResource SystemColorHotlightColor}"/>
       <SolidColorBrush x:Key="Kc9kErrorForeground" Color="{ThemeResource SystemColorHighlightColor}"/>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
@@ -75,15 +79,15 @@ public static class Theme
     <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
     <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="8"/>
-    <Setter Property="Padding" Value="16,14,16,14"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Padding" Value="18,16,18,16"/>
   </Style>
   <Style x:Key="Kc9kHero" TargetType="Border">
     <Setter Property="Background" Value="{ThemeResource Kc9kHeroBackground}"/>
     <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="8"/>
-    <Setter Property="Padding" Value="20,18,20,18"/>
+    <Setter Property="CornerRadius" Value="16"/>
+    <Setter Property="Padding" Value="24,22,24,22"/>
   </Style>
   <Style x:Key="Kc9kDim" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
     <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>

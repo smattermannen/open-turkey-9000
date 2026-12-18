@@ -188,8 +188,47 @@ public sealed class SettingsPage : IPage
         }
 
         scroll = Ui.Page(Ui.Column(20, Ui.PageHeader("Settings", "How Killer Chicken looks, what protects it, and what it may never do."),
-            preferences, noWeak, tamper, browsersSection, browserSettings, use, notifications, dns, device, wallpaper, passwords, nepsis, project,
+            pageLinks, preferences, noWeak, tamper, browsersSection, browserSettings, use, notifications, dns, device, wallpaper, passwords, nepsis, project,
             Ui.Section("Behaviour settings", behaviour), Keyboard(), About()));
+    }
+
+    // SPEC §4 Layout (owner 2026-12-18): the pages not in the sidebar, as
+    // rows at the top of Settings.
+    readonly StackPanel pageLinks = new() { Spacing = 0 };
+
+    public void AddPages(IEnumerable<(string Key, string Title, string Glyph)> pages, Action<string> open)
+    {
+        var rows = new StackPanel();
+        var first = true;
+        foreach (var (key, title, glyph) in pages)
+        {
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var icon = Ui.Icon(glyph);
+            var text = Ui.Text(title, wrap: false);
+            var chevron = Ui.Icon(Glyphs.ChevronRight, 12);
+            Grid.SetColumn(text, 1);
+            Grid.SetColumn(chevron, 2);
+            grid.Children.Add(icon);
+            grid.Children.Add(text);
+            grid.Children.Add(chevron);
+            var row = new Button
+            {
+                Content = grid, HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(18, 12, 18, 12),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0), CornerRadius = new CornerRadius(0),
+                BorderBrush = Theme.Brush("CardStrokeColorDefaultBrush"),
+            }.Named(title, "Open_" + key);
+            row.Click += (_, _) => open(key);
+            rows.Children.Add(row);
+            first = false;
+        }
+        var card = Ui.Card(rows);
+        card.Padding = new Thickness(0);
+        pageLinks.Children.Add(card);
     }
 
     // W43: which versions are installed, so a person can tell (and say).

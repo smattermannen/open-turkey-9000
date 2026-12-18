@@ -84,7 +84,7 @@ public class WindowsTests
         gui.Shot("new-block");
         gui.Invoke(gui.FindButton("Cancel"));
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_9);
-        gui.FindName("Ctrl+1 … Ctrl+9");
+        gui.FindName("Ctrl+1 … Ctrl+4");
         gui.Shot("keyboard");
     }
 

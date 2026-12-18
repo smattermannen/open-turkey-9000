@@ -7,13 +7,17 @@ public sealed record Choice(string Key, string Title, string Help = "");
 
 public static class Tables
 {
-    /// <summary>Sidebar pages, in order (the GTK GUI's sidebar).</summary>
+    /// <summary>Every page, in order; those in SidePages are the sidebar,
+    /// the others open from Settings (SPEC §4 Layout, owner 2026-12-18).</summary>
     public static readonly (string Key, string Title)[] Pages =
     [
         ("dashboard", "Overview"), ("blocks", "Blocks"), ("schedules", "Schedules"), ("places", "Places"),
         ("hotkeys", "Hotkeys"), ("clusters", "Presets"), ("stats", "Statistics"), ("circadian", "Circadian rhythm"),
         ("settings", "Settings"),
     ];
+
+    /// <summary>The sidebar (the GTK GUI's side_rows).</summary>
+    public static readonly string[] SidePages = ["dashboard", "blocks", "stats", "settings"];
 
     /// <summary>Areas an access password can close (§3.11), as the CLI names them.</summary>
     public static readonly Dictionary<string, string> AreaTitles = new()

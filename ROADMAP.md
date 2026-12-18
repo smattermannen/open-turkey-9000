@@ -154,6 +154,7 @@ items §3.1.
   collapsed lists; (5) Schedule tab; (6) lock dialog; (7) Windows.
   Done: (1)–(6) on GTK (`notes/gui.md` Look, Sidebar, Overview, Blocks
   page, Lists, Schedule tab, `confirm_lock`; every `ci/gui_*_smoke.py` passes).
+  Windows: (1) built (`notes/gui-windows.md` Design, Pages), CI pending.
   Gap vs SPEC §4 Layout: a list's test mode, actions and presets are
   still in its opened body, not its ⋯ menu; the block view has no
   sentence on what its lock allows (owner's no-explaining-texts rule,

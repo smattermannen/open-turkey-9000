@@ -308,8 +308,17 @@ public sealed class GuiApp : IDisposable
         if (ById("BackToBlocks") is { } again) Invoke(again);
     }
 
+    /// <summary>Opens a page as a person does: from the sidebar, or a page
+    /// not in it from its row on Settings (SPEC §4 Layout).</summary>
     public void Page(string key)
     {
+        if (!Kc9k.Core.Tables.SidePages.Contains(key))
+        {
+            Page("settings");
+            Invoke(Find("Open_" + key));
+            Thread.Sleep(400);
+            return;
+        }
         Front();
         var item = Find("Nav_" + key);
         // Click its icon, where a person clicks: with the sidebar icons only

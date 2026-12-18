@@ -22,6 +22,7 @@ public sealed partial class MainWindow : Window
     readonly Dictionary<string, (IPage Page, Grid Holder, Grid Cover, TextBlock CoverText, PasswordBox Entry)> pages = [];
     readonly Dictionary<string, NavigationViewItem> items = [];
     readonly NavigationViewItem lockItem;
+    bool selecting; // the sidebar's row set from Show, not a click
     readonly Tray? tray;
     bool quitting;
 
@@ -86,15 +87,21 @@ public sealed partial class MainWindow : Window
             ["hotkeys"] = Glyphs.Keyboard, ["clusters"] = Glyphs.Presets, ["stats"] = Glyphs.Chart, ["circadian"] = Glyphs.Moon,
             ["settings"] = Glyphs.Settings,
         };
-        foreach (var ((key, title), page) in Tables.Pages.Zip(all))
+        // SPEC §4 Layout (owner 2026-12-18): the sidebar is Overview, Blocks,
+        // Statistics, Settings; the other pages are rows on Settings, each
+        // under "← Settings".
+        foreach (var key in Tables.SidePages)
         {
+            var title = Tables.Pages.First(x => x.Key == key).Title;
             var item = new NavigationViewItem { Content = title, Icon = new FontIcon { Glyph = glyphs[key] }, Tag = key };
             item.Named(title, "Nav_" + key);
-            if (key == "settings") nav.FooterMenuItems.Add(item);
-            else nav.MenuItems.Add(item);
+            nav.MenuItems.Add(item);
             items[key] = item;
-            pages[key] = Guard(key, title, page);
         }
+        foreach (var ((key, title), page) in Tables.Pages.Zip(all))
+            pages[key] = Guard(key, title, page, Tables.SidePages.Contains(key) ? null : () => Show("settings"));
+        ((SettingsPage)all[^1]).AddPages(
+            Tables.Pages.Where(x => !Tables.SidePages.Contains(x.Key)).Select(x => (x.Key, x.Title, glyphs[x.Key])), Show);
         lockItem = new NavigationViewItem
         {
             Content = "Lock", Icon = new FontIcon { Glyph = Glyphs.Lock }, SelectsOnInvoked = false,
@@ -105,11 +112,13 @@ public sealed partial class MainWindow : Window
         nav.FooterMenuItems.Insert(0, lockItem);
         nav.SelectionChanged += (_, e) =>
         {
-            if (e.SelectedItem is NavigationViewItem { Tag: string key }) Show(key);
+            if (!selecting && e.SelectedItem is NavigationViewItem { Tag: string key }) Show(key);
         };
         nav.ItemInvoked += (_, e) =>
         {
             if (ReferenceEquals(e.InvokedItemContainer, lockItem)) Controller.LockAccess();
+            // Settings from one of its pages goes back to it.
+            else if (e.InvokedItemContainer is NavigationViewItem { Tag: "settings" } && CurrentPage != "settings") Show("settings");
             // §4.2: Blocks in the sidebar opens the block list, also from a block.
             else if (e.InvokedItemContainer is NavigationViewItem { Tag: "blocks" } && CurrentPage == "blocks") Blocks.ShowCards();
         };
@@ -175,7 +184,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The shortcuts (W34), listed under Settings › Keyboard.</summary>
     public static readonly (string Keys, string What)[] Shortcuts =
     [
-        ("Ctrl+1 … Ctrl+9", "Open the pages of the sidebar, in order"),
+        ("Ctrl+1 … Ctrl+4", "Open the pages of the sidebar, in order"),
         ("Ctrl+N", "New block"),
         ("F5", "Read the state again"),
         ("Alt+Left", "Back: from a block, a mode or an automation to the list"),
@@ -193,9 +202,9 @@ public sealed partial class MainWindow : Window
             root.KeyboardAccelerators.Add(a);
         }
         root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-        for (var i = 0; i < Tables.Pages.Length; i++)
+        for (var i = 0; i < Tables.SidePages.Length; i++)
         {
-            var key = Tables.Pages[i].Key;
+            var key = Tables.SidePages[i];
             Add(Windows.System.VirtualKey.Number1 + i, Windows.System.VirtualKeyModifiers.Control, () => Show(key));
         }
         Add(Windows.System.VirtualKey.N, Windows.System.VirtualKeyModifiers.Control, () => _ = Actions.CreateBlock(this));
@@ -222,10 +231,26 @@ public sealed partial class MainWindow : Window
         _ => page,
     };
 
-    (IPage, Grid, Grid, TextBlock, PasswordBox) Guard(string key, string title, IPage page)
+    (IPage, Grid, Grid, TextBlock, PasswordBox) Guard(string key, string title, IPage page, Action? back = null)
     {
         var holder = new Grid();
-        holder.Children.Add(page.View);
+        if (back is null) holder.Children.Add(page.View);
+        else
+        {
+            // A page opened from Settings: "← Settings" above it, in its column.
+            holder.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            holder.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            var link = new HyperlinkButton { Content = "← Settings", HorizontalAlignment = HorizontalAlignment.Left }
+                .Named("Back to Settings", "BackToSettings_" + key);
+            link.Click += (_, _) => back();
+            var column = new Grid { MaxWidth = Ui.PageWidth, HorizontalAlignment = HorizontalAlignment.Stretch };
+            column.Children.Add(link);
+            var bar = new Border { Child = column, Padding = Ui.PagePadding(double.PositiveInfinity, 12, 0) };
+            bar.SizeChanged += (_, e) => bar.Padding = Ui.PagePadding(e.NewSize.Width, 12, 0);
+            holder.Children.Add(bar);
+            Grid.SetRow((FrameworkElement)page.View, 1);
+            holder.Children.Add(page.View);
+        }
         var text = Ui.Text("", "BodyStrongTextBlockStyle");
         text.TextAlignment = TextAlignment.Center;
         var entry = new PasswordBox { Width = 260, PlaceholderText = "Password" }.Named("Access password", "CoverPassword_" + key);
@@ -240,6 +265,7 @@ public sealed partial class MainWindow : Window
         inner.VerticalAlignment = VerticalAlignment.Center;
         foreach (var c in inner.Children) if (c is FrameworkElement f) f.HorizontalAlignment = HorizontalAlignment.Center;
         cover.Children.Add(inner);
+        Grid.SetRowSpan(cover, 2);
         holder.Children.Add(cover);
         return (page, holder, cover, text, entry);
     }
@@ -276,7 +302,13 @@ public sealed partial class MainWindow : Window
     {
         CurrentPage = key;
         Prefs.Current.LastPage = key;
-        if (items.TryGetValue(key, out var item) && !ReferenceEquals(nav.SelectedItem, item)) nav.SelectedItem = item;
+        var item = items.GetValueOrDefault(key) ?? items["settings"];
+        if (!ReferenceEquals(nav.SelectedItem, item))
+        {
+            selecting = true;
+            nav.SelectedItem = item;
+            selecting = false;
+        }
         nav.Content = pages[key].Holder;
         ScrollToTop(pages[key].Holder);
         if (Controller.Locked(Area(key)) || Controller.Locked("app")) return;

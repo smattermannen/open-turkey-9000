@@ -216,11 +216,18 @@ public static class Ui
         t.Tag = null;
     }
 
-    /// <summary>A page: the full width beside the sidebar (W54, as the GTK
-    /// GUI's page_box), scrolling down only, with less margin when narrow.</summary>
+    /// <summary>A page beside the sidebar (W54, as the GTK GUI's page_box):
+    /// at most PageWidth wide, centred, scrolling down only, with less margin
+    /// when narrow.</summary>
     public static ScrollViewer Page(UIElement content)
     {
         var holder = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = PagePadding(double.PositiveInfinity) };
+        // SPEC §4 Layout (owner 2026-12-18): a narrow centred column.
+        if (content is FrameworkElement f)
+        {
+            f.MaxWidth = PageWidth;
+            f.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
         holder.Children.Add(content);
         var scroll = new ScrollViewer
         {
@@ -231,6 +238,9 @@ public static class Ui
         scroll.SizeChanged += (_, e) => holder.Padding = PagePadding(e.NewSize.Width);
         return scroll;
     }
+
+    /// <summary>The widest a page's column gets (the GTK GUI's PAGE_WIDTH).</summary>
+    public const double PageWidth = 900;
 
     /// <summary>A page's margins: 32 DIP at the sides, 16 below 600 DIP.</summary>
     public static Thickness PagePadding(double width, double top = 24, double bottom = 32) =>
@@ -251,7 +261,8 @@ public static class Glyphs
         Cancel = "", Info = "", Warning = "", Accept = "", Copy = "", Rename = "",
         Import = "", Export = "", Globe = "", App = "", Shield = "", Snow = "\uE7E8",
         Monk = "", Brightness = "", Picture = "", Record = "", Filter = "",
-        Refresh = "", Coffee = "", Timer = "", Sync = "", Browser = "", Check = "\uE73E", Circle = "\uEA3A";
+        Refresh = "", Coffee = "", Timer = "", Sync = "", Browser = "", Check = "\uE73E", Circle = "\uEA3A",
+        ChevronRight = "\uE76C", ChevronDown = "\uE70D";
 }
 
 /// <summary>Lays children out like words in a line of text: each at its own

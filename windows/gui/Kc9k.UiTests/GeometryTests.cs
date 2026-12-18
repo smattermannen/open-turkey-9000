@@ -20,7 +20,7 @@ public class GeometryTests(ITestOutputHelper output)
 {
     static readonly int[] Widths = [400, 512, 800, 1024, 1366, 1920];
     static readonly string[] Pages = ["dashboard", "blocks", "schedules", "places", "hotkeys", "clusters", "stats", "circadian", "settings"];
-    static readonly string[] Tabs = ["websites", "apps", "breaks", "bypass"];
+    static readonly string[] Tabs = ["websites", "apps", "schedule", "breaks", "bypass"];
 
     [StructLayout(LayoutKind.Sequential)]
     struct Rect { public int Left, Top, Right, Bottom; }
@@ -114,28 +114,30 @@ public class GeometryTests(ITestOutputHelper output)
 
     static int? TitleLeft(GuiApp gui) => gui.ById("PageTitle") is { } t && Shown(t, out var r) ? r.Left : null;
 
-    /// <summary>A block row: its switch and its locks at the right edge, in one
-    /// column. Each row is scrolled into view first (large text puts the
-    /// blocks below the modes, out of the window).</summary>
+    /// <summary>A block row (SPEC §4.2): its switch, or Locked in its place,
+    /// at the right edge, every row's in one column, right of its name. Each
+    /// row is scrolled into view first (large text puts the blocks below the
+    /// modes, out of the window).</summary>
     static List<string> RowProblems(GuiApp gui, Probe probe, string where)
     {
         var problems = new List<string>();
         var tol = (int)Math.Ceiling(12 * probe.Scale);
         var rights = new List<int>();
-        var names = new List<string>();
+        var ends = new Dictionary<string, string>(); // name -> id of its switch or Locked
         foreach (var e in gui.Window.FindAllDescendants())
         {
             try
             {
                 var id = e.Properties.AutomationId.ValueOrDefault ?? "";
-                if (id.StartsWith("BlockSwitch_")) names.Add(id["BlockSwitch_".Length..]);
+                foreach (var prefix in new[] { "BlockSwitch_", "BlockLocked_" })
+                    if (id.StartsWith(prefix)) ends[id[prefix.Length..]] = id;
             }
             catch (Exception) { }
         }
         // Step the page's own scroll from top to bottom; each row is checked
-        // the first time its switch and locks are on screen (a ToggleSwitch has
-        // no ScrollItem pattern, and focus doesn't always bring a row in).
-        var pending = names.Distinct().ToList();
+        // the first time its end is on screen (a ToggleSwitch has no
+        // ScrollItem pattern, and focus doesn't always bring a row in).
+        var pending = ends.Keys.ToList();
         var scroller = gui.Window.FindAllDescendants()
             .Where(e => { try { return e.Patterns.Scroll.IsSupported && e.Patterns.Scroll.Pattern.VerticallyScrollable.Value; } catch (Exception) { return false; } })
             .OrderByDescending(e => { try { var b = e.BoundingRectangle; return b.Width * b.Height; } catch (Exception) { return 0; } })
@@ -149,12 +151,9 @@ public class GeometryTests(ITestOutputHelper output)
             }
             foreach (var name in pending.ToList())
             {
-                var sw = gui.ById("BlockSwitch_" + name);
-                var locks = gui.ById("BlockLocks_" + name);
-                if (sw is null || locks is null || !Shown(sw, out var s) || !Shown(locks, out var l)) continue;
+                var end = gui.ById(ends[name]);
+                if (end is null || !Shown(end, out var s)) continue;
                 pending.Remove(name);
-                if (Math.Abs(s.Right - l.Right) > tol)
-                    problems.Add($"{where}: {name}'s switch ends at {s.Right}, its locks at {l.Right}: not one right column");
                 var title = gui.ById("BlockCard_" + name);
                 if (title is not null && Shown(title, out var tr) && s.Left <= tr.Left)
                     problems.Add($"{where}: {name}'s switch is not right of its name");
@@ -162,9 +161,9 @@ public class GeometryTests(ITestOutputHelper output)
             }
             if (scroller is null) break;
         }
-        foreach (var name in pending) problems.Add($"{where}: {name}'s switch or locks never on screen while scrolling the page");
+        foreach (var name in pending) problems.Add($"{where}: {name}'s switch never on screen while scrolling the page");
         if (scroller is not null) try { scroller.Patterns.Scroll.Pattern.SetScrollPercent(-1, 0); } catch (Exception) { }
-        if (names.Count == 0) problems.Add($"{where}: no block row with a switch");
+        if (ends.Count == 0) problems.Add($"{where}: no block row with a switch");
         else if (rights.Count > 0 && rights.Max() - rights.Min() > tol) problems.Add($"{where}: the switches end at {string.Join(", ", rights)}: not one column");
         return problems;
     }

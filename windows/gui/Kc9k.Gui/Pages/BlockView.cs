@@ -20,11 +20,11 @@ public sealed class BlockView
     readonly WrapPanel pills = new() { HorizontalSpacing = 6 };
     readonly TextBlock summary = Ui.Dim("");
     readonly InfoBar modeBar, hiddenBar, draftBar;
-    readonly Button startButton, stopButton, unlockButton, extendButton, automationButton;
+    readonly Button startButton, stopButton, unlockButton, extendButton;
     readonly MenuFlyoutItem usersItem, deleteItem;
     // The tabs wrap onto more lines when narrow (no sideways scroll, W54).
     readonly WrapPanel tabs = new() { HorizontalSpacing = 4, VerticalSpacing = 4 };
-    string tabShown = "", lastTab = "websites";
+    string tabShown = "";
     readonly ScrollViewer tabScroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     readonly Dictionary<string, (ToggleButton Item, UIElement View)> tabViews = [];
     Block? block;
@@ -53,7 +53,6 @@ public sealed class BlockView
     readonly CheckBox longCheck, relockCheck, delayBreakCheck;
     readonly Button quotaStart, quotaEnd, breakStart, breakEnd, delayRequest;
     readonly ToggleSwitch quotaSwitch, pomodoroSwitch, rewardSwitch;
-    readonly Button breaksButton, bypassButton;
 
     // §4.3 (owner 2026-12-15): every field of the block is saved by Save
     // edits only. A changed group of fields waits here until then.
@@ -68,6 +67,7 @@ public sealed class BlockView
     readonly Button nepsisOff;
 
     public string Name { get; private set; } = "";
+    public string CurrentTab => tabShown;
     public UIElement View { get; }
     Controller C => window.Controller;
 
@@ -89,9 +89,6 @@ public sealed class BlockView
         stopButton = Ui.Button("Stop", () => { if (block is not null) _ = C.Run(["stop", block.Name]); }, "BlockStop", glyph: Glyphs.Stop);
         unlockButton = Ui.Button("Unlock…", () => { if (block is not null) _ = Unlock(window, block); }, "BlockUnlock", glyph: Glyphs.Unlock);
         extendButton = Ui.Button("Extend timer…", () => _ = ExtendTimer(), "BlockExtend", glyph: Glyphs.Timer);
-        automationButton = Ui.Button("Automation", () => page.OpenAutomation(Name), "BlockAutomation", glyph: Glyphs.Clock);
-        breaksButton = Ui.Button("Breaks & allowance", () => SelectTab("breaks"), "BlockBreaks", glyph: Glyphs.Timer);
-        bypassButton = Ui.Button("Bypass prevention", () => SelectTab("bypass"), "BlockBypass");
         var more = new MenuFlyout();
         MenuFlyoutItem Item(string text, string glyph, Func<Task> act)
         {
@@ -108,7 +105,7 @@ public sealed class BlockView
         deleteItem = Item("Delete…", Glyphs.Delete, Delete);
         var moreButton = new Button { Content = new FontIcon { Glyph = Glyphs.More, FontSize = 14 }, Flyout = more }
             .Named("More: rename, duplicate, block preset, users, delete", "BlockMore").Tip("More");
-        var actions = Ui.Side(Ui.Wrap(6, startButton, stopButton, unlockButton, extendButton, automationButton, breaksButton, bypassButton), moreButton);
+        var actions = Ui.Side(Ui.Wrap(6, startButton, stopButton, unlockButton, extendButton), moreButton);
         actions.MainMin = 120;
         actions.SideAtTop = true;
 
@@ -227,7 +224,7 @@ public sealed class BlockView
         relockCheck.Click += (_, _) => ShowChecked();
         delayBreakCheck.Click += (_, _) => ShowChecked();
         longCheck.Click += (_, _) => ShowChecked();
-        var breaksTab = SubView("Breaks & allowance", quotaKept, allowance, pomodoro, reward, keepLocks);
+        var breaksTab = SubView(quotaKept, allowance, pomodoro, reward, keepLocks);
 
         Watch("allowance", QuotaArgs, quotaSwitch, quotaTime, quotaPer, quotaRefill, quotaSessions);
         Watch("pomodoro", PomodoroArgs, pomodoroSwitch, workTime, breakTime, longCheck, longTime, longEvery);
@@ -239,21 +236,20 @@ public sealed class BlockView
         // Bypass prevention tab -----------------------------------------
         nepsisKept.Visibility = Visibility.Collapsed;
         nepsisOff = Ui.Button("Turn off…", () => _ = NepsisOff(), "BlockNepsisOff");
-        var bypassTab = SubView("Bypass prevention",
+        var bypassTab = SubView(Ui.Heading("Bypass prevention"),
             Ui.Card(nepsisLabel), nepsisKept,
             Ui.Wrap(6, Ui.Button("Change…", () => _ = ChangeNepsis(), "BlockNepsisChange", accent: true), nepsisOff));
 
         foreach (var (key, label, content) in new (string, string, UIElement)[]
                  {
-                     ("websites", "Websites", websites), ("apps", "Apps", appsTab),
-                     ("breaks", "Breaks & allowance", breaksTab), ("bypass", "Bypass prevention", bypassTab),
+                     ("websites", "Websites", websites), ("apps", "Apps", appsTab), ("schedule", "Schedule", page.Automation.View),
+                     ("breaks", "Breaks", breaksTab), ("bypass", "Protection", bypassTab),
                  })
         {
+            // SPEC §4 Layout (owner 2026-12-18): five tabs.
             var item = new ToggleButton { Content = label, Tag = key }.Named(label, "Tab_" + key);
             item.Click += (_, _) => SelectTab(key);
-            // Owner 2026-12-15: Breaks & allowance and Bypass prevention open
-            // from the block's buttons, beside Automation, not as tabs.
-            if (key is "websites" or "apps") tabs.Children.Add(item);
+            tabs.Children.Add(item);
             tabViews[key] = (item, content);
         }
         SelectTab("websites");
@@ -366,14 +362,8 @@ public sealed class BlockView
         return Ui.Column(8, Ui.Side(Ui.Heading(title), on), Ui.Card(card));
     }
 
-    /// <summary>Breaks & allowance and Bypass prevention: shown instead of the
-    /// tabs, with a way back.</summary>
-    StackPanel SubView(string heading, params UIElement[] children)
-    {
-        var p = Ui.Column(20, Ui.Link("← Back to the block", () => SelectTab(lastTab), "BackToBlock_" + heading.Split(' ')[0]), Ui.Heading(heading));
-        foreach (var c in children) p.Children.Add(c);
-        return p;
-    }
+    /// <summary>The Breaks and Protection tabs' column.</summary>
+    static StackPanel SubView(params UIElement[] children) => Ui.Column(20, children);
 
     /// <summary>Fields that depend on a tick show only while it is ticked.</summary>
     void ShowChecked()
@@ -461,8 +451,11 @@ public sealed class BlockView
     void SelectTab(string key)
     {
         foreach (var (k, (item, _)) in tabViews) item.IsChecked = k == key;
-        if (key is "websites" or "apps") lastTab = key;
-        tabs.Visibility = key is "websites" or "apps" ? Visibility.Visible : Visibility.Collapsed;
+        if (key == "schedule")
+        {
+            page.Automation.OpenBlock(Name);
+            if (C.State is { } st) page.Automation.Update(st);
+        }
         if (tabShown == key) return;
         tabShown = key;
         var padded = Pad(tabViews[key].View);
@@ -510,7 +503,8 @@ public sealed class BlockView
         var content = (b.Draft.Length > 0 ? s.FindBlock(b.Draft) : null) ?? b;
         modeBar.IsOpen = b.InMode;
         modeBar.Message = b.InMode ? $"In the mode {b.Mode}." : "";
-        automationButton.Visibility = Ui.Shown(!b.InMode);
+        tabViews["schedule"].Item.Visibility = Ui.Shown(!b.InMode);
+        if (b.InMode && tabShown == "schedule") SelectTab("websites");
 
         UpdateLists(content);
         apps.SetItems(content.Apps, b.Name);

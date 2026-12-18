@@ -29,8 +29,16 @@ public static class Tables
     /// <summary>Schedules added with one click: title, days, from, to.</summary>
     public static readonly (string Title, string Days, string From, string To)[] SchedulePresets =
     [
-        ("Work hours", "weekdays", "09:00", "17:00"), ("Evenings", "daily", "18:00", "23:00"),
+        ("Work hours", "weekdays", "09:00", "17:00"), ("Afternoons", "weekdays", "12:00", "17:00"), ("Evenings", "daily", "18:00", "23:00"),
         ("Weekends", "sat,sun", "00:00", "24:00"), ("Nights", "daily", "00:00", "06:00"),
+    ];
+
+    /// <summary>The lock confirmation: what a lock leaves and what waits
+    /// (SPEC §4 Layout; the GTK GUI's LOCK_COLUMNS).</summary>
+    public static readonly (string Title, string[] Lines)[] LockColumns =
+    [
+        ("Still yours", ["Add to it", "Make it stricter"]),
+        ("Waits for the unlock", ["Switch it off", "Remove or loosen anything"]),
     ];
 
     public const string FrozenChicken = "Frozen Chicken";

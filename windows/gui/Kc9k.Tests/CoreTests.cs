@@ -32,6 +32,26 @@ public class ListDiffTests
     }
 }
 
+public class BlockLineTests
+{
+    [Fact]
+    public void SaysOnlyWhatDiffersFromAPlainBlock()
+    {
+        var plain = new Block { Name = "plain", Continuous = true, Words = new BlockWords { Breaks = "No breaks", Pills = [new() { Text = "Off", Kind = "off" }] } };
+        Assert.Equal("", BlockLine.Meta(plain));
+        var work = new Block
+        {
+            Name = "work", Active = true, Enabled = false, Continuous = false,
+            Words = new BlockWords
+            {
+                Breaks = "Breaks: 10 min every hour", Windows = ["Mon–Fri 09:00–17:00", "Sat 10:00–12:00"],
+                Pills = [new() { Text = "Lifted now", Kind = "lifted" }, new() { Text = "Password lock", Kind = "locked" }, new() { Text = "Text lock", Kind = "locked" }],
+            },
+        };
+        Assert.Equal("Lifted now · Mon–Fri 09:00–17:00 +1 · Breaks: 10 min every hour · Password lock · Text lock", BlockLine.Meta(work));
+    }
+}
+
 public class PhraseTextTests
 {
     // Owner 2026-12-15: phrases and term sets have names, written as

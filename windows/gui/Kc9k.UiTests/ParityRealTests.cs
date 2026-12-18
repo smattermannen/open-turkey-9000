@@ -630,7 +630,7 @@ public class ParityRealTests
                 (["place", "add", "nowhere"], false, "Error: no Wi-Fi network is in range: a place is the networks seen where you save it")));
         gui.Page("blocks");
         gui.Invoke("BlockCard_Reading");
-        gui.Invoke("BlockAutomation");
+        gui.Invoke("Tab_schedule");
         gui.WaitFor(() => gui.Window.FindAllDescendants().Any(e => (e.Properties.Name.ValueOrDefault ?? "").StartsWith("No places saved yet")), "no places yet");
         if (real)
         {
@@ -672,7 +672,7 @@ public class ParityRealTests
         // 3. Add this place for another block, then remove it.
         gui.Cards();
         gui.Invoke("BlockCard_Evening");
-        gui.Invoke("BlockAutomation");
+        gui.Invoke("Tab_schedule");
         gui.WaitFor(() => gui.Find("block_PlaceChoice").AsComboBox().SelectedItem?.Name == "home", "home offered for another block");
         gui.Invoke("block_AddPlace");
         gui.WaitFor(() => gui.RanWith("place", "rule", "Evening", "home", "on"), "kc9k place rule Evening home on");

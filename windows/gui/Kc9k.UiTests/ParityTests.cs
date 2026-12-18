@@ -11,15 +11,17 @@ namespace Kc9k.UiTests;
 [Collection("gui")]
 public class ParityTests
 {
-    // gui_cards: a card's switch stops its block; a refusal is shown and the
-    // switch put back; a locked block's switch is greyed out (R-GUI-3).
+    // gui_cards: a row's switch stops its block; a refusal is shown and the
+    // switch put back; a locked block shows Locked in its switch's place
+    // (SPEC §4.2, owner 2026-12-18).
     [Fact]
     public void ACardsSwitchStopsAndARefusalIsPutBack()
     {
         using var gui = new GuiApp("cards-stop", prepare: dir => GuiApp.Respond(dir,
             (["stop", "Evening"], false, "Error: 'Evening' needs its block password")));
         gui.Page("blocks");
-        Assert.False(gui.Find("BlockSwitch_Social media").IsEnabled);
+        Assert.Null(gui.ById("BlockSwitch_Social media"));
+        gui.Find("BlockLocked_Social media");
         gui.Invoke("BlockSwitch_Evening");
         gui.WaitFor(() => gui.Ran("stop", "Evening"), "kc9k stop Evening");
         gui.FindName("Not done");
@@ -185,7 +187,8 @@ public class ParityTests
     {
         using var gui = new GuiApp("automation-default");
         gui.Page("blocks");
-        gui.Invoke("BlockAuto_Evening");
+        gui.Invoke("BlockCard_Evening");
+        gui.Invoke("Tab_schedule");
         gui.Invoke("block_default_enabled");
         gui.WaitFor(() => gui.Ran("automation", "Evening", "default", "enabled"), "kc9k automation Evening default enabled");
         gui.Invoke("block_default_disabled");

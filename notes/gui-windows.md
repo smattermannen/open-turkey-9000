@@ -80,7 +80,8 @@
   one (`Dialogs.Nested`: a hotkey's Add action…, a bypass step's custom
   action Change…) makes it step aside, keeping its controls, and it comes
   back after (`NestedDialogTests`); `ClipEditor` still hides, asks and
-  reopens. `ConfirmLock` = R-LOCK-12.
+  reopens. `ConfirmLock` = R-LOCK-12, with `Tables.LockColumns` (still
+  yours / waits for the unlock, `LockColumn0/1`).
   `Dialogs.Show` makes the primary button the default: Enter presses OK
   once it can be used, also on a closed drop-down (A15, `DialogKeyTests`);
   a box that takes Enter itself (Custom action's) keeps it.
@@ -90,11 +91,16 @@
   the others are rows on Settings (`SettingsPage.AddPages`, `Open_KEY`),
   each under "← Settings" (`BackToSettings_KEY`), Settings selected
   meanwhile (`selecting`); `GuiApp.Page` opens them that way: `OverviewPage`
-  (no "Get started" card, owner), `BlocksPage` (drag a block card onto a
-  mode card, or context menu / Shift+F10) with `BlockView` (tab buttons
-  Websites, Apps; Breaks & allowance and Bypass prevention from the
-  block's buttons (`BlockBreaks`, `BlockBypass`), shown in place of the
-  tabs with "← Back to the block"; Start, then Add locks…; owner
+  (G1: hero with `Status` word, headline, device pills only when on,
+  `DeviceLine` = the global ladder; "On now" rows without the On pill;
+  tiles `QuickMonk`, `QuickFreeze`; "Today" with `TileSites`/`TileApps`
+  and the top chart), `BlocksPage` (one card of rows: `BlockCard_`
+  name, `BlockMeta_` = `BlockLine.Meta` (Core), `BlockSwitch_` or
+  `BlockLocked_` (the pill's text carries the name: a Border is not in
+  UI Automation); modes as rows, `ModeLine_`; drag a block row onto a
+  mode row, or context menu / Shift+F10) with `BlockView` (tabs
+  `Tab_websites`, `Tab_apps`, `Tab_schedule` (the `AutomationView`, hidden
+  in a mode), `Tab_breaks`, `Tab_bypass` (Protection); Start, then Add locks…; owner
   2026-12-15: a button that can't be used is collapsed (`Ui.Shown`),
   never disabled; one *Save edits*: `Watch(key, args, fields)` snapshots
   each group of fields at a state read, a changed group waits in
@@ -127,7 +133,8 @@
   mode's blocks'),
   `NepsisDialog` (`--step-json`), `AppPicker` (Start menu shortcuts and
   running programs; adds the program file's name), `WeekCalendar`
-  (Canvas; keyboard way: the window list in `AutomationEditor`: a changed
+  (Canvas; quick picks `Tables.SchedulePresets` as chips above it;
+  keyboard way: the window list in `AutomationEditor`: a changed
   window is added first, with its break, then the old one removed, so a
   refused change leaves it; its places' drop-down is refilled only when
   the places change), `ModeView`'s custom actions: added, then removed

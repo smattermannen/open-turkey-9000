@@ -1,5 +1,5 @@
-// §4.3, §4.5 a block's automation, its own view opened from the block's menu
-// or its card (owner 2026-11-17): what switches it (AutomationEditor), its
+// §4.3, §4.5 a block's automation, its Schedule tab (SPEC §4 Layout, owner
+// 2026-12-18): what switches it (AutomationEditor), its
 // autostarts (§3.6) and its schedule lock (§3.4); presets of it.
 using System.Globalization;
 using Kc9k.Core;
@@ -11,7 +11,6 @@ namespace Kc9k.Gui;
 public sealed class AutomationView
 {
     readonly MainWindow window;
-    readonly TextBlock title = Ui.Text("", "Kc9kPageTitle", wrap: false).Id("PageTitle");
     readonly AutomationEditor editor;
     readonly EditableList autostarts;
     readonly CheckBox scheduleLock;
@@ -19,10 +18,9 @@ public sealed class AutomationView
     string name = "";
     Controller C => window.Controller;
 
-    public bool ForMode => false;
     public UIElement View { get; }
 
-    public AutomationView(MainWindow window, BlocksPage page)
+    public AutomationView(MainWindow window)
     {
         this.window = window;
         editor = new AutomationEditor(window, "block");
@@ -38,19 +36,18 @@ public sealed class AutomationView
             Ui.HelpButton("While the lock is on (during the windows, at the block's places, for the lead time before each window, and outside allow windows) the block can't be weakened or switched off. A longer lead time is always allowed; a shorter one or off is refused while the lock is on.", "the schedule lock"));
         var presets = Ui.Wrap(6, Ui.Button("Save as preset…", () => _ = SavePreset(window, "automation", name, false), "AutomationSavePreset"),
             Ui.Button("Use a preset…", () => _ = UsePreset(window, name, false), "AutomationUsePreset"));
-        var head = Ui.Side(title, presets);
-        View = Ui.Page(Ui.Column(16,
-            Ui.Link("← Back to the block", () => page.BackToBlock(), "BackToBlock"),
-            head,
+        presets.HorizontalAlignment = HorizontalAlignment.Right;
+        // SPEC §4 Layout (owner 2026-12-18): the block's Schedule tab.
+        View = Ui.Column(16,
+            presets,
             Ui.Section("Automation", "While the block is on, its windows and its places switch it by themselves. Disabled by default: they turn it on, and it is lifted otherwise. Enabled by default: they turn it off, and it is enabled otherwise. With both windows and places, switching needs either one, or both at once. A block with neither is continuous: enabled whenever it is on. A change that lifts a locked block when it is enabled now is refused; one that only adds enabled time is always allowed.", editor),
             Ui.Section("Schedule lock", lockRow),
-            Ui.Section("Autostart", autostarts)));
+            Ui.Section("Autostart", autostarts));
     }
 
     public void OpenBlock(string block)
     {
         name = block;
-        title.Text = $"Automation of {block}";
     }
 
     public bool Update(GuiState s)

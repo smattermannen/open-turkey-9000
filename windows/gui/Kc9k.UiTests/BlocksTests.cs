@@ -23,7 +23,7 @@ public class BlocksTests
         gui.TypeEnter("List_Blocked_Entries_Entry", "example.com");
         gui.WaitFor(() => gui.Ran("list", "add", "Reading (draft)", "Blocked", "example.com"), "the entry added to the draft");
         Assert.True(gui.Ran("block", "draft", "Reading"));
-        foreach (var tab in new[] { "apps", "breaks", "bypass" })
+        foreach (var tab in new[] { "apps", "schedule", "breaks", "bypass" })
         {
             gui.Invoke(GuiApp.TabId(tab));
             gui.Shot(tab);
@@ -52,6 +52,9 @@ public class BlocksTests
         gui.Shot("lock-dialog");
         gui.Invoke(gui.FindButton("Add locks"));
         gui.FindName("Set this lock?");
+        // SPEC §4 Layout (owner 2026-12-18): what stays yours and what waits.
+        Assert.Contains("Still yours", gui.Find("LockColumn0").Name);
+        Assert.Contains("Waits for the unlock", gui.Find("LockColumn1").Name);
         gui.Shot("lock-confirm");
         Assert.False(gui.Ran("start", "Social media", "--for"));
         gui.Invoke(gui.FindButton("Lock"));
@@ -75,7 +78,8 @@ public class BlocksTests
         gui.Find("MonkRunNow");
         gui.Shot("monk-mode");
         gui.Invoke("ModeBack");
-        gui.Invoke("BlockAuto_Evening");
+        gui.Invoke("BlockCard_Evening");
+        gui.Invoke("Tab_schedule");
         gui.Find("WeekCalendar");
         gui.Shot("automation");
         gui.Invoke("block_Preset_Evenings");

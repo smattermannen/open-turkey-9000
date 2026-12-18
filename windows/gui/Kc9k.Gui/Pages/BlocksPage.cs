@@ -17,7 +17,7 @@ public sealed class BlocksPage : IPage
     readonly MainWindow window;
     readonly Grid host = new();
     readonly UIElement cardsView;
-    readonly StackPanel modeCards = Ui.Column(10), blockCards = Ui.Column(10);
+    readonly StackPanel modeCards = Ui.Column(0), blockCards = Ui.Column(0);
     string cardsShown = "";
     string view = "cards";
     GuiState? state;
@@ -39,16 +39,24 @@ public sealed class BlocksPage : IPage
         var modesHelp = "A mode is a group of blocks with one automation for all of them: one schedule and places switch them together. Drag a block onto a mode to put it in (it then has the mode's automation), or open the mode and use Add blocks…. Monk mode is a mode too: give it windows or places and switch it on, and it runs then by itself.";
         cardsView = Ui.Page(Ui.Column(20,
             Ui.PageHeader("Blocks", "What each block blocks, what switches it, its breaks and its locks. Drag a block onto a mode to automate it with the mode's blocks."),
-            Section("Modes", modesHelp, modeCards),
-            Section("Blocks", null, blockCards),
+            Section("Modes", modesHelp, Rows(modeCards)),
+            Section("Blocks", null, Rows(blockCards)),
             Ui.Wrap(8,
                 Ui.Button("New block…", () => _ = Actions.CreateBlock(window), "NewBlock", accent: true, glyph: Glyphs.Add),
                 Ui.Button("New mode…", () => _ = CreateMode(), "NewMode"))));
+        Automation = new AutomationView(window);
         Block = new BlockView(window, this);
         Mode = new ModeView(window, this);
-        Automation = new AutomationView(window, this);
-        foreach (var v in new[] { cardsView, Block.View, Mode.View, Automation.View }) host.Children.Add(v);
+        foreach (var v in new[] { cardsView, Block.View, Mode.View }) host.Children.Add(v);
         Show("cards");
+    }
+
+    /// <summary>A list of rows drawn as one card (SPEC §4 Layout).</summary>
+    static Border Rows(StackPanel rows)
+    {
+        var card = Ui.Card(rows);
+        card.Padding = new Thickness(0);
+        return card;
     }
 
     static StackPanel Section(string title, string? help, UIElement content)
@@ -64,7 +72,6 @@ public sealed class BlocksPage : IPage
         cardsView.Visibility = which == "cards" ? Visibility.Visible : Visibility.Collapsed;
         Block.View.Visibility = which == "detail" ? Visibility.Visible : Visibility.Collapsed;
         Mode.View.Visibility = which == "mode" ? Visibility.Visible : Visibility.Collapsed;
-        Automation.View.Visibility = which == "automation" ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>W57: back to the cards after the opened block was deleted:
@@ -89,7 +96,7 @@ public sealed class BlocksPage : IPage
         UpdateCards(s);
         if (view == "detail" && !Block.Update(s)) Show("cards");
         if (view == "mode" && !Mode.Update(s)) Show("cards");
-        if (view == "automation" && !Automation.Update(s)) Show(Automation.ForMode ? "cards" : "detail");
+        if (view == "detail" && Block.CurrentTab == "schedule") Automation.Update(s);
     }
 
     /// <summary>One card per block (drafts stay with their block, blocks in a
@@ -118,14 +125,24 @@ public sealed class BlocksPage : IPage
     {
         if (panel.Children.Count == wanted.Count && panel.Children.Zip(wanted).All(p => ReferenceEquals(p.First, p.Second))) return;
         panel.Children.Clear();
-        foreach (var e in wanted) panel.Children.Add(e);
+        var first = true;
+        foreach (var e in wanted)
+        {
+            // A line between rows.
+            if (e is Border row) row.BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0);
+            if (e is Border r2) r2.BorderBrush = Theme.Brush("CardStrokeColorDefaultBrush");
+            panel.Children.Add(e);
+            first = false;
+        }
+        if (panel is StackPanel sp)
+            sp.Padding = panel.Children.Count > 0 && panel.Children[0] is TextBlock ? new Thickness(18, 12, 18, 12) : new Thickness(0);
     }
 
     void UpdateCards(GuiState s)
     {
         var blocks = s.RealBlocks.ToList();
         var modeNames = string.Join(",", s.Modes.Select(m => $"{m.Name}:{m.Monk}:{m.Freeze}"));
-        string BlockKey(Block b) => $"{b.Name}|{b.Active}|{b.Held}|{b.Continuous}|{b.Words.Breaks}|{b.Words.Lock}|{b.Enabled}|{b.Mode}|{b.Draft}|{modeNames}";
+        string BlockKey(Block b) => $"{b.Name}|{b.Active}|{b.Held}|{b.Continuous}|{BlockLine.Meta(b)}|{b.Words.Lock}|{b.Enabled}|{b.Mode}|{b.Draft}|{modeNames}";
         string ModeKey(Mode m) => System.Text.Json.JsonSerializer.Serialize(m, Kc9kJson.Options);
         var shown = string.Join("\n", blocks.Select(BlockKey)) + string.Join("\n", s.Modes.Select(ModeKey));
         if (shown == cardsShown) return;
@@ -149,31 +166,35 @@ public sealed class BlocksPage : IPage
         if (state is not null) UpdateCards(state);
     }
 
-    /// <summary>A block's card: its name (opens it), switch, Continuous or
-    /// Automated, its breaks, its locks; nothing else (§4.2).</summary>
+    /// <summary>A block's row (SPEC §4.2, owner 2026-12-18): its name (opens
+    /// it), a line of what differs from a plain block, and its switch, or
+    /// Locked in its place while a lock keeps it on; nothing else.</summary>
     public UIElement BlockCard(Block b)
     {
         var name = b.Name;
-        var title = new HyperlinkButton { Content = Ui.Text(name, "SubtitleTextBlockStyle", wrap: false), Padding = new Thickness(0) }
+        var title = new HyperlinkButton { Content = Ui.Text(name, "BodyStrongTextBlockStyle", wrap: false), Padding = new Thickness(0) }
             .Named($"Open the block {name}", "BlockCard_" + name).Tip("Open the block");
         title.Click += (_, _) => OpenBlock(name);
-        var toggle = Ui.Switch($"{name} on", b.Active, on => _ = SwitchBlock(name, on), "BlockSwitch_" + name);
-        toggle.IsEnabled = !(b.Active && b.Held);
-        ToolTipService.SetToolTip(toggle, b.Held ? "Locked: it can't be switched off" : b.Active ? "Switch the block off" : "Switch the block on (without locks)");
-        var stateText = Ui.Dim(b.Active ? (b.Enabled ? "On" : "On, lifted now") : "Off", wrap: false);
-        stateText.VerticalAlignment = VerticalAlignment.Center;
-        // W54: a row as in the GTK GUI: name and what switches it, its breaks
-        // on the left; the switch and its locks in the page's right column.
         var left = Ui.Wrap(10, title);
         if (b.Draft.Length > 0) left.Children.Add(Ui.Pill(new("Unsaved edits", PillKind.Warn)).Tip("Open the block to save or discard them"));
-        var automated = !b.Continuous;
-        var links = Ui.Wrap(16,
-            CardLink(automated ? "Automated block" : "Continuous block", automated ? Glyphs.Clock : Glyphs.Sync,
-                b.InMode ? $"Automated by '{b.Mode}'" : "What switches it by itself: schedule and places", () => OpenAutomation(name), "BlockAuto_" + name),
-            CardLink(b.Words.Breaks, Glyphs.Coffee, "Its breaks", () => OpenBlock(name, "breaks"), "BlockBreaks_" + name));
-        var locks = CardLink(b.Words.Lock, b.Held ? Glyphs.Lock : Glyphs.Unlock, b.Held ? "Unlock it" : "Add locks", () => _ = CardLocks(name), "BlockLocks_" + name);
-        var body = Ui.Side(Ui.Column(6, left, links), RightColumn(Ui.Row(10, stateText, toggle), locks));
-        var card = Ui.Card(body);
+        var texts = Ui.Column(2, left);
+        var meta = BlockLine.Meta(b);
+        if (meta.Length > 0) texts.Children.Add(Ui.Note(meta).Id("BlockMeta_" + name));
+        FrameworkElement end;
+        if (b.Active && b.Held)
+        {
+            var pill = Ui.Pill(new("Locked", PillKind.Locked)).Tip(b.Words.Lock);
+            ((TextBlock)pill.Child).Named($"{name} locked: {b.Words.Lock}", "BlockLocked_" + name); // a Border is not in UI Automation
+            end = pill;
+        }
+        else
+        {
+            var toggle = Ui.Switch($"{name} on", b.Active, on => _ = SwitchBlock(name, on), "BlockSwitch_" + name);
+            ToolTipService.SetToolTip(toggle, b.Active ? "Switch the block off" : "Switch the block on (without locks)");
+            end = toggle;
+        }
+        end.VerticalAlignment = VerticalAlignment.Center;
+        var card = new Border { Child = Ui.Side(texts, RightColumn(end)), Padding = new Thickness(18, 12, 18, 12) };
         if (!b.Active) card.Opacity = 0.85;
 
         // §4.2: dragged onto a mode it goes in.
@@ -213,19 +234,12 @@ public sealed class BlocksPage : IPage
         return p;
     }
 
-    static HyperlinkButton CardLink(string text, string glyph, string tip, Action click, string id)
-    {
-        var b = new HyperlinkButton { Content = Ui.Row(6, Ui.Icon(glyph, 14), new TextBlock { Text = text }), Padding = new Thickness(0) };
-        b.Click += (_, _) => click();
-        return b.Named($"{text}: {tip}", id).Tip(tip);
-    }
-
     /// <summary>A mode on the Blocks page: its name (opens it), its switch, what
     /// switches it, its blocks; blocks dropped on it go in.</summary>
     UIElement ModeCard(Mode m)
     {
         var name = m.Name;
-        var title = new HyperlinkButton { Content = Ui.Text(name, "SubtitleTextBlockStyle", wrap: false), Padding = new Thickness(0) }
+        var title = new HyperlinkButton { Content = Ui.Text(name, "BodyStrongTextBlockStyle", wrap: false), Padding = new Thickness(0) }
             .Named($"Open the mode {name}", "ModeCard_" + name).Tip("Open the mode");
         title.Click += (_, _) => OpenMode(name);
         var icon = Ui.Icon(m.Monk ? Glyphs.Moon : m.Freeze ? Glyphs.Snow : "", 20);
@@ -235,11 +249,12 @@ public sealed class BlocksPage : IPage
         ToolTipService.SetToolTip(toggle, tip);
         var stateText = Ui.Dim(stateWords, wrap: false);
         stateText.VerticalAlignment = VerticalAlignment.Center;
-        var line = new HyperlinkButton { Content = ModeWhat(m), Padding = new Thickness(0) }
-            .Named($"{name}: {ModeWhat(m)}", "ModeLine_" + name);
-        line.Click += (_, _) => OpenMode(name);
-        var top = Ui.Side(Ui.Column(6, Ui.Wrap(10, icon, title), line), RightColumn(Ui.Row(10, stateText, toggle)));
-        var card = Ui.Card(top);
+        var line = Ui.Note(ModeWhat(m)).Named($"{name}: {ModeWhat(m)}", "ModeLine_" + name);
+        var right = Ui.Row(10, toggle);
+        if (stateWords is not ("On" or "Off")) right.Children.Insert(0, stateText);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var top = Ui.Side(Ui.Row(12, icon, Ui.Column(2, title, line)), RightColumn(right));
+        var card = new Border { Child = top, Padding = new Thickness(18, 12, 18, 12), Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         if (!m.Monk && !m.Freeze)
         {
             card.AllowDrop = true;
@@ -350,18 +365,9 @@ public sealed class BlocksPage : IPage
         }
     }
 
-    /// <summary>Locked: the unlock flow; else the start/add-locks dialog.</summary>
-    async Task CardLocks(string name)
-    {
-        var b = state?.FindBlock(name);
-        if (b is null) return;
-        if (b.Held) await BlockView.Unlock(window, b);
-        else await BlockView.AddLocks(window, b);
-    }
-
     public void OpenBlock(string name, string? tab = null)
     {
-        if (tab is "automation")
+        if (tab is "automation" or "schedule")
         {
             OpenAutomation(name);
             return;
@@ -418,7 +424,7 @@ public sealed class BlocksPage : IPage
         if (state is not null) Mode.Update(state);
     }
 
-    /// <summary>The automation view of a block; a block in a mode opens the mode instead (R-MODE-1).</summary>
+    /// <summary>A block's Schedule tab; a block in a mode opens the mode instead (R-MODE-1).</summary>
     public void OpenAutomation(string name)
     {
         var b = state?.FindBlock(name);
@@ -428,8 +434,6 @@ public sealed class BlocksPage : IPage
             OpenMode(b.Mode);
             return;
         }
-        Automation.OpenBlock(name);
-        Show("automation");
-        if (state is not null) Automation.Update(state);
+        _ = OpenBlockAsync(name, "schedule");
     }
 }

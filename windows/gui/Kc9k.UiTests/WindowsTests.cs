@@ -58,7 +58,7 @@ public class WindowsTests
             }
         }));
         gui.Page("dashboard");
-        gui.WaitFor(() => gui.Find("DeviceLine").Name.Contains("global bypass prevention: 2 of 5 in 10 min"), "the global ladder's position");
+        gui.WaitFor(() => gui.Find("DeviceLine").Name.Contains("Global bypass prevention: 2 of 5 in 10 min"), "the global ladder's position");
         gui.WaitFor(() => gui.Find("OnNow_Work").FindAllDescendants().Any(e => e.Name.Contains("bypass prevention step 2 of 2: 1 of 2 in 30 min")),
             "Work's ladder position");
         gui.WaitFor(() => gui.Find("OnNow_Games").FindAllDescendants().Any(e => e.Name.Contains("on a break for 10 min")), "Games' break");
@@ -71,8 +71,9 @@ public class WindowsTests
     {
         using var gui = new GuiApp("keys");
         gui.Window.Focus();
+        // SPEC §4 Layout: Ctrl+1–4 open the sidebar's pages.
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
-        gui.Find("ScheduleCard_Weekend");
+        gui.WaitFor(() => gui.ById("PageTitle")?.Name == "Statistics", "Ctrl+3 opens Statistics");
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_2);
         gui.Invoke("BlockCard_Reading");
         gui.Find("Tab_websites");
@@ -83,7 +84,7 @@ public class WindowsTests
         gui.FindName("New block");
         gui.Shot("new-block");
         gui.Invoke(gui.FindButton("Cancel"));
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_9);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_4);
         gui.FindName("Ctrl+1 … Ctrl+4");
         gui.Shot("keyboard");
     }

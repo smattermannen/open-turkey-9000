@@ -155,7 +155,22 @@ public sealed class Dialogs(Func<XamlRoot?> root, Func<ElementTheme> theme)
         if (locks.Count == 0) return (true, false);
         var body = Ui.Column(10);
         foreach (var line in locks) body.Children.Add(Ui.Text("• " + line));
-        body.Children.Add(Ui.Dim("While a lock is on, this can't be weakened."));
+        // SPEC §4 Layout (owner 2026-12-18): what stays yours and what waits.
+        var columns = new Grid { ColumnSpacing = 24, Margin = new Thickness(0, 6, 0, 0) };
+        var i = 0;
+        foreach (var (title, lines) in Tables.LockColumns)
+        {
+            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var head = Ui.Text(title, "CaptionTextBlockStyle");
+            head.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            head.Foreground = Theme.Brush("Kc9kAccentText");
+            head.Named(title + ": " + string.Join(", ", lines), "LockColumn" + i); // a panel is not in UI Automation
+            var col = Ui.Column(3, head);
+            foreach (var l in lines) col.Children.Add(Ui.Text(l));
+            Grid.SetColumn(col, i++);
+            columns.Children.Add(col);
+        }
+        body.Children.Add(columns);
         CheckBox? tick = null;
         if (option is not null)
         {

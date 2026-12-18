@@ -7,6 +7,23 @@ namespace Kc9k.UiTests;
 [Collection("gui")]
 public class PagesTests
 {
+    /// <summary>SPEC §4 Layout (owner 2026-12-18): the sidebar is Overview,
+    /// Blocks, Statistics, Settings; the other pages are rows on Settings,
+    /// each with "← Settings" back to it.</summary>
+    [Fact]
+    public void TheSidebarHoldsFourPagesAndSettingsTheRest()
+    {
+        using var gui = new GuiApp("sidebar");
+        foreach (var key in new[] { "dashboard", "blocks", "stats", "settings" }) gui.Find("Nav_" + key);
+        foreach (var key in new[] { "schedules", "places", "hotkeys", "clusters", "circadian" })
+            Assert.Null(gui.ById("Nav_" + key));
+        gui.Page("settings");
+        gui.Shot("settings-pages");
+        gui.Invoke("Open_hotkeys");
+        gui.Invoke("BackToSettings_hotkeys");
+        gui.Find("Open_hotkeys");
+    }
+
     [Fact]
     public void SchedulesAreChangedOnTheirPage()
     {

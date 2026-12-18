@@ -63,7 +63,7 @@ public class DesktopTests
         using var gui = new GuiApp("week" + (real ? "-real" : ""), scratch: real, setup: [["block", "create", "Reading"]]);
         gui.Page("blocks");
         gui.Invoke("BlockCard_Reading");
-        gui.Invoke("BlockAutomation");
+        gui.Invoke("Tab_schedule");
         AutomationElement Label(string text, Func<System.Drawing.Rectangle, bool>? where = null) =>
             FlaUI.Core.Tools.Retry.WhileNull(() => gui.Window.FindAllDescendants(c => c.ByName(text)).FirstOrDefault(e => where?.Invoke(e.BoundingRectangle) ?? true),
                 TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(200), throwOnTimeout: true, timeoutMessage: "no label " + text).Result!;

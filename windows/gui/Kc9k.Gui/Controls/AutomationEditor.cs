@@ -50,12 +50,19 @@ public sealed partial class AutomationEditor : StackPanel
         calendar.Create += (column, start, end) => _ = CreateWindow(column, start, end);
         calendar.Pick += index => _ = EditWindow(index);
         calendar.Move += (index, days, start, end) => _ = MoveWindow(index, days, start, end);
-        Children.Add(calendar);
-        var presets = Ui.Wrap(6, Ui.Text("Add:"));
+        // SPEC §4 Layout (owner 2026-12-18): quick picks above the week, as chips.
+        var presets = Ui.Wrap(6);
         foreach (var (label, days, from, to) in Tables.SchedulePresets)
-            presets.Children.Add(Ui.Button(label, () => _ = AddWindow(days, from, to), $"{kind}_Preset_{label.Replace(' ', '_')}").Tip($"{days} {from}-{to}"));
+        {
+            var chip = Ui.Button(label, () => _ = AddWindow(days, from, to), $"{kind}_Preset_{label.Replace(' ', '_')}").Tip($"{days} {from}-{to}");
+            chip.CornerRadius = new CornerRadius(14);
+            chip.Padding = new Thickness(14, 4, 14, 4);
+            presets.Children.Add(chip);
+        }
+        total.VerticalAlignment = VerticalAlignment.Center;
         presets.Children.Add(total);
         Children.Add(presets);
+        Children.Add(calendar);
         windowList = new EditableList("Windows", "weekdays 09:00 17:00",
             values => AddTyped(values), (_, number) => RemoveWindow(number - 1),
             help: "Days, start and end: weekdays 09:00 17:00, or mon,wed,fri 18:00 22:00.",

@@ -99,3 +99,23 @@ public static class PhraseText
         return output;
     }
 }
+
+public static class BlockLine
+{
+    /// <summary>SPEC §4.2: what differs from a plain block, in a line (the GTK
+    /// GUI's block_meta): lifted now, its first window (or Automated), its
+    /// breaks, its lock kinds; "" when plain.</summary>
+    public static string Meta(Block b)
+    {
+        var parts = new List<string>();
+        if (b.Active && !b.Enabled) parts.Add("Lifted now");
+        if (!b.Continuous)
+        {
+            var w = b.Words.Windows;
+            parts.Add(w.Count > 0 ? w[0] + (w.Count > 1 ? $" +{w.Count - 1}" : "") : "Automated");
+        }
+        if (b.Words.Breaks.Length > 0 && b.Words.Breaks != "No breaks") parts.Add(b.Words.Breaks);
+        parts.AddRange(b.Words.Pills.Where(p => p.Kind is "locked" or "warn").Select(p => p.Text));
+        return string.Join(" · ", parts);
+    }
+}

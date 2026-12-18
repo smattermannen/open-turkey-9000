@@ -9,12 +9,12 @@ namespace Kc9k.Gui;
 public sealed class OverviewPage : IPage
 {
     readonly MainWindow window;
-    readonly TextBlock headline, detail, desktop, deviceLine, topEmpty;
+    readonly TextBlock status, headline, detail, desktop, deviceLine, topEmpty;
     readonly WrapPanel devicePills;
     readonly DropDownButton start;
     readonly Button escapeHatch;
     readonly MenuFlyout startMenu = new();
-    readonly StatTile tileActive, tileSites, tileApps;
+    readonly StatTile tileSites, tileApps;
     readonly StackPanel onNow = Ui.Column(0);
     readonly TopChart top = new();
     GuiState? state;
@@ -25,49 +25,86 @@ public sealed class OverviewPage : IPage
     public OverviewPage(MainWindow window)
     {
         this.window = window;
+        // SPEC §4 Layout (owner 2026-12-18, G1): the hero says the state in a
+        // word, then the headline; "On now" rows; Monk mode and Frozen
+        // Chicken as two tiles; "Today" below.
+        status = Ui.Text("", "CaptionTextBlockStyle").Id("Status");
+        status.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        status.Foreground = Theme.Brush("Kc9kAccentText");
         headline = Ui.Text("", "SubtitleTextBlockStyle").Id("Headline");
         detail = Ui.Dim("").Id("HeadlineDetail");
         start = new DropDownButton { Content = "Start a block", Flyout = startMenu, Style = Theme.Style("AccentButtonStyle") }
             .Named("Start a block", "StartBlock");
         start.VerticalAlignment = VerticalAlignment.Center;
         devicePills = new WrapPanel { HorizontalSpacing = 6 };
-        var hero = Ui.Card(Ui.Side(Ui.Column(4, headline, detail, devicePills), start), "Kc9kHero");
+        deviceLine = Ui.Note("").Id("DeviceLine");
+        deviceLine.Visibility = Visibility.Collapsed;
+        var hero = Ui.Card(Ui.Side(Ui.Column(4, status, headline, detail, devicePills, deviceLine), start), "Kc9kHero");
 
         desktop = Ui.Dim("");
         desktop.Visibility = Visibility.Collapsed;
 
-        tileActive = new StatTile("Blocks on", "TileActive");
-        tileSites = new StatTile("Websites today", "TileSites");
-        tileApps = new StatTile("Apps today", "TileApps");
-        var tiles = new Grid { ColumnSpacing = 12 };
-        foreach (var (tile, i) in new[] { tileActive, tileSites, tileApps }.Select((t, i) => (t, i)))
-        {
-            tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var c = Ui.Card(tile);
-            Grid.SetColumn(c, i);
-            tiles.Children.Add(c);
-        }
-
-        deviceLine = Ui.Dim("").Id("DeviceLine");
+        tileSites = new StatTile("on websites", "TileSites");
+        tileApps = new StatTile("in apps", "TileApps");
         topEmpty = Ui.Dim("Nothing recorded today yet.");
+        var today = new Grid { ColumnSpacing = 24 };
+        today.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        today.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var chart = Ui.Column(4, top, topEmpty);
+        chart.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(chart, 1);
+        today.Children.Add(Ui.Column(12, tileSites, tileApps));
+        today.Children.Add(chart);
 
         // Testing builds only (kc9k escape-hatch): one click makes every block
         // inactive and lifts every lock. Hidden unless gui-state says kc9k has it.
         escapeHatch = Ui.Button("Escape hatch", () => _ = window.Controller.Run(["escape-hatch"]), "EscapeHatch", glyph: Glyphs.Unlock);
         escapeHatch.Visibility = Visibility.Collapsed;
-        var quick = Ui.Wrap(8,
-            Ui.Button("New block…", () => _ = Actions.CreateBlock(window), "QuickNewBlock", glyph: Glyphs.Add),
-            Ui.Button("Monk mode…", () => _ = Actions.MonkMode(window), "QuickMonk", glyph: Glyphs.Monk),
-            Ui.Button("Frozen Chicken…", () => window.OpenMode(Tables.FrozenChicken), "QuickFreeze", glyph: Glyphs.Snow),
-            escapeHatch);
+        var tiles = new Grid { ColumnSpacing = 12 };
+        foreach (var (title, glyph, id, act, i) in new (string, string, string, Action, int)[]
+                 {
+                     ("Monk mode", Glyphs.Monk, "QuickMonk", () => _ = Actions.MonkMode(window), 0),
+                     ("Frozen Chicken", Glyphs.Snow, "QuickFreeze", () => window.OpenMode(Tables.FrozenChicken), 1),
+                 })
+        {
+            tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var tile = Tile(title, glyph, act).Named(title, id);
+            Grid.SetColumn(tile, i);
+            tiles.Children.Add(tile);
+        }
 
         View = Ui.Page(Ui.Column(20,
             Ui.PageHeader("Overview", "What is on now, and how it is locked."),
-            hero, desktop, tiles,
+            hero, desktop,
             Ui.Section("On now", onNow),
-            Ui.Section("Device", deviceLine),
-            Ui.Section("Most used today", top, topEmpty),
-            Ui.Plain("Quick actions", quick)));
+            tiles,
+            Ui.Section("Today", today),
+            Ui.Wrap(8, escapeHatch)));
+    }
+
+    /// <summary>A tile: a button drawn as a card, its icon, title and a chevron.</summary>
+    static Button Tile(string title, string glyph, Action act)
+    {
+        var grid = new Grid { ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var text = Ui.Strong(title);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var chevron = Ui.Icon(Glyphs.ChevronRight, 12);
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(chevron, 2);
+        grid.Children.Add(Ui.Icon(glyph, 20));
+        grid.Children.Add(text);
+        grid.Children.Add(chevron);
+        var button = new Button
+        {
+            Content = grid, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(18, 16, 18, 16), CornerRadius = new CornerRadius(12),
+            Background = Theme.Brush("CardBackgroundFillColorDefaultBrush"), BorderBrush = Theme.Brush("CardStrokeColorDefaultBrush"),
+        };
+        button.Click += (_, _) => act();
+        return button;
     }
 
     public void Update(GuiState s)
@@ -79,7 +116,7 @@ public sealed class OverviewPage : IPage
         var blocks = s.RealBlocks.ToList();
         var active = blocks.Where(b => b.Active).ToList();
         var locked = active.Where(b => b.Held || b.LockSeconds > 0 || b.CharLocked || b.PasswordLocked || b.RestartLocked).ToList();
-        tileActive.Set(active.Count.ToString());
+        status.Text = locked.Count > 0 ? "Protected" : active.Count > 0 ? "On" : "Nothing on";
 
         // The headline: how many are on, how many locked, and the longest lock.
         if (active.Count == 0)
@@ -142,7 +179,7 @@ public sealed class OverviewPage : IPage
             if (b.Words.Ladder.Length > 0) extra.Add(b.Words.Ladder);
             var texts = Ui.Column(2, Ui.Strong(b.Name));
             if (extra.Count > 0) texts.Children.Add(Ui.Note(string.Join(" · ", extra)));
-            var pills = Ui.Pills(b.Words.Pills.Select(p => p.ToPill()));
+            var pills = Ui.Pills(b.Words.Pills.Select(p => p.ToPill()).Where(p => p.Kind != PillKind.On));
             pills.VerticalAlignment = VerticalAlignment.Center;
             var chevron = Ui.Icon(Glyphs.Next, 12);
             var grid = Ui.Side(texts, Ui.Row(12, pills, chevron));
@@ -150,19 +187,17 @@ public sealed class OverviewPage : IPage
             {
                 Content = grid, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
-                Padding = new Thickness(4, 8, 4, 8),
+                Padding = new Thickness(4, 10, 4, 10),
             };
             row.Named($"{b.Name}: {b.Words.Summary}", "OnNow_" + b.Name);
             row.Click += (_, _) => window.OpenBlock(b.Name);
             onNow.Children.Add(row);
         }
 
-        var locks = new List<string> { s.Strict ? "Strict mode on" : "Strict mode off", s.NoEscape ? "no-escape on" : "no-escape off" };
-        if (s.FreezeSeconds > 0) locks.Insert(0, $"Frozen Chicken ({s.FreezeMode}) for {Words.Seconds(s.FreezeSeconds)}");
-        if (s.MonkSeconds > 0) locks.Insert(0, $"Monk mode for {Words.Seconds(s.MonkSeconds)}");
-        if (s.NepsisLadder.Length > 0) locks.Add("global " + s.NepsisLadder);
-        var line = string.Join(" · ", locks);
-        deviceLine.Text = char.ToUpperInvariant(line[0]) + line[1..];
+        if (s.Strict) devicePills.Children.Add(Ui.Pill(new("Strict mode on", PillKind.Locked)));
+        if (s.NoEscape) devicePills.Children.Add(Ui.Pill(new("No-escape on", PillKind.Locked)));
+        deviceLine.Text = s.NepsisLadder.Length > 0 ? "Global " + s.NepsisLadder : "";
+        deviceLine.Visibility = Ui.Shown(s.NepsisLadder.Length > 0);
         if (window.Controller.Stats is { } stats) UpdateStats(stats);
     }
 

@@ -264,7 +264,7 @@ public sealed class GuiApp : IDisposable
 
     /// <summary>The button that opens a part of an opened block: Websites and
     /// Apps are tabs, Breaks & allowance and Bypass prevention its buttons.</summary>
-    public static string TabId(string tab) => tab switch { "breaks" => "BlockBreaks", "bypass" => "BlockBypass", _ => "Tab_" + tab };
+    public static string TabId(string tab) => "Tab_" + tab;
 
     public static void Show(AutomationElement e)
     {

@@ -54,7 +54,7 @@ public class AccessibilityTests
         }
         gui.Page("blocks");
         gui.Invoke("BlockCard_Reading");
-        foreach (var tab in new[] { "websites", "apps", "breaks", "bypass" })
+        foreach (var tab in new[] { "websites", "apps", "schedule", "breaks", "bypass" })
         {
             gui.Invoke(GuiApp.TabId(tab));
             Thread.Sleep(300);

@@ -187,7 +187,8 @@ public class DesktopTests
         Assert.Contains("remains active and locked", gui.Find("MessageText").Name);
         gui.Invoke(gui.FindButton("OK"));
         gui.Cards();
-        gui.WaitFor(() => gui.Find("BlockSwitch_CI text").IsEnabled == false, "the block still locked", 60);
+        // SPEC §4.2: a locked active block shows Locked, no switch.
+        gui.WaitFor(() => gui.ById("BlockLocked_CI text") is not null && gui.ById("BlockSwitch_CI text") is null, "the block still locked", 60);
         Assert.False(gui.App.HasExited);
     }
 }

@@ -26,6 +26,7 @@ its bypass prevention).
 | ID | Item | SPEC | Notes | Needs |
 |---|---|---|---|---|
 | L1 | Limited release: what is fixed now, what waits | principle 9, §4.11, §4.14, §4.15 | extension, sync, gui | agent, owner |
+| G1 | GUI redesign from the approved mockup (owner 2026-12-18): GTK, then Windows | §4 Layout, §4.2, R-GUI-3 | gui, gui-windows | agent, win-ci, owner |
 | A17 | Flaky CI checks fixed: Windows desktop check's lost key left | principle 9 | testing | win-ci |
 | A19 | Owner report 2026-12-15, part 1: Windows UI tests and Android build in CI; the owner's look | §3.6, §4.3, §4.6, §4.10, R-GUI-3 | allowance, gui, gui-windows, circadian | win-ci, owner |
 | A20 | Owner report 2026-12-15, part 2: blocked page, phrase editor names, actions button, ads, wording | §4.3, §3.9, R-PAGE-1 | extension, lists, actions | agent |
@@ -143,6 +144,15 @@ items §3.1.
   (`Test` dispatched by hand on the fix).
 
 ### 0.1 Code contradicting `SPEC.md`
+
+- [ ] `G1` **GUI redesign** (owner 2026-12-18 approved the mockup
+  "Killer Chicken GUI mockup": "This is good. Build it."; SPEC §4 Layout,
+  §4.2). One step per merge, GTK first, each mirrored on Windows after:
+  (1) design layer from the system accent, soft shadows, narrow column;
+  sidebar Overview, Blocks, Statistics, Settings, the other pages from
+  Settings; (2) Overview; (3) block list rows; (4) block view tabs and
+  collapsed lists; (5) Schedule tab; (6) lock dialog; (7) Windows.
+  Not built yet.
 
 - [ ] `A21` **Owner report 2026-12-16.** Built: an allowance lets the
   app run at once (`allowance set` opened no session before applying,

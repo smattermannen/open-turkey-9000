@@ -349,15 +349,35 @@ mode unless no-escape is on.
 
 GUI and CLI offer the same functions. Users work in the GUI.
 
+- **Layout and look** *(By claude; owner 2026-12-18, from the approved
+  mockup)*: the sidebar has **Overview, Blocks, Statistics, Settings**.
+  Settings lists its sections and the pages Schedules, Places, Hotkeys,
+  Presets, Circadian rhythm and Account; each opens as its own page with
+  a way back. Colours come from the system: the theme's or Windows'
+  accent colour, and shades of it for states (on, locked, lifted); no
+  fixed colours, no gradients; cards lift by a soft shadow; content in a
+  narrow centred column. Motion only shows a change (a switch, a list
+  opening, a page changing), 100–250 ms, none with reduced motion. A
+  block's view: its name and state, one sentence on what its lock allows,
+  then tabs **Websites, Apps, Schedule, Breaks, Protection**; each list
+  and phrase set is one row (name, what it reads, what it does, how many
+  entries) that opens to its entries, an add field and × per entry; its
+  rename, delete, test mode, actions and presets in its ⋯ menu. The
+  Schedule tab holds the automation (§4.5), its week grid with quick
+  picks (work hours, afternoons, evenings, weekends). Locking is a
+  plain dialog (R-LOCK-12): the lock kinds, what stays allowed and what
+  waits for the unlock, *Lock*; no holding a button.
+
 - **4.1 Overview**: active blocks (enabled/lifted, locks), today's remaining
   windows, break status, ladder positions.
 - **4.2 Blocks**: create (empty, block preset, allowlist) · on/off ·
   continuous or automated · rename · duplicate (copy inactive) · delete
   (refused while locked) · affected users · export/import.
-  - The list (R-GUI-3): one card per block: **name** (opens it), **on/off
-    switch**, **"Continuous block"/"Automated block"** (opens the
-    automation view, §4.5), **breaks** ("No breaks" or what it allows;
-    opens them), **locked/unlocked** (opens the locks); nothing else.
+  - The list (R-GUI-3): one row per block: **name** (the row opens it),
+    one line of what differs from a plain block (its windows or mode,
+    breaks, allowance, lock kind; nothing when plain), and the **on/off
+    switch**, or *Locked* in its place while a lock keeps it on; nothing
+    else *(By claude; owner 2026-12-18)*.
     Deleting an opened block returns to the list.
   - Modes: on the same page, a card each like a block's: name (opens the
     mode), on/off switch (switches its blocks; monk mode: lets its
@@ -379,7 +399,8 @@ GUI and CLI offer the same functions. Users work in the GUI.
     Find: Ctrl+F.
   - Block menu: Start, Stop, Unlock, Extend timer, **Automation** (§4.5;
     not shown in a mode), **Breaks & allowance**, **Bypass prevention**
-    (each opens its own view, not a tab; tabs are Websites and Apps).
+    (tabs Schedule, Breaks, Protection beside Websites and Apps, §4
+    Layout *(By claude; owner 2026-12-18)*).
     Apply at once. A button shows only when it can be used: Stop once
     started, Unlock with a lock, Extend timer with a timer lock. *(By
     claude, owner 2026-12-15)*
@@ -442,7 +463,7 @@ GUI and CLI offer the same functions. Users work in the GUI.
   whether arriving switches the block on or off, and whether the computer
   is there now; with schedule and places, both or either. Same for a mode
   and monk mode; Frozen Chicken has windows only.
-  - Schedules and Places each have a sidebar page: made and changed
+  - Schedules and Places each have a page (from Settings, *(By claude; owner 2026-12-18)*): made and changed
     without a block, each showing what uses it. A block's or mode's
     automation has **Apply schedule…** and its places to tick.
 - **4.6 Locks**: all of §3.4, alone or layered, on blocks, browser settings
@@ -550,7 +571,7 @@ GUI and CLI offer the same functions. Users work in the GUI.
   - DNS: server asked for blocked sites' real addresses (firewall layer
     only). Default: the network's own; Quad9 if it can't answer.
   - Use counting: strict use counting.
-  - **Circadian rhythm** (own sidebar page, not on Settings; listed here
+  - **Circadian rhythm** (own page, opened from Settings *(By claude; owner 2026-12-18)*; listed here
     so references stay):
     - automation clips (one set for all days): backlight %, software
       brightness %, colour temperature K; add/move/remove points, bend the
@@ -631,7 +652,7 @@ GUI and CLI offer the same functions. Users work in the GUI.
 
 Command/flag names follow the glossary; old names stay as aliases for a while.
 
-- **4.13 Hotkeys**: own sidebar page. Each: keys, hotkey actions in order
+- **4.13 Hotkeys**: own page, opened from Settings *(By claude; owner 2026-12-18)*. Each: keys, hotkey actions in order
   (§3.9), *Run without confirmation* (§6 2026-11-14); add, change, remove,
   *Save as preset*.
 - **4.14 Cross-device sync** (Linux, Windows, Android; KC9K account):
@@ -772,6 +793,7 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-20: Lock stacking, no exceptions; re-lock optional, restores the whole configuration (§3.4, §4.6). Project presets optional, backup always (§3.13).
 - 2026-12-15 (recorded By claude): Allowance lifts locked blocks by itself (§3.6); hidden, not greyed, buttons and no explaining texts (R-GUI-3); one *Save edits* (§4.3); Breaks & allowance and Bypass prevention beside Automation (§4.3); Supported browsers without install, one SafeSearch (§4.10); FL Studio clip (§4.10); every lock shown at once in the lock dialog, no *More locks* (§4.6).
 - 2026-12-15 (recorded By claude), part 2: block page empty with *Blocked* / *see why* (§4.10); phrases and term sets named, "word set" → "term set" (§3); actions behind one button, none ticked in the GUI, a warning when saving without (§4.3); ad groups, none preloaded (§3); no porn or similar in examples.
+- 2026-12-18 (recorded By claude): GUI redesign from the approved mockup: four sidebar pages, system accent colour, rows over cards, block tabs, collapsed lists, a plain lock dialog (§4 Layout, §4.2).
 - 2026-12-16 (recorded By claude): everything in a block saved only by *Save edits*, *Add phrase* included; *Don't show again* per blacklist or phrase set; phrase names stored; labels only in the editors (§4.3).
 - 2026-11-20 (By Opus): Text lock challenge read by the command itself (§4.6).
 - 2026-11-21 (By Opus): Draft tabs (§4.3); `file://` blocking (§4.10); firmware lock (§4.10); tamper protection defaults (§4.10); setting locks stack (§4.6); freeze extension (§4.8); guided setup (§4.10); SafeSearch on other engines (§4.10).

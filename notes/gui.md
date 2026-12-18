@@ -41,6 +41,8 @@
   `Revealer`); Rename…/Delete… behind ⋯ (`more_menu`). `update_lists`
   shows a block's first lists collapsed; one added while it is open, or
   its only list, open (`set_open`).
+- Schedule tab and `AutomationEditor`: quick picks (`SCHEDULE_PRESETS`,
+  `button.kc9k-chip`) above the `WeekCalendar`, then the Automation card.
 - Owner 2026-12-15: a button that can't be used is hidden, never greyed
   (`show_if`, or `set_visible` with `no_show_all`); switches that show a
   locked state stay greyed. No explaining texts: `help_button` and the

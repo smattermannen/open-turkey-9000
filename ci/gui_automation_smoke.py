@@ -96,6 +96,16 @@ check(all(w.get_visible() for w in (win.auto_need_row, both, both.get_parent()))
 win.auto_buttons[("needs", "both")].set_active(True); settle()
 check(state()["automation"]["need_both"], "Both at once clicked")
 
+# SPEC §4 Layout (owner 2026-12-18): quick picks sit above the week; one
+# adds its window.
+kids = win.automation_page.get_children()
+picks = next(w for w in kids if any(isinstance(b, Gtk.Button) and b.get_label() == "Afternoons"
+                                    for b in w.get_children()))
+check(kids.index(picks) < kids.index(win.calendar), "quick picks above the week")
+next(b for b in picks.get_children() if isinstance(b, Gtk.Button) and b.get_label() == "Afternoons").clicked(); settle()
+check(any(w["start"] == 12 * 60 and w["end"] == 17 * 60 and w["days"] == 62 for w in state()["schedule_windows"]),
+      "Afternoons adds weekdays 12:00-17:00: %s" % state()["schedule_windows"])
+
 # Locked: Disabled by default would flip its times: refused, and the choice goes back.
 r = cli("start", "b", "--for", "1h", "--yes"); assert r.returncode == 0, r.stderr
 settle()

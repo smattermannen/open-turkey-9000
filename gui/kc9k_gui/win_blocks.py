@@ -320,10 +320,11 @@ class _BlocksPage:
                       "2026-11-20 08:00, sign-in (also waking up), or next-window.",
             split=lambda text: [text.strip()] if text.strip() else [])
         schedule.pack_start(self.autostarts, False, False, 0)
+        # SPEC §4 Layout (owner 2026-12-18): quick picks above the week.
         preset_row = Gtk.Box(spacing=6)
-        preset_row.pack_start(Gtk.Label(label="Add:"), False, False, 0)
         for label, days, start, end in SCHEDULE_PRESETS:
             button = Gtk.Button(label=label, tooltip_text=f"{days} {start}-{end}")
+            button.get_style_context().add_class("kc9k-chip")
             button.connect("clicked", lambda _b, d=days, s=start, e=end: self.selected and self.run(
                 ["schedule", "add", self.selected, "--days", d, "--from", s, "--to", e, *self.window_flags()],
                 then=self.queued_note))
@@ -348,7 +349,8 @@ class _BlocksPage:
             "switched off. A longer lead time is always allowed; a shorter one or off is refused "
             "while the lock is on."), False, False, 0)
         flow_row(lock_row)
-        self.block_auto_widgets.append(flow_row(preset_row))
+        picks = flow_row(preset_row)
+        self.block_auto_widgets.append(picks)
         # SPEC §4 Layout (owner 2026-12-18, G1): the automation is the
         # Schedule tab; its presets at the top. In a mode the tab is hidden
         # (the mode bar opens the mode's).
@@ -362,6 +364,8 @@ class _BlocksPage:
             title_row.pack_end(button, False, False, 0)
         schedule.pack_start(title_row, False, False, 0)
         schedule.reorder_child(title_row, 0)
+        for index, widget in enumerate((picks, sched_intro, self.calendar), start=1):
+            schedule.reorder_child(widget, index)
         self.automation_page = schedule  # tests
         tabs.append_page(schedule, Gtk.Label(label="Schedule"))
 

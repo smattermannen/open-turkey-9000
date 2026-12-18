@@ -54,6 +54,7 @@ POINTER_EVENTS = Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.LEAVE_NOTIFY_
 # Schedules added with one click: days, from, to.
 SCHEDULE_PRESETS = (
     ("Work hours", "weekdays", "09:00", "17:00"),
+    ("Afternoons", "weekdays", "12:00", "17:00"),
     ("Evenings", "daily", "18:00", "23:00"),
     ("Weekends", "sat,sun", "00:00", "24:00"),
     ("Nights", "daily", "00:00", "06:00"),

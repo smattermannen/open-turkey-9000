@@ -381,16 +381,17 @@ class AutomationEditor(Gtk.Box):
         intro = Gtk.Box(spacing=6)
         intro.pack_start(gone(), False, False, 0)
         self.pack_start(intro, False, False, 0)
-        self.pack_start(self.calendar, False, False, 0)
+        # SPEC §4 Layout (owner 2026-12-18): quick picks above the week.
         presets = Gtk.Box(spacing=6)
-        presets.pack_start(Gtk.Label(label="Add:"), False, False, 0)
         for label, days, start, end in SCHEDULE_PRESETS:
             button = Gtk.Button(label=label, tooltip_text=f"{days} {start}-{end}")
+            button.get_style_context().add_class("kc9k-chip")
             button.connect("clicked", lambda _b, d=days, f=start, t=end: self.add_window(d, f, t))
             presets.pack_start(button, False, False, 0)
         self.total = dim("")
         presets.pack_end(self.total, False, False, 0)
         self.pack_start(flow_row(presets), False, False, 0)
+        self.pack_start(self.calendar, False, False, 0)
         self.applied = Gtk.Box(spacing=6)
         if kind != "schedule":
             row = Gtk.Box(spacing=6)

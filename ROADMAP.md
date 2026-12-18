@@ -152,8 +152,8 @@ items §3.1.
   sidebar Overview, Blocks, Statistics, Settings, the other pages from
   Settings; (2) Overview; (3) block list rows; (4) block view tabs and
   collapsed lists; (5) Schedule tab; (6) lock dialog; (7) Windows.
-  Done: (1)–(4) on GTK (`notes/gui.md` Look, Sidebar, Overview, Blocks
-  page, Lists; every `ci/gui_*_smoke.py` passes).
+  Done: (1)–(5) on GTK (`notes/gui.md` Look, Sidebar, Overview, Blocks
+  page, Lists, Schedule tab; every `ci/gui_*_smoke.py` passes).
 
 - [ ] `A21` **Owner report 2026-12-16.** Built: an allowance lets the
   app run at once (`allowance set` opened no session before applying,

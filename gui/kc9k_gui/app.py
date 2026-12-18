@@ -153,6 +153,11 @@ frame.kc9k-listcard > border { border-radius: 14px; border: 1px solid alpha(@the
 button.kc9k-list-head { padding: 8px 6px; border-radius: 8px; }
 button.kc9k-list-head:checked { background-color: transparent; box-shadow: none; }
 button.kc9k-list-head:hover { background-color: alpha(@theme_fg_color, 0.04); }
+button.kc9k-chip { background-image: none; background-color: alpha(@theme_fg_color, 0.05); border: none;
+  box-shadow: none; text-shadow: none; border-radius: 999px; padding: 4px 14px; min-height: 0;
+  transition: background-color 120ms ease; }
+button.kc9k-chip:hover { background-color: alpha(@theme_selected_bg_color, 0.14); }
+button.kc9k-chip:active { background-color: alpha(@theme_selected_bg_color, 0.22); }
 button.kc9k-help { padding: 0 6px; min-height: 0; min-width: 0; border-radius: 999px; }
 
 /* The grip under a list: drag to make it taller. */

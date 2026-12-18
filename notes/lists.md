@@ -1,6 +1,6 @@
 # Website lists, phrase sets, import, presets, recording, drafts, blocks
 
-- Covers: `db/weblists.go`, `listjoin.go`, `listcase.go`, `combinations.go`, `exceptions.go`, `phrases.go`, `clusters.go`, `presets.go`, `templates.go`, `recording.go`, `words.go`, `testmode.go`, `pagekeywords.go`, `enforce/recording.go`, `words.go`, `add.go`, `cli/weblists.go`, `lists.go`, `listtest.go`, `keywords.go`, `phrases.go`, `phraseexport.go`, `entryfile.go`, `clusters.go`, `presets.go`, `templates.go`, `record.go`, `draft.go`, `block.go`, `blockextra.go`
+- Covers: `db/weblists.go`, `listjoin.go`, `listcase.go`, `combinations.go`, `exceptions.go`, `phrases.go`, `clusters.go`, `shippedpresets.go`, `presets.go`, `templates.go`, `recording.go`, `words.go`, `testmode.go`, `pagekeywords.go`, `enforce/recording.go`, `words.go`, `add.go`, `cli/weblists.go`, `lists.go`, `listtest.go`, `keywords.go`, `phrases.go`, `phraseexport.go`, `entryfile.go`, `clusters.go`, `presets.go`, `templates.go`, `record.go`, `draft.go`, `block.go`, `blockextra.go`
 - SPEC: §3.1, §3.2, §3.12, §4.2, §4.3, §4.4, R-LIST-1–6, R-PHRASE-1–10
 - Connects to: [extension](extension.md) (matching), [actions](actions.md), [locks](locks.md) (gating), [gui](gui.md)
 
@@ -119,6 +119,13 @@ and its draft.
   save|use|rename|delete` (`--kind`, `--mode`/`--schedule`); use passes the
   list and automation gates (`useListsPreset`, `changeAutomation`). GUI
   page "Presets" (= `clusters`).
+- Shipped list presets (`db/shippedpresets.go`, `db.ShippedListPresets`):
+  Gambling, Shopping, AI, Social media, url only, written into `clusters`
+  by `seedShippedListPresets` at open (after the migrations); names
+  written kept in setting `shipped_list_presets`, so a deleted/renamed
+  one never returns; an existing preset with the name (any case) is left
+  alone. Entries already normalized (`TestShippedListPresets`). Android:
+  not yet (`N6`).
 
 ## Recording (`db/recording.go`, `enforce/recording.go`, `cli/record.go`)
 

@@ -869,7 +869,9 @@ tests need the owner.
   minutes); autostart (once, time of day, unlock, next window). Breaks,
   Pomodoro, allowance, statistics held back by the owner; use left.
 - [ ] `N6` Actions and consequences, bypass prevention, custom actions,
-  presets, link and word recording, projects (phone to phone). (M)
+  presets (with the shipped list presets, SPEC §4.4,
+  `db.ShippedListPresets`), link and word recording, projects (phone to
+  phone). (M)
 - [ ] `N7` Tamper protection, strict mode, guided setup, circadian rhythm
   and wallpapers, optional accessibility layer (screen text entries,
   R-ANDROID-4). (M) Built 2026-11-24: strict mode (parts, only while

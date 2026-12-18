@@ -162,6 +162,9 @@ func upgradeSchema(conn *sql.DB) error {
 	if err := migratePhraseNames(conn); err != nil {
 		return err
 	}
+	if err := seedShippedListPresets(conn); err != nil {
+		return err
+	}
 	return migrateModes(conn)
 }
 

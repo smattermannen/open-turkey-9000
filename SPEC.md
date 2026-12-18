@@ -454,7 +454,10 @@ GUI and CLI offer the same functions. Users work in the GUI.
   lists, phrase sets, schedules, automations, hotkeys): create, edit,
   rename, delete, use (copied into a block, mode or hotkey), save from one.
   Link recording into a list or list preset; word recording, ranked, cut
-  before saving.
+  before saving. List presets *Gambling*, *Shopping*, *AI* and *Social
+  media* (sites, url) ship with KC9K: written once, then the user's own
+  (edit, rename, delete; never written again; a user's preset with the
+  name kept). *(By claude, owner 2026-12-18)*
 - **4.5 Automation** (§3.6): weekly grid; drag to add/move, click to edit;
   15-min grid, 5-min times; copy to days; similar windows edited together;
   other blocks greyed; break per window; allow windows. Enabled/Disabled by
@@ -792,6 +795,7 @@ Windows mechanisms: `notes/windows.md`.
 - 2026-11-20: Lock stacking, no exceptions; re-lock optional, restores the whole configuration (§3.4, §4.6). Project presets optional, backup always (§3.13).
 - 2026-12-15 (recorded By claude): Allowance lifts locked blocks by itself (§3.6); hidden, not greyed, buttons and no explaining texts (R-GUI-3); one *Save edits* (§4.3); Breaks & allowance and Bypass prevention beside Automation (§4.3); Supported browsers without install, one SafeSearch (§4.10); FL Studio clip (§4.10); every lock shown at once in the lock dialog, no *More locks* (§4.6).
 - 2026-12-15 (recorded By claude), part 2: block page empty with *Blocked* / *see why* (§4.10); phrases and term sets named, "word set" → "term set" (§3); actions behind one button, none ticked in the GUI, a warning when saving without (§4.3); ad groups, none preloaded (§3); no porn or similar in examples.
+- 2026-12-18 (recorded By claude): Shipped list presets Gambling, Shopping, AI, Social media (§4.4); replaces 2026-11-14's "no shipped lists" for list presets only (still no categories, no shipped phrase sets, nothing enforced by default).
 - 2026-12-18 (recorded By claude): GUI redesign from the approved mockup: four sidebar pages, system accent colour, rows over cards, block tabs, collapsed lists, a plain lock dialog (§4 Layout, §4.2).
 - 2026-12-16 (recorded By claude): everything in a block saved only by *Save edits*, *Add phrase* included; *Don't show again* per blacklist or phrase set; phrase names stored; labels only in the editors (§4.3).
 - 2026-11-20 (By Opus): Text lock challenge read by the command itself (§4.6).

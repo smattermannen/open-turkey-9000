@@ -3,6 +3,8 @@ package cli
 import (
 	"strings"
 	"testing"
+
+	"github.com/smattermannen/kc9k/internal/db"
 )
 
 // §3.6 Schedule (2026-11-17): a schedule kept outside blocks is renamed in
@@ -37,8 +39,14 @@ func TestScheduleRename(t *testing.T) {
 func TestListPresetListAndShow(t *testing.T) {
 	testDB(t)
 	notTerminal(t)
+	if out := capture(t, "list-preset", "list"); !strings.Contains(out, "Gambling looks at: url;") {
+		t.Errorf("shipped presets not listed: %s", out)
+	}
+	for _, p := range db.ShippedListPresets {
+		mustRun(t, "list-preset", "delete", p.Name)
+	}
 	if out := capture(t, "list-preset", "list"); !strings.Contains(out, "No list presets") {
-		t.Errorf("none yet: %s", out)
+		t.Errorf("none left: %s", out)
 	}
 	mustRun(t, "list-preset", "create", "Games", "--title")
 	mustRun(t, "list-preset", "add", "Games", "steam", "lutris")

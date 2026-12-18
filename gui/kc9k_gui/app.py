@@ -67,6 +67,17 @@ button.kc9k-chip { padding: 2px 10px; min-height: 0; border-radius: 999px; font-
    @theme_selected_bg_color is the theme's accent; shades of it for states;
    cards lift by a soft shadow, no gradients). */
 .kc9k-page-title { font-size: 1.75em; font-weight: 700; }
+
+/* A block's tabs (SPEC 4 Layout): a row of soft pills, the shown one raised. */
+notebook.kc9k-tabs > header { background-color: transparent; border: none; box-shadow: none; padding: 0 0 6px 0; }
+notebook.kc9k-tabs > header tab { border: none; border-radius: 8px; padding: 6px 14px; margin: 0 2px;
+  min-height: 0; box-shadow: none; transition: background-color 120ms ease; }
+notebook.kc9k-tabs > header tab label { font-weight: 500; color: alpha(@theme_fg_color, 0.75); }
+notebook.kc9k-tabs > header tab:hover { background-color: alpha(@theme_fg_color, 0.05); }
+notebook.kc9k-tabs > header tab:checked { background-color: @theme_base_color;
+  box-shadow: 0 1px 2px alpha(black, 0.08); }
+notebook.kc9k-tabs > header tab:checked label { color: @theme_fg_color; font-weight: 600; }
+notebook.kc9k-tabs > stack { background-color: transparent; }
 .kc9k-page-subtitle { opacity: 0.7; }
 .kc9k-section-title { font-weight: 600; font-size: 0.95em; opacity: 0.75; }
 .kc9k-card {

@@ -181,12 +181,12 @@ check(any("Used by mode Evening" in t for t in used), "the schedule says what us
 # automation back.
 win.open_block("social"); settle()
 check(win.block_mode_bar.get_visible() and "Evening" in win.block_mode_label.get_text(), "the block names its mode")
-check(not win.automation_button.get_visible(), "no Automation for a block in a mode")
+check(not win.tab_pages["Schedule"].get_visible(), "no Schedule tab for a block in a mode")
 win.take_out_of_mode("social"); settle()
 check(not block("social")["mode"] and block("social")["applied_schedules"] == [] and not block("social")["schedules"],
       "taken out, it has its own automation again (none)")
 win.open_automation("social"); settle()
-check(win.blocks_stack.get_visible_child_name() == "automation" and win.automation_button.get_visible()
+check(win.blocks_stack.get_visible_child_name() == "detail" and win.shown_tab() == "Schedule"
       and all(w.get_sensitive() for w in win.block_auto_widgets), "and is changed on itself again")
 
 # Apply schedule on a block of its own.

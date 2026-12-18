@@ -158,6 +158,11 @@ check(inside(win.block_tabs, win.detail_scroll), "the tabs scroll")
 check(not any(inside(w, win.detail_scroll) for w in (win.title_label, win.draft_bar, win.start_button, win.more_menu[0])),
       "the top bar (title, Save edits, Start, ⋯) stays outside the scrolled part")
 check(not isinstance(win.detail.get_parent(), Gtk.Viewport), "the page itself does not scroll")
+# SPEC §4 Layout (owner 2026-12-18): the block view's tabs.
+tabs = [win.block_tabs.get_tab_label_text(win.block_tabs.get_nth_page(n)) for n in range(win.block_tabs.get_n_pages())]
+check(tabs == ["Websites", "Apps", "Schedule", "Breaks", "Protection"], "the block's tabs: %s" % tabs)
+win.open_block("plain", "Breaks & allowance"); settle()
+check(win.shown_tab() == "Breaks", "Breaks & allowance opens the Breaks tab: %s" % win.shown_tab())
 
 # D2 (owner 2026-11-20): Start runs at once, no lock dialog; then it is Add locks….
 cli("stop", "plain"); settle()

@@ -35,7 +35,9 @@ class _BlocksPage:
         # Start/Stop/… row stays put; only the tabs below scroll, so the
         # window fits small and scaled screens. Never wider than the window
         # (R-GUI-3: nothing cut off at the right): the tabs wrap and reflow.
-        paned.pack2(self.detail, True, False)
+        detail_clamp = Clamp()  # the narrow column (SPEC §4 Layout)
+        detail_clamp.pack_start(self.detail, True, True, 0)
+        paned.pack2(detail_clamp, True, False)
         self.detail_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         back = Gtk.Button(label="← All blocks", halign=Gtk.Align.START, relief=Gtk.ReliefStyle.NONE)
         back.get_style_context().add_class("kc9k-link")
@@ -87,23 +89,11 @@ class _BlocksPage:
         # §4.6: extending a timer lock is its own action (kc9k extend).
         self.extend_button = Gtk.Button(label="Extend timer…")
         self.extend_button.connect("clicked", self.extend_timer)
-        # Owner 2026-12-15: Automation, Breaks & allowance and Bypass
-        # prevention in one row, each its own view; a button shows only
-        # when it can be used (Automation is the mode's in a mode).
-        self.automation_button = Gtk.Button(label="Automation")
-        self.automation_button.connect("clicked", lambda _b: self.open_automation())
-        self.breaks_button = Gtk.Button(label="Breaks & allowance")
-        self.breaks_button.connect("clicked", lambda _b: self.open_block_view("breaks"))
-        self.nepsis_button = Gtk.Button(label="Bypass prevention")
-        self.nepsis_button.connect("clicked", lambda _b: self.open_block_view("nepsis"))
         for button in (self.start_button, self.stop_button, self.unlock_button, self.extend_button):
             button.set_no_show_all(True)
             button.show()
-        for button in (self.start_button, self.stop_button, self.unlock_button, self.extend_button,
-                       self.automation_button, self.breaks_button, self.nepsis_button):
+        for button in (self.start_button, self.stop_button, self.unlock_button, self.extend_button):
             actions.pack_start(button, False, False, 0)
-        self.automation_button.set_no_show_all(True)
-        self.automation_button.show()
         self.delete_button = Gtk.Button(label="Delete…")
         self.delete_button.get_style_context().add_class("destructive-action")
         self.delete_button.connect("clicked", self.delete_block)
@@ -138,7 +128,8 @@ class _BlocksPage:
         actions.pack_end(more, False, False, 0)
         self.detail.pack_start(actions, False, False, 0)
 
-        tabs = Gtk.Notebook(scrollable=True)
+        tabs = Gtk.Notebook(scrollable=True, show_border=False)
+        tabs.get_style_context().add_class("kc9k-tabs")
         self.block_tabs = tabs
         self.detail_scroll.add(tabs)
         self.detail.pack_start(self.detail_scroll, True, True, 0)
@@ -358,30 +349,21 @@ class _BlocksPage:
             "while the lock is on."), False, False, 0)
         flow_row(lock_row)
         self.block_auto_widgets.append(flow_row(preset_row))
-        schedule_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
-        schedule_scroll.add(schedule)
-        # §4.3 (owner 2026-11-17): the automation is its own view, opened
-        # from the block's menu (no tab).
-        self.automation_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
-                                       margin_start=20, margin_end=20, margin_top=16, margin_bottom=8)
-        back_to_block = Gtk.Button(label="← Back to the block", halign=Gtk.Align.START, relief=Gtk.ReliefStyle.NONE)
-        back_to_block.get_style_context().add_class("kc9k-link")
-        back_to_block.connect("clicked", lambda _b: self.blocks_stack.set_visible_child_name("detail"))
-        self.automation_title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        self.automation_title.get_style_context().add_class("kc9k-page-title")
-        self.automation_page.pack_start(back_to_block, False, False, 0)
+        # SPEC §4 Layout (owner 2026-12-18, G1): the automation is the
+        # Schedule tab; its presets at the top. In a mode the tab is hidden
+        # (the mode bar opens the mode's).
         title_row = Gtk.Box(spacing=6)
-        title_row.pack_start(self.automation_title, True, True, 0)
         # Owner 2026-11-17: an automation saved as a preset, to use on another
         # block after this one is gone; and one used here.
         for label, handler in (("Save as preset…", lambda _b: self.selected and self.save_preset("automation", self.selected)),
                                ("Use a preset…", lambda _b: self.add_from_preset("automation"))):
             button = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
             button.connect("clicked", handler)
-            title_row.pack_start(button, False, False, 0)
-        self.automation_page.pack_start(title_row, False, False, 0)
-        self.automation_page.pack_start(self.make_draft_bar(), False, False, 0)
-        self.automation_page.pack_start(schedule_scroll, True, True, 0)
+            title_row.pack_end(button, False, False, 0)
+        schedule.pack_start(title_row, False, False, 0)
+        schedule.reorder_child(title_row, 0)
+        self.automation_page = schedule  # tests
+        tabs.append_page(schedule, Gtk.Label(label="Schedule"))
 
         # §3.6 places, under the schedule: both switch the block (Automation).
         places = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -410,7 +392,7 @@ class _BlocksPage:
         schedule.pack_start(Gtk.Separator(margin_top=8, margin_bottom=4), False, False, 0)
         schedule.pack_start(places, False, False, 0)
 
-        breaks_view = self.block_view("breaks", "Breaks & allowance", self.build_quota_tab())
+        tabs.append_page(self.build_quota_tab(), Gtk.Label(label="Breaks"))
 
         nepsis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=12)
         nepsis.pack_start(gone(), False, False, 0)
@@ -427,16 +409,19 @@ class _BlocksPage:
         row.pack_start(change, False, False, 0)
         row.pack_start(off, False, False, 0)
         nepsis.pack_start(row, False, False, 0)
-        nepsis_view = self.block_view("nepsis", "Bypass prevention", nepsis)
+        protection = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12)
+        protection.pack_start(heading("Bypass prevention", "medium"), False, False, 0)
+        protection.pack_start(card(nepsis), False, False, 0)
+        nepsis.set_margin_top(0); nepsis.set_margin_bottom(0); nepsis.set_margin_start(0); nepsis.set_margin_end(0)
+        tabs.append_page(protection, Gtk.Label(label="Protection"))
+        self.tab_pages = {tabs.get_tab_label_text(tabs.get_nth_page(n)): tabs.get_nth_page(n)
+                          for n in range(tabs.get_n_pages())}
 
         # §4.2 (owner, 2026-11-16): the page opens on the block list, one
         # card per block; a card opens its block here.
         self.blocks_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.blocks_stack.add_named(self.build_block_cards(), "cards")
         self.blocks_stack.add_named(paned, "detail")
-        self.blocks_stack.add_named(self.automation_page, "automation")
-        self.blocks_stack.add_named(breaks_view, "breaks")
-        self.blocks_stack.add_named(nepsis_view, "nepsis")
         self.blocks_stack.add_named(self.build_mode_view(), "mode")
         return self.blocks_stack
 
@@ -458,33 +443,15 @@ class _BlocksPage:
             self.draft_bar, self.draft_label = bar, label
         return bar
 
-    def block_view(self, name, title, content):
-        """A view of the opened block beside its Websites and Apps tabs:
-        back to the block, its title, Save edits, then content."""
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
-                       margin_start=20, margin_end=20, margin_top=16, margin_bottom=16)
-        back = Gtk.Button(label="← Back to the block", halign=Gtk.Align.START, relief=Gtk.ReliefStyle.NONE)
-        back.get_style_context().add_class("kc9k-link")
-        back.connect("clicked", lambda _b: self.blocks_stack.set_visible_child_name("detail"))
-        page.pack_start(back, False, False, 0)
-        label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        label.get_style_context().add_class("kc9k-page-title")
-        page.pack_start(label, False, False, 0)
-        page.pack_start(self.make_draft_bar(), False, False, 0)
-        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
-        scroll.add(content)
-        page.pack_start(scroll, True, True, 0)
-        self.view_titles = getattr(self, "view_titles", {})
-        self.view_titles[name] = (label, title)
-        return page
+    def open_tab(self, tab):
+        """Shows a tab of the opened block (SPEC §4 Layout)."""
+        page = self.tab_pages.get(tab)
+        if page is not None:
+            self.block_tabs.set_current_page(self.block_tabs.page_num(page))
 
-    def open_block_view(self, view):
-        name = self.selected
-        if not self.blocks.get(name):
-            return
-        label, title = self.view_titles[view]
-        label.set_text(f"{title} of {name}")
-        self.blocks_stack.set_visible_child_name(view)
+    def shown_tab(self):
+        tabs = self.block_tabs
+        return tabs.get_tab_label_text(tabs.get_nth_page(tabs.get_current_page()))
 
     def build_block_cards(self):
         scroll, box = page_box()

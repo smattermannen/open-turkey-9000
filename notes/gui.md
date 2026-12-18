@@ -30,12 +30,12 @@
   `block_card`: a `kc9k-row` of the name, `block_meta` (lifted, first
   window or Automated, breaks, lock pills) and the switch, or a *Locked*
   pill in its place while held; `rows_look` draws the box of rows as one
-  card), "detail" (`open_block(name, tab)`; top fixed, only tabs
-  scroll in `detail_scroll`; tabs Websites and Apps), "breaks" and
-  "nepsis" (`block_view`, opened by the block's buttons beside
-  Automation, `open_block_view`; each with "← Back to the block" and a
-  draft bar from `make_draft_bar`), "automation", "mode" (`open_mode`,
-  `update_mode_view`).
+  card), "detail" (`open_block(name, tab)`, in a `Clamp`; top fixed, only tabs
+  scroll in `detail_scroll`; `block_tabs` (class `kc9k-tabs`) Websites,
+  Apps, Schedule (`automation_page`; hidden in a mode), Breaks,
+  Protection; `tab_pages`, `open_tab`, `shown_tab`; old tab names
+  "Breaks & allowance"/"Bypass prevention" map to them), "mode"
+  (`open_mode`, `update_mode_view`).
 - Owner 2026-12-15: a button that can't be used is hidden, never greyed
   (`show_if`, or `set_visible` with `no_show_all`); switches that show a
   locked state stay greyed. No explaining texts: `help_button` and the

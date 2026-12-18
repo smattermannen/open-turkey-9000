@@ -483,8 +483,8 @@ class _ModesAndBlockView:
         return value if answer == Gtk.ResponseType.OK else None
 
     def open_automation(self, name=None):
-        """The automation view of a block (the opened one): from its menu
-        (§4.3); a block in a mode opens the mode instead (R-MODE-1)."""
+        """The Schedule tab of a block (the opened one); a block in a mode
+        opens the mode instead (R-MODE-1)."""
         name = name or self.selected
         block = self.blocks.get(name) or {}
         if not block:
@@ -492,12 +492,11 @@ class _ModesAndBlockView:
         if block.get("mode"):
             self.open_mode(block["mode"])
             return
-        if name != self.selected or self.blocks_stack.get_visible_child_name() not in ("detail", "automation"):
+        if name != self.selected or self.blocks_stack.get_visible_child_name() != "detail":
             self.open_block(name)
         if self.selected != name:
             return  # stayed with unsaved edits elsewhere
-        self.automation_title.set_text(f"Automation of {name}")
-        self.blocks_stack.set_visible_child_name("automation")
+        self.open_tab("Schedule")
 
     def open_block(self, name, tab=None):
         """Opens a block on the Blocks page, at a tab when given; another
@@ -505,21 +504,15 @@ class _ModesAndBlockView:
         if tab in ("Automation", "Schedule & places"):
             self.open_automation(name)
             return
-        views = {"Breaks & allowance": "breaks", "Bypass prevention": "nepsis"}
-        if (self.selected != name and self.blocks_stack.get_visible_child_name() in (
-                "detail", "breaks", "nepsis", "automation")
+        if (self.selected != name and self.blocks_stack.get_visible_child_name() == "detail"
                 and not self.leave_block(to_cards=False)):
             return
         self.selected = self.blocks.get(name, {}).get("draft_of") or name
         self.blocks_stack.set_visible_child_name("detail")
         self.stack.set_visible_child_name("blocks")
         self.update_block_list()
-        if tab in views:
-            self.open_block_view(views[tab])
-        elif tab is not None:
-            for number in range(self.block_tabs.get_n_pages()):
-                if self.block_tabs.get_tab_label_text(self.block_tabs.get_nth_page(number)) == tab:
-                    self.block_tabs.set_current_page(number)
+        if tab is not None:
+            self.open_tab({"Breaks & allowance": "Breaks", "Bypass prevention": "Protection"}.get(tab, tab))
 
     def toggle_block_card(self, switch, wanted, name):
         """On: switched on without locks; off: switched off (refused while
@@ -724,8 +717,7 @@ class _ModesAndBlockView:
                 self.block_list.add(row)
             self.block_list.show_all()
         if self.selected not in self.blocks:
-            if self.selected is not None and self.blocks_stack.get_visible_child_name() in (
-                    "detail", "breaks", "nepsis", "automation"):
+            if self.selected is not None and self.blocks_stack.get_visible_child_name() == "detail":
                 # The opened block is gone (deleted elsewhere): back to the
                 # list rather than opening another block (§4.2).
                 self.blocks_stack.set_visible_child_name("cards")
@@ -819,8 +811,7 @@ class _ModesAndBlockView:
         """Leaves the opened block (back to the list unless to_cards is
         False); unsaved edits are asked about first. False: stay."""
         name = self.selected
-        if self.has_edits(name) and self.blocks_stack.get_visible_child_name() in (
-                "detail", "breaks", "nepsis", "automation"):
+        if self.has_edits(name) and self.blocks_stack.get_visible_child_name() == "detail":
             answer = self.ask_unsaved(name)
             if answer is None:
                 return False
@@ -880,10 +871,12 @@ class _ModesAndBlockView:
         self.block_mode_label.set_text(f"In the mode {in_mode}: it has the mode's automation, changed on the "
                                        f"mode for all its blocks. Its own is kept for when it is taken out."
                                        if in_mode else "")
-        self.automation_button.set_visible(not in_mode)
-        self.automation_title.set_text(f"Automation of {block['name']}")
-        if in_mode and self.blocks_stack.get_visible_child_name() == "automation":
-            self.blocks_stack.set_visible_child_name("detail")
+        schedule_tab = self.tab_pages["Schedule"]
+        if in_mode:
+            show_if(schedule_tab, False)
+        elif not schedule_tab.get_visible():
+            schedule_tab.set_no_show_all(False)
+            schedule_tab.show_all()
         for widget in self.block_auto_widgets:
             widget.set_sensitive(not in_mode)
         for child in self.block_applied.get_children():

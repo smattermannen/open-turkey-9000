@@ -123,7 +123,7 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         name = getattr(self, "selected", None)
         if (name and name in getattr(self, "blocks", {}) and not self.blocks[name].get("draft_of")
                 and self.stack.get_visible_child_name() == "blocks"
-                and self.blocks_stack.get_visible_child_name() in ("detail", "breaks", "nepsis", "automation")):
+                and self.blocks_stack.get_visible_child_name() == "detail"):
             return name
         return None
 

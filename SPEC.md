@@ -397,11 +397,10 @@ GUI and CLI offer the same functions. Users work in the GUI.
     selection moves to next. Multi-select: Ctrl/Shift-click, Select all,
     Ctrl+A. Edit: double-click moves entry to text box (remove + add).
     Find: Ctrl+F.
-  - Block menu: Start, Stop, Unlock, Extend timer, **Automation** (§4.5;
-    not shown in a mode), **Breaks & allowance**, **Bypass prevention**
-    (tabs Schedule, Breaks, Protection beside Websites and Apps, §4
-    Layout *(By claude; owner 2026-12-18)*).
-    Apply at once. A button shows only when it can be used: Stop once
+  - Block menu: Start, Stop, Unlock, Extend timer. Tabs Websites, Apps,
+    **Schedule** (automation, §4.5; not shown in a mode), **Breaks**
+    (breaks & allowance), **Protection** (bypass prevention) *(By claude;
+    owner 2026-12-18)*. Apply at once. A button shows only when it can be used: Stop once
     started, Unlock with a lock, Extend timer with a timer lock. *(By
     claude, owner 2026-12-15)*
   - Save edits/Cancel: an opened block is always a draft; nothing applies

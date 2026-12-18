@@ -218,6 +218,20 @@ win.unlock_block(None)
 win.run, gui.subprocess.Popen = real_run, popen
 check(ran == [(["unlock", "plain"], gui.CHALLENGE_TIMEOUT)], "Unlock runs the command for the challenge: %s" % ran)
 
+# SPEC §4 Layout (owner 2026-12-18): the lock confirmation is plain: no
+# warning sign; what stays yours and what waits for the unlock; Lock.
+seen = []
+real_run = Gtk.Dialog.run
+Gtk.Dialog.run = lambda d: (seen.append((d.get_property("message-type"),
+                                         [w.get_text() for w in widgets(win.lock_columns) if isinstance(w, Gtk.Label)],
+                                         [b.get_label() for b in d.get_action_area().get_children()])),
+                            Gtk.ResponseType.CANCEL)[1]
+answer = type(win).confirm_lock(win, ["block 'plain': timer lock for 1 hour"])
+Gtk.Dialog.run = real_run
+check(not answer and seen and seen[0][0] == Gtk.MessageType.OTHER, "a plain dialog, cancelled: %s" % seen)
+check(seen and "Still yours" in seen[0][1] and "Waits for the unlock" in seen[0][1] and "Lock" in seen[0][2],
+      "it says what stays and what waits, and Lock: %s" % seen)
+
 win.destroy()
 print("FAILED: " + ", ".join(fails) if fails else "all passed")
 raise SystemExit(1 if fails else 0)

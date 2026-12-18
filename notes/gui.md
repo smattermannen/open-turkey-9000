@@ -43,6 +43,10 @@
   its only list, open (`set_open`).
 - Schedule tab and `AutomationEditor`: quick picks (`SCHEDULE_PRESETS`,
   `button.kc9k-chip`) above the `WeekCalendar`, then the Automation card.
+- `confirm_lock` (R-LOCK-12): a plain `MessageDialog` (no warning sign),
+  the lock lines, `LOCK_COLUMNS` (still yours / waits for the unlock),
+  *Lock* as the suggested action; titles "Set this lock?"/"Set these
+  locks?" as on Windows.
 - Owner 2026-12-15: a button that can't be used is hidden, never greyed
   (`show_if`, or `set_visible` with `no_show_all`); switches that show a
   locked state stay greyed. No explaining texts: `help_button` and the

@@ -281,18 +281,31 @@ class Window(_SchedulesPlacesPages, _DashboardPage, _BlocksPage, _ModesAndBlockV
         self.lock_option = False
         if not locks:
             return True
+        # SPEC §4 Layout (owner 2026-12-18): a plain dialog, no warning
+        # sign: the locks, what stays yours and what waits for the unlock.
         dialog = Gtk.MessageDialog(
-            transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
+            transient_for=self, modal=True, message_type=Gtk.MessageType.OTHER,
             text="Set this lock?" if len(locks) == 1 else "Set these locks?",
-            secondary_text="\n".join("• " + line for line in locks)
-            + "\n\nWhile a lock is on, this can't be weakened.")
+            secondary_text="\n".join("• " + line for line in locks))
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
-        dialog.add_button("Lock", Gtk.ResponseType.OK)
+        lock = dialog.add_button("Lock", Gtk.ResponseType.OK)
+        lock.get_style_context().add_class("suggested-action")
+        columns = Gtk.Box(spacing=24, homogeneous=True, margin_top=6)
+        for title, lines in LOCK_COLUMNS:
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            head = Gtk.Label(label=title, xalign=0)
+            head.get_style_context().add_class("kc9k-lock-col")
+            column.pack_start(head, False, False, 0)
+            for line in lines:
+                column.pack_start(Gtk.Label(label=line, xalign=0), False, False, 0)
+            columns.pack_start(column, True, True, 0)
+        dialog.get_message_area().pack_start(columns, False, False, 0)
+        self.lock_columns = columns  # for tests
         tick = None
         if option:
             tick = Gtk.CheckButton(label=option)
             dialog.get_message_area().pack_start(tick, False, False, 0)
-            dialog.show_all()
+        dialog.show_all()
         answer = dialog.run()
         self.lock_option = bool(tick and tick.get_active())
         dialog.destroy()

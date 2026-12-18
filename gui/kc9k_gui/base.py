@@ -52,6 +52,10 @@ STATS_REFRESH_SECONDS = 30
 POINTER_EVENTS = Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
 
 # Schedules added with one click: days, from, to.
+# SPEC §4 Layout: the lock confirmation says what a lock leaves and takes.
+LOCK_COLUMNS = (("Still yours", ("Add to it", "Make it stricter")),
+                ("Waits for the unlock", ("Switch it off", "Remove or loosen anything")))
+
 SCHEDULE_PRESETS = (
     ("Work hours", "weekdays", "09:00", "17:00"),
     ("Afternoons", "weekdays", "12:00", "17:00"),

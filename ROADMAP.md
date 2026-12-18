@@ -1046,6 +1046,27 @@ Still open from the report (built and in CI; what was built is in
 
 ## 5. Proposed, not agreed
 
+- FOR THE NEXT RELEASE (owner 2026-12-18; SPEC not changed yet, so not
+  built in `L1`): **Author's suggestions.** At first start the owner's
+  preconfigured settings offered, applied with one click (only the user
+  switches blocks on; locks confirmed, R-LOCK-12). Overturns SPEC §6
+  2026-11-14 ("No first-run wizard. No categories"); SPEC changes first.
+  Contents: one adult-content block, kept small (phrases and text reading
+  do the work, not giant lists; not meant to be perfect): a blacklist of
+  performer names (URL, title, text; no images, stop downloads, mute), a
+  phrase set of acts built from term sets so common words (`her`, `on`,
+  `by`) count only inside phrases (text; same actions), a blacklist of
+  overt words (URL, title; close the tab), exceptions (recovery help
+  sites, study), bypass prevention and browser settings set. Guarded
+  lists: a password per list (today's block password, §3.11, hides the
+  whole block, so the user couldn't edit the rest); the user may change
+  the block's other parts. Database and extension rules stay plain text
+  (owner: reading them there is the reader's own doing); the lists are
+  kept out of the public repository. Open: how a user handles a false
+  positive in a list they can't see (exception; the blocked page names
+  the list, not the word); how updated lists reach users (adding entries
+  is strengthening, removing one from a locked block is refused).
+
 - PROPOSED (By claude) 2026-12-05 (`W60`): one GUI for Linux and Windows,
   in HTML/JS shown in each system's web view (WebView2, WebKitGTK),
   running `kc9k` commands as both GUIs do now, in place of the GTK and

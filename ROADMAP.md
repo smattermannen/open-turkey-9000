@@ -110,12 +110,14 @@ items §3.1.
     GTK Account page, the lock dialog's partner box, Partner holds it;
     Windows and Android have none); SQLite transactions begin immediate
     (`TestTransactionReadThenWriteBesideAnotherWriter`, `notes/db-project.md`).
-  - Now (owner): W61's list (signing, keys, host, first tag); real use on
-    the laptop for §0.2.
+  - Now (owner): W61's list (signing, keys, host, first tag); the Chrome
+    Web Store listing (`2.17`: Chrome and Edge on Windows wait only for
+    its ID; Chrome and Chromium on Linux work now); Mozilla's signature
+    for Firefox (`2.12`); real use on the laptop for §0.2.
   - On hold until after the release: Android (`C3`, `C4`, `N0`–`N9`,
     A21's Android part), cross-device sync (`2.10`), accountability
-    partner (`2.13`), website sign-in (`2.14`'s account part), Chrome,
-    Edge, Firefox and Bing as supported browsers (`2.12`, `2.17`),
+    partner (`2.13`), website sign-in (`2.14`'s account part), browsers
+    on Android (`2.12`'s Android part),
     `2.11` beyond the `.deb` and setup.exe, W60's remaining steps (only a
     bug in them is fixed now), `2.1`'s several screens and GNOME/MATE,
     `2.6`, testers (`C1`, `C2`). Their code stays; nothing new is built
